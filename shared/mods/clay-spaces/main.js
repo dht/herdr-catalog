@@ -3,6 +3,14 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, home, layout, panes, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
 import { choices, destination, localWork } from "./spaces.js";
 
+const completedKey = "clay.showCompleted";
+function showCompleted() {
+  const value = shared(completedKey);
+  if (typeof value === "boolean") return value;
+  try { return localStorage.getItem(completedKey) !== "false"; }
+  catch { return true; }
+}
+
 export default class ClaySpaces extends View {
   config = {};
   reading = false;
@@ -99,6 +107,20 @@ export default class ClaySpaces extends View {
           else if (!active) run("space.select", { id: space.id });
         }).truncate().child(narrow ? name[0] : name);
     });
+    const shown = showCompleted();
+    if (!checking() && shared(completedKey) !== shown) setShared(completedKey, shown);
+    const toggle = h_flex().id("show-completed").role("button").aria_selected(shown)
+      .accessibility_label("Show completed subagents").tooltip(shown ? "Hide completed subagents" : "Show completed subagents")
+      .cursor_pointer().flex_none().size(narrow ? 22 : 30).items_center().justify_center().rounded(7)
+      .hover(s => s.bg(t.hover)).on_click((_event, cx) => {
+        const next = !showCompleted();
+        try { localStorage.setItem(completedKey, String(next)); } catch { /* Session-only if storage is unavailable. */ }
+        setShared(completedKey, next);
+        cx.notify();
+      })
+      .child(h_flex().size(15).items_center().justify_center().rounded(4).border(1)
+        .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
+        .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
     const tip = this.count === "!" ? "Inbox unavailable · Check Node and the Clay link" : "Inbox · " + this.count + " pending";
     const stack = width < 80;
     const compact = width < 286;
@@ -135,6 +157,8 @@ export default class ClaySpaces extends View {
       .text_size(12.5).text_color(t.foreground)
       .child((stack ? v_flex() : h_flex()).h(rowHeight).flex_none().items_center().gap(gap)
         .child(inbox.when(stack, el => el.w_full())).child(gantt))
-      .child(h_flex().bg(t.surface).rounded(9).p(3).gap(3).children(buttons));
+      .child(h_flex().items_center().gap(narrow ? 1 : 4)
+        .child(h_flex().flex_1().min_w(0).bg(t.surface).rounded(9).p(3).gap(3).children(buttons))
+        .child(toggle));
   }
 }

@@ -1,5 +1,7 @@
 # Clay agent activity
 
+The check box beside **Meta** and **Life** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions.
+
 Click a child in the left tree or its status dot in the focus card. Like the built-in Herdr agent list, Clay focuses a listed child’s pane or uses the built-in terminal peek for an unlisted live child terminal.
 
 Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** in the existing right sidebar. The sidebar refreshes about every four seconds. **Epics ×** dismisses it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.

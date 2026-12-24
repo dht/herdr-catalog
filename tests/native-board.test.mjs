@@ -22,10 +22,14 @@ test('native ISO labels and clipped periods match the browser, including New Yea
 // inbox content while running the board and timeline render/click handlers.
 function element() {
   const nodes=[], props={}
+  let attached=false
+  const attach=value=>{value?.attachOnce?.(); nodes.push(value)}
   const view=new Proxy({nodes,props}, {get(obj,k){
     if(k in obj) return obj[k]
-    if(k==='child') return v=>{nodes.push(v); return view}
-    if(k==='children') return values=>{nodes.push(...values); return view}
+    if(attached) throw Error('Element already added to a parent')
+    if(k==='attachOnce') return ()=>{attached=true}
+    if(k==='child') return v=>{attach(v); return view}
+    if(k==='children') return values=>{values.forEach(attach); return view}
     if(k==='when') return (ok,add)=>ok ? add(view) : view
     return (...args)=>{props[k]=args;return view}
   }})
@@ -37,12 +41,14 @@ const find = (view,id) => walk(view.render()).find(n=>n.props?.id?.[0]===id)
 
 test('native launchers, palette, direct tabs, week navigation and isolated legacy examples', async () => {
   const calls=[], tasks=[], tabs=[], panes=[]
+  const preferences=new Map(), sharedState=new Map()
   let part='sidebar'
   const cx={notify(){},open_url:url=>calls.push(url),timer:{every(){}},spawn(fn){tasks.push(fn(this))}}
   const host={...board,...schedule,Scrollbar,...spaces,View:class {},div:element,h_flex:element,v_flex:element,
     svg:path=>element().path(path),checking:()=>false,props:()=>({part}),theme:()=>({}),layout:()=>null,
     agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',folder:'/tmp/projects',named:true,active:true,tabs}],
-    home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:()=>'',setShared(){},
+    home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:key=>sharedState.get(key),setShared:(key,value)=>sharedState.set(key,value),
+    localStorage:{getItem:key=>preferences.get(key)??null,setItem:(key,value)=>preferences.set(key,value)},
     readTextFile:async()=>source, appHome:()=>'/tmp',
     Inbox:class {init(){this.ready=true}render(t,examples){return element().id('incoming').child(examples)}}
   }
@@ -52,6 +58,14 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
   const Board=load('clay-board/main'), Spaces=load('clay-spaces/main')
   const click=(v,id)=>find(v,id).props.on_click[0]({},cx)
   const launcher=new Spaces()
+  assert.deepEqual(find(launcher,'show-completed').props.aria_selected,[true])
+  click(launcher,'show-completed')
+  assert.equal(sharedState.get('clay.showCompleted'),false)
+  sharedState.clear()
+  const reopened=new Spaces()
+  assert.deepEqual(find(reopened,'show-completed').props.aria_selected,[false])
+  click(reopened,'show-completed')
+  assert.equal(preferences.get('clay.showCompleted'),'true')
   for(const name of ['Gantt','Inbox']){
     const id='open-'+name.toLowerCase()
     tabs.push({name,panes:1,id:'shell-'+name})

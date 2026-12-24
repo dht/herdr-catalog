@@ -6,10 +6,17 @@ import * as model from '../shared/mods/clay-agents/model.js'
 // Bind the real mod callbacks in two independent views sharing only Herdr state.
 function element() {
   const nodes = [], bindings = {}
+  let attached = false
+  function attach(value) {
+    value?.attachOnce?.()
+    nodes.push(value)
+  }
   const view = new Proxy({ nodes, bindings }, { get(obj, key) {
     if (key in obj) return obj[key]
-    if (key === 'child') return value => { nodes.push(value); return view }
-    if (key === 'children') return list => { nodes.push(...list); return view }
+    if (attached) throw Error('Element already added to a parent')
+    if (key === 'attachOnce') return () => { attached = true }
+    if (key === 'child') return value => { attach(value); return view }
+    if (key === 'children') return list => { list.forEach(attach); return view }
     if (key === 'when') return (ok, add) => ok ? add(view) : view
     return (...args) => { bindings[key] = args; return view }
   } })
@@ -178,4 +185,24 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   assert.match(text(), /Try OpenUI/)
   assert.equal(find('focus', 'preview-parent'), undefined)
   assert.deepEqual(commands, [['layout.show', {id:'clay-right'}], ['pane.focus', {terminal:'t1'}]])
+})
+
+test('completed filter keeps parent tabs, active descendants, idle children and background tasks', () => {
+  const { state, views, click, find, card } = harness()
+  const completed = {...child, status:'done'}
+  const idle = {...child, id:'idle', status:'idle'}
+  for (const v of Object.values(views)) v.activity = [completed, ...records.slice(1), idle]
+  click('tree', 'entry-codex:t1:a')
+  assert.match(card(),/Subagent · done/)
+  state.set('clay.showCompleted', false)
+  assert.equal(find('tree','entry-codex:t1:a'),undefined)
+  assert.ok(find('tree','entry-t1'))
+  for (const id of ['b','idle','job']) assert.ok(find('tree','entry-codex:t1:'+id))
+  assert.equal(find('focus','dot-codex:t1:a'),undefined)
+  assert.ok(find('focus','dot-codex:t1:b'))
+  click('tree','entry-codex:t1:b')
+  assert.match(card(),/Parent · Codex/)
+  state.set('clay.showCompleted', true)
+  assert.ok(find('tree','entry-codex:t1:a'))
+  assert.ok(find('focus','dot-codex:t1:a'))
 })

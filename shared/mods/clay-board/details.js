@@ -72,12 +72,11 @@ export class Details {
           .hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => setShared(selection, "")).child("Epics   ×")));
     const list = v_flex().id("activity-scroll").flex_1().min_h(0).gap(10).px(12).pb(14).overflow_y_scrollbar().mode("hover");
-    root.child(list);
     const row = this.record;
     if (key !== this.key || !row) {
       list.child(div().text_color(t.muted).whitespace_normal().child(key !== this.key ?
         "Reading activity…" : "Activity unavailable. The child may have ended or its session may have closed."));
-      return root;
+      return root.child(list);
     }
 
     const task = row.kind === "task";
@@ -121,6 +120,6 @@ export class Details {
     list.child(div().text_size(11).text_color(t.muted).whitespace_normal()
       .child(task ? "Live process metadata only. Command text and output stay private."
         : "Counts cover the latest 2 MB of activity. Run starts and tool requests do not confirm success."));
-    return root;
+    return root.child(list);
   }
 }

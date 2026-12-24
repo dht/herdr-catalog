@@ -115,6 +115,30 @@ export function overview(terminals, agents, panes, tabs, focus) {
   return { entries, roots, selected, fallback: displayName(panel?.name) || panel?.mod || named.get(focus?.tab) || "No focused terminal" };
 }
 
+/** Drop only finished child agents. Keep running descendants under their nearest
+ * visible ancestor, preserving creation order and all real top-level tabs.
+ * @param {ReturnType<typeof overview>} model */
+export function hideCompleted(model) {
+  const roots = new Set(model.roots);
+  const hidden = new Set([...model.entries.values()].filter(e =>
+    !roots.has(e) && e.agent && e.parent && (e.status === "done" || e.status === "completed")));
+  if (!hidden.size) return;
+  for (const entry of model.entries.values()) entry.children = [];
+  for (const entry of [...model.entries.values()].sort(oldest)) {
+    let parent = model.entries.get(entry.parent);
+    while (hidden.has(parent)) parent = model.entries.get(parent.parent);
+    if (hidden.has(entry)) {
+      if (model.selected === entry) model.selected = parent;
+      continue;
+    }
+    if (parent) {
+      entry.parent = parent.address;
+      parent.children.push(entry);
+    }
+  }
+  for (const entry of hidden) model.entries.delete(entry.address);
+}
+
 /** @param {Entry} entry @returns {Entry[]} */
 export function descendants(entry) {
   return entry.children.flatMap(child => [child, ...descendants(child)]);

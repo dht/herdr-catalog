@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, window, focused, layout, layoutOptions, panes, props, run, setAgentOrder, setShared, shared, spaces, terminals, theme } from "herdr";
-import { age, previewKey, childSummary, descendants, focusAction, spaceOverview, treeRows, withActivity } from "./model.js";
+import { age, hideCompleted, previewKey, childSummary, descendants, focusAction, spaceOverview, treeRows, withActivity } from "./model.js";
 
 /** @typedef {import("./model.js").Entry} Entry */
 /** @typedef {Record<string, `#${string}`>} Palette */
@@ -180,6 +180,7 @@ export default class ClayAgents extends View {
     const list = agents();
     const all = spaces(), focus = focused();
     const model = spaceOverview(withActivity(terminals(), list, this.activity), list, panes(), all, focus, workGroup());
+    if (shared("clay.showCompleted") === false) hideCompleted(model);
     const open = navigation(model, all.find(s => s.active)?.id, focus, this.sampledAt);
     if (props()?.part === "focus") return card(t, model, width, open);
 
