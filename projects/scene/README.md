@@ -95,3 +95,13 @@ Open [Decision Flow](http://localhost:5173/?view=flow) in the gallery or from He
 [The local decision adapter](src/flowModel.ts) presents the same choice and evidence as the [OpenUI example](http://localhost:5173/?view=openui&id=atlas-checkout). Each view has its own in-memory copy. The adapter checks the sample’s identifier, revision and permitted answers. It follows the Inbox record shape and never fetches private requests or sends a decision to a server. Refreshing the page clears the simulation.
 
 Run `node --experimental-strip-types --test projects/scene/test/flow-model.test.mjs projects/scene/test/routes.test.mjs` from the repository root for the model, schema and client checks.
+
+## Agent studio
+
+Open [Agent studio](http://localhost:5173/?view=studio) from the gallery or Decision Flow. Start with **Release team** or click **New flow** and edit its name above the canvas. Drafts stay in this browser’s local storage. Use one editing tab at a time. Keep private data and credentials out of drafts.
+
+- Select a card, then add an agent, task or decision to connect it automatically. Click the canvas first for a separate path. Move cards by dragging. Connect existing steps by dragging between ports or using the inspector.
+- Edit instructions and handoff conditions in the inspector. Follow a destination to center it, use **Back** to retrace a handoff, or jump to any step from the menu. These actions only navigate the diagram.
+- **Ask OpenAI** is optional. Only **Request recommendation** sends the current step’s type, name and instructions with the direct destinations’ labels, names and types via the local server. The server substitutes temporary aliases for IDs. This may cost API credits. No agent runs and no recommendation is applied automatically. The editor also works without an API key.
+
+Run `node --experimental-strip-types --test test/studio-model.test.mjs test/routes.test.mjs` here to check persistence, branching, navigation and opt-in behavior with simulated responses.

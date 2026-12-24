@@ -214,6 +214,7 @@ function DecisionFlow() {
       <a href="?view=scenes"><Icon name="back"/>Scenes</a>
       <h1>Decision flow</h1>
       <span className="df-demo">Simulation</span>
+      <a href="?view=studio">Agent studio ↗</a>
       <button aria-label="Dark mode" aria-pressed={dark} title="Toggle theme" onClick={()=>{
         setDark(!dark)
         try { localStorage.setItem(scheme, dark ? 'light' : 'dark') } catch { /* Keep the session preference. */ }

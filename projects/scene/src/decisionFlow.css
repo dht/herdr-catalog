@@ -155,7 +155,7 @@ body:has(.df){margin:0}
   .df-options i{display:none}
 }
 @media(max-width:649px){
-  .df-top{gap:12px;padding:12px 15px}
+  .df-top{flex-wrap:wrap;gap:12px;padding:12px 15px}
   .df-top a,.df-top h1{font-size:14px}
   .df-top h1{padding-left:12px}
   .df-top .df-demo{font-size:11px;padding:4px 8px}

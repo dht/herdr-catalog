@@ -56,9 +56,10 @@ async function run(view,savedTheme,empty=false){
   const url='http://localhost:5173/?view='+view
   const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
   dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
-  if(view==='flow'){
+  if(view==='flow' || view==='studio'){
     dom.window.ResizeObserver=class { observe(){} unobserve(){} disconnect(){} }
     dom.window.DOMMatrixReadOnly=class { m22=1 }
+    dom.window.SVGElement.prototype.getBBox=()=>({x:0,y:0,width:40,height:16})
     dom.window.HTMLElement.prototype.scrollIntoView=()=>{}
     for(const [key,value] of Object.entries({clientHeight:820,offsetWidth:1440,offsetHeight:820}))
       Object.defineProperty(dom.window.HTMLElement.prototype,key,{get(){return value}})
@@ -73,7 +74,7 @@ async function run(view,savedTheme,empty=false){
   const context=dom.getInternalVMContext()
   const {document}=dom.window
   // jsdom has no layout engine. Supply the measured desktop grid width.
-  Object.defineProperty(dom.window.HTMLElement.prototype,'clientWidth',{get(){return this.className==='mail'?1600:this.className==='sheet'?1000:view==='flow'?1440:0}})
+  Object.defineProperty(dom.window.HTMLElement.prototype,'clientWidth',{get(){return this.className==='mail'?1600:this.className==='sheet'?1000:['flow','studio'].includes(view)?1440:0}})
   if(view==='gantt')Object.defineProperty(dom.window.HTMLElement.prototype,'offsetWidth',{get(){
     if(this.className==='label')return 300
     if(this.className==='calendar')return this.querySelector('.axis').childElementCount*50
@@ -89,6 +90,12 @@ async function run(view,savedTheme,empty=false){
     {...snapshot.records[0],id:'gamma',kind:'text',title:'Plain reply'})
   Object.assign(dom.window,{TextDecoder,TextEncoder,structuredClone,
     fetch:async(path,options)=>{
+      if(view==='studio'){
+        assert.equal(path,'/api/flow/route')
+        assert.equal(options.headers['X-Clay-Route'],'1')
+        seen.push(options.method)
+        return Response.json({target:'qa',reason:'Verify the checks.'})
+      }
       assert.equal(path,'/api/inbox')
       seen.push(options.method)
       if(options.method==='POST'){
@@ -138,6 +145,39 @@ async function run(view,savedTheme,empty=false){
       assert.match(link.textContent,/Decision Flow/)
       assert.deepEqual(seen,[])
       console.log('gallery client OK')
+      return
+    }
+    if(view==='studio'){
+      const stored=()=>JSON.parse(dom.window.localStorage.getItem('clay.agent-studio.v1'))
+      const click=async selector=>{(await expect(selector)).click();await wait(40)}
+      await expect('.as-tile')
+      await click('.as-advice summary')
+      assert.deepEqual(seen,[])
+      await click('.as-advice button')
+      assert.deepEqual(seen,['POST'])
+      assert.match(document.querySelector('.as-advice').textContent,/Verify the checks/)
+      const selected=()=>document.querySelector('[aria-label="Jump to step"]').value
+      assert.equal(selected(),'lead')
+      await click('.as-route button:last-child')
+      assert.equal(selected(),'qa')
+      await click('.as-nav button')
+      assert.equal(selected(),'lead')
+      await click('header .as-primary')
+      await click('.as-empty button')
+      await click('[aria-label="Add Decision"]')
+      await click('[aria-label="Add Task"]')
+      const draft=stored().graphs[1]
+      assert.deepEqual(draft.nodes.map(n=>n.kind),['Agent','Decision','Task'])
+      assert.equal(draft.edges.length,2)
+      const select=document.querySelector('[aria-label="Switch flow"]')
+      select.value='launch'
+      select.dispatchEvent(new dom.window.Event('change',{bubbles:true}))
+      await wait(40)
+      assert.equal(stored().active,'launch')
+      assert.equal(document.querySelectorAll('.as-tile').length,6)
+      assert.deepEqual(seen,['POST'])
+      assert.ok(!failed,failed?.message)
+      console.log('studio client OK')
       return
     }
     if(view==='flow'){
@@ -401,6 +441,7 @@ try {
   await run('manhattan','light')
   await run('scenes')
   await run('flow')
+  await run('studio')
   await run('openui')
   await run('inbox')
   await run('gantt')

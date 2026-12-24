@@ -3,6 +3,7 @@ const routes = new Map([
   ['openui', { title: 'OpenUI demo', load: () => import('./OpenUIDemo') }],
   ['scenes', { title: 'Scene studies', load: () => import('./Gallery') }],
   ['gantt', { title: 'Gantt', load: () => import('./Gantt') }],
+  ['studio', { title: 'Agent studio', load: () => import('./AgentStudio') }],
   ['flow', { title: 'Decision Flow', load: () => import('./DecisionFlow') }],
   ['orbit', { title: 'Orbit', load: () => import('./Orbit') }],
   ['graph', { title: 'Work graph', load: () => import('./Graph') }],

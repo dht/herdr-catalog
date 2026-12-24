@@ -33,6 +33,7 @@ def adapt(name, text):
         raise ValueError('Review possible private content in ' + name)
     for old, new in RELOCATE.items():
         text = text.replace(old, new)
+    text = text.replace(r'herdr\/mods\/', r'shared\/mods\/')
     if name == 'tests/native-board.test.mjs':
         text = text.replace("'../herdr/' + path", "(path.startsWith('mods/') ? '../shared/' : '../herdr/') + path")
     if name == 'herdr/data/README.md':

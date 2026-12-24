@@ -25,7 +25,7 @@ header nav{display:flex;gap:10px;position:absolute;right:0;bottom:6px}
 header nav a{font-size:14px;font-weight:550;padding:10px 16px;border-radius:12px}
 header nav a:last-child{background:#dec2ff;color:#2b1d38}
 header nav a:last-child:hover{background:#efddff}
-@media(max-width:760px){header nav{position:static;margin:-10px 0 20px}}
+@media(max-width:760px){header nav{flex-wrap:wrap;position:static;margin:-10px 0 20px}}
 
 @media(min-width:761px){
   .flow-card{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}

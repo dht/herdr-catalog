@@ -40,11 +40,11 @@ test('the dev server serves every scene, source module and shared data import', 
     optimizeDeps:{ noDiscovery:true, include:[] }
   })
   t.after(() => server.close())
-  for (const path of ['/', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
+  for (const path of ['/', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=studio', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
     assert.match(await request(server, path), /src\/entry\.tsx/)
   }
   const entry = await request(server, '/src/entry.tsx')
-  for (const module of ['Manhattan', 'Inbox', 'OpenUIDemo', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'DecisionFlow', 'Gantt', 'Orbit']) {
+  for (const module of ['Manhattan', 'Inbox', 'OpenUIDemo', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
     assert.ok(entry.includes('/src/' + module + '.tsx'), 'Missing scene import for ' + module)
   }
   for (const file of await readdir(join(root, 'src'))) {
@@ -52,7 +52,7 @@ test('the dev server serves every scene, source module and shared data import', 
     const module = await request(server,'/src/'+file)
     assert.ok(module.length, file)
     if (file === 'Gantt.tsx') {
-      const shared = module.match(/["'](\/[^"']*?herdr\/mods\/clay-board\/schedule.js[^"']*)["']/)?.[1]
+      const shared = module.match(/["'](\/[^"']*?shared\/mods\/clay-board\/schedule.js[^"']*)["']/)?.[1]
       assert.ok(shared)
       assert.match(await request(server,shared), /function schedule/)
     }
@@ -74,6 +74,7 @@ test('Vite clients render Manhattan and Gantt themes, weekly navigation, charts 
   assert.match(stdout, /openui client OK/)
   assert.match(stdout, /gallery client OK/)
   assert.match(stdout, /flow client OK/)
+  assert.match(stdout, /studio client OK/)
   assert.match(stdout, /inbox client OK/)
   assert.match(stdout, /gantt client OK/)
 })

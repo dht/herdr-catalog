@@ -161,7 +161,7 @@ const views = [
 function Gallery() {
   return <main>
     <header><div><span>CLAY</span> / 01–{String(views.length).padStart(2, '0')}</div><h1>Scene studies</h1>
-      <nav><a href="?view=inbox">Inbox ↗</a><a href="?view=openui">OpenUI demo ↗</a></nav>
+      <nav><a href="?view=studio">Agent studio ↗</a><a href="?view=inbox">Inbox ↗</a><a href="?view=openui">OpenUI demo ↗</a></nav>
     </header>
     <section>{views.map(([name,copy,path,art],i)=>
       <a className={path==='flow'?'flow-card':undefined} href={path ? '?view='+path : './'} key={name}>
