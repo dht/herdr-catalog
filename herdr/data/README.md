@@ -32,7 +32,7 @@ pnpm clay:data update inbox '{"next":"Compare the two review policies."}'
 diff -u herdr/data/state.example.json herdr/data/state.json
 ```
 
-The update command patches one existing record. It validates the whole document, checks references and saves by atomic rename. A lock coordinates CLI writers. If another writer changed the file, reread it before retrying. An editor that ignores the lock can still race a save. Review and commit the diff separately. To add a new record, edit the array, give the item a unique ID and run the check. Add its ID to history for a dated appearance.
+The update command patches one existing record. It validates the whole document, checks references and saves by atomic rename. A lock coordinates CLI writers. If another writer changed the file, reread it before retrying. An editor that ignores the lock can still race a save. Review the local diff and keep this file private. To add a new record, edit the array, give the item a unique ID and run the check. Add its ID to history for a dated appearance.
 
 A ticket holds its acceptance check and next move even when a session ends. The progress fraction counts completed tickets equally. It estimates neither costs nor the likelihood of achieving the epic’s outcome. Attention is independent of terminal status. A finished command cannot resolve a decision.
 

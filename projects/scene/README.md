@@ -6,10 +6,11 @@ The [gallery](http://localhost:5173/?view=scenes) links to seven independently l
 
 [Manhattan](http://localhost:5173/) turns each effort into a construction site. Every ticket adds one circular floor. Its wedges show the ordered phases. Green means done, blue means active, orange means blocked and gray means open. The schedule shows that same sequence from left to right. Cell positions represent steps. No dates or durations are inferred.
 
-From the Scratchpad root with Node.js 22.12+ and pnpm 10, run the following.
+From the catalog root with Node.js 22.12+ and pnpm 10, run the following.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm prepare:clay
 pnpm dev
 ```
 
@@ -23,7 +24,7 @@ Drag a bot from the crew onto a site or its schedule section. For keyboard or to
 
 [Data](src/data.ts) maps [Clay state](../../herdr/data/state.json) to sites and defines the illustrative crew. [City](src/City.tsx) renders the scene with Three.js, React Three Fiber and Drei. [Builder](src/Builder.tsx) defines the bots. [Manhattan](src/Manhattan.tsx) manages the schedule and controls.
 
-Run `pnpm build` for a TypeScript check and production bundle. The original Balance sculpture is preserved in commit `4a02580`.
+Run `pnpm build` for a TypeScript check and production bundle.
 
 ## Inbox and OpenUI
 
@@ -60,7 +61,7 @@ await fetch('/api/clay/tickets?status=blocked', {
 }).then(response => response.json())
 ```
 
-Unknown ticket IDs return 404 and invalid filters return 400. The API omits sessions, attention requests and local links. For edits, use `pnpm clay:data update <id> '<JSON patch>'` in the repository root and review the Git diff. Run `node --test projects/scene/test/tickets-api.test.mjs` to test with temporary records.
+Unknown ticket IDs return 404 and invalid filters return 400. The API omits sessions, attention requests and local links. For edits, use `pnpm clay:data update <id> '<JSON patch>'` in the repository root and compare the local board with state.example.json. Run `node --test projects/scene/test/tickets-api.test.mjs` to test with temporary records.
 
 ## Orbit
 

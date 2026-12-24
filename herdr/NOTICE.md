@@ -1,4 +1,4 @@
-The initial `layouts/clay.json` is a copy of the Herdr desktop app's
+The initial `layouts/clay/layout.json` is a copy of the Herdr desktop app's
 `layouts/main.json` from version 0.1.21. The [Apache 2.0 license](LICENSE)
 came with the app. Clay changes the theme, adds an active-space status
 bar, and starts the side panel on Changes. The `clay-tabs` mod adapts the 0.1.21 `sheet-tabs/main.js` and uses its

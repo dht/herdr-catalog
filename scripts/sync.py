@@ -41,6 +41,14 @@ def adapt(name, text):
         text = text.replace('[discussion](../../planning/clay-discussion.md)', '[catalog guide](../../README.md)')
         text = text.replace('[Brain](../../brain/README.md)', 'Your own private notes')
         text = text.replace('git diff -- herdr/data/state.json', 'diff -u herdr/data/state.example.json herdr/data/state.json')
+        text = text.replace('Review and commit the diff separately.', 'Review the local diff and keep this file private.')
+    if name == 'projects/scene/README.md':
+        text = text.replace('From the Scratchpad root', 'From the catalog root')
+        text = text.replace('pnpm install --frozen-lockfile', 'pnpm install --frozen-lockfile\npnpm prepare:clay')
+        text = text.replace('review the Git diff', 'compare the local board with state.example.json')
+        text = text.replace(' The original Balance sculpture is preserved in commit `4a02580`.', '')
+    if name == 'herdr/NOTICE.md':
+        text = text.replace('layouts/clay.json', 'layouts/clay/layout.json')
     return text
 
 
@@ -75,10 +83,10 @@ def plan(source, root, names):
                 raise ValueError('Expected a regular file: ' + str(target))
             if target.read_bytes() == text.encode() and (target.stat().st_mode & 0o111 != 0) == (mode == '100755'):
                 continue
-            path = str(target.relative_to(root))
-            status = git(root, 'status', '--porcelain', '--ignored', '--', path)
-            if status or not git(root, 'ls-files', '--', path):
-                raise ValueError('Preserve local changes before syncing ' + path)
+        path = str(target.relative_to(root))
+        status = git(root, 'status', '--porcelain', '--ignored', '--', path)
+        if status or (target.exists() and not git(root, 'ls-files', '--', path)):
+            raise ValueError('Preserve local changes before syncing ' + path)
         changes.append((target, text, int(mode[-3:], 8)))
     return changes
 
