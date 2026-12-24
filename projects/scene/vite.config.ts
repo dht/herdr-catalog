@@ -1,0 +1,30 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import { orbitPlugin } from './server/orbit.mjs'
+import { inboxPlugin } from './server/inbox.mjs'
+
+const root = decodeURIComponent(new URL('../../', import.meta.url).pathname)
+export default defineConfig({
+  plugins: [react(), orbitPlugin(root), inboxPlugin(root)],
+  resolve: { dedupe: ['react', 'react-dom'] },
+  // The decision UI is a linked workspace package. Prebundle its runtime
+  // before the first browser visit instead of during the dynamic import.
+  optimizeDeps: {
+    include: ['react-dom/client', '@scratchpad/decision-ui > @openuidev/react-lang', '@scratchpad/decision-ui > zod/v4'],
+  },
+  // The Clay buttons target this exact local origin. Fail clearly if it is in use.
+  server: {
+    host: 'localhost',
+    cors: false,
+    fs: {
+      // Vite replaces its default deny list when one is supplied.
+      deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
+        '**/herdr/data/inbox/**', '**/*.local.json', '**/private/**'],
+    },
+    headers: { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' },
+    port: 5173,
+    strictPort: true,
+    // The Mac workspace can miss native file events from another process.
+    watch: { usePolling: true, interval: 450, ignored: ['**/herdr/data/inbox/records/**'] },
+  },
+})

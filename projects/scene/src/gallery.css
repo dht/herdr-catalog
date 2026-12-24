@@ -1,0 +1,35 @@
+*{box-sizing:border-box}
+:root{font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#14111d;color:#faf7ff}
+body,h1,h2,p{margin:0}
+main{max-width:1210px;width:92%;margin:auto;padding:clamp(30px,5vh,80px) 0}
+header>div,.caption b{font:500 12px ui-monospace,monospace;letter-spacing:.1em;color:#b2a5c3}
+header span{color:#e5bdff;font-weight:700}
+h1{font-size:clamp(36px,4.8vw,64px);letter-spacing:-.055em;margin:9px 0 26px;font-weight:600}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+a{border:1px solid #41364f;border-radius:18px;color:inherit;background:#201b2a;text-decoration:none;overflow:hidden}
+a:hover,a:focus-visible{border-color:#dabaff;background:#2d223b;outline:none}
+svg{display:block;width:100%;background:#d1e8f0}
+a:nth-child(2) svg{background:radial-gradient(#392a52,#1b1429)}
+a:nth-child(3) svg{background:radial-gradient(#572135,#100e24 65%)}
+a:nth-child(4) svg{background:radial-gradient(#142957,#060b19)}
+.caption{display:flex;gap:18px;align-items:baseline;padding:19px 22px 22px}
+h2{font-size:21px;font-weight:600;letter-spacing:-.035em}
+p{font-size:14px;line-height:1.45;color:#c2b9d1;margin-top:5px}
+.caption span{margin-left:auto;font-size:22px;color:#dcbaff}
+@media(max-width:760px){section{grid-template-columns:1fr}.caption{padding:14px 16px;gap:12px}}
+a:nth-child(5) svg{background:#f7f5fc}
+a:nth-child(6) svg{background:radial-gradient(#342454,#0c081a)}
+
+header{position:relative}
+header nav{display:flex;gap:10px;position:absolute;right:0;bottom:6px}
+header nav a{font-size:14px;font-weight:550;padding:10px 16px;border-radius:12px}
+header nav a:last-child{background:#dec2ff;color:#2b1d38}
+header nav a:last-child:hover{background:#efddff}
+@media(max-width:760px){header nav{position:static;margin:-10px 0 20px}}
+
+@media(min-width:761px){
+  .flow-card{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}
+  .flow-card .caption{padding-inline:32px}
+  .flow-card h2{font-size:clamp(24px,2.6vw,34px)}
+  .flow-card p{max-width:38ch;font-size:16px}
+}

@@ -1,0 +1,412 @@
+// Run in a separate Node process with --experimental-vm-modules. Execute Vite's
+// actual client modules, including optimized dependencies, in a browser realm.
+import { SourceTextModule } from 'node:vm'
+import assert from 'node:assert/strict'
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { JSDOM } from 'jsdom'
+import { createServer } from 'vite'
+
+const root=fileURLToPath(new URL('../',import.meta.url))
+const cacheDir=await mkdtemp(join(root,'node_modules/.decision-test-'))
+const vite=await createServer({root,cacheDir,logLevel:'error',
+  server:{middlewareMode:true,watch:null,hmr:false,ws:false,preTransformRequests:false}})
+
+function fetchModule(path){
+  // Vite normally supplies this transport via a websocket. No listener is
+  // required to load styles or exercise the page.
+  // jsdom parses @layer but omits the enclosed rules from computed styles.
+  // Present the actual xyflow layer rules directly in this test window.
+  if(path==='/@vite/client')return `
+    export const createHotContext=()=>({accept(){},prune(){},data:{}}), removeStyle=()=>{}
+    export function updateStyle(id,css) {
+      const el=document.createElement('style')
+      el.dataset.viteDevId=id
+      el.textContent=css
+      document.head.append(el)
+      if(css.includes('@layer xyflow')) {
+        const rules=Array.from(el.sheet.cssRules)
+        el.textContent=rules.flatMap(rule=>rule.name==='xyflow'
+          ? Array.from(rule.cssRules,child=>child.cssText) : [rule.cssText]).join(' ')
+      }
+    }`
+  return new Promise((resolve,reject)=>{
+    const socket=new Socket()
+    const req=new IncomingMessage(socket)
+    req.method='GET';req.url=path;req.headers={host:'localhost:5173',accept:'*/*'}
+    const res=new ServerResponse(req)
+    let text=''
+    res.write=chunk=>{text+=chunk;return true}
+    res.end=chunk=>{
+      if(chunk)text+=chunk
+      if(res.statusCode!==200) reject(Error(path+' returned '+res.statusCode))
+      else resolve(text)
+      socket.destroy()
+      return res
+    }
+    vite.middlewares(req,res,err=>reject(err??Error('Missing '+path)))
+  })
+}
+
+async function run(view,savedTheme,empty=false){
+  const url='http://localhost:5173/?view='+view
+  const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
+  dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
+  if(view==='flow'){
+    dom.window.ResizeObserver=class { observe(){} unobserve(){} disconnect(){} }
+    dom.window.DOMMatrixReadOnly=class { m22=1 }
+    dom.window.HTMLElement.prototype.scrollIntoView=()=>{}
+    for(const [key,value] of Object.entries({clientHeight:820,offsetWidth:1440,offsetHeight:820}))
+      Object.defineProperty(dom.window.HTMLElement.prototype,key,{get(){return value}})
+  }
+  // Keep the canvas at zero size in jsdom. This exercises the Manhattan
+  // controls without needing WebGL or starting the Three render loop.
+  if(view==='manhattan'){
+    dom.window.ResizeObserver=class { observe(){} unobserve(){} disconnect(){} }
+    dom.window.HTMLElement.prototype.scrollIntoView=()=>{}
+  }
+  if(savedTheme) dom.window.localStorage.setItem('scratchpad.color-scheme',savedTheme)
+  const context=dom.getInternalVMContext()
+  const {document}=dom.window
+  // jsdom has no layout engine. Supply the measured desktop grid width.
+  Object.defineProperty(dom.window.HTMLElement.prototype,'clientWidth',{get(){return this.className==='mail'?1600:this.className==='sheet'?1000:view==='flow'?1440:0}})
+  if(view==='gantt')Object.defineProperty(dom.window.HTMLElement.prototype,'offsetWidth',{get(){
+    if(this.className==='label')return 300
+    if(this.className==='calendar')return this.querySelector('.axis').childElementCount*50
+    return 0
+  }})
+  const cache=new Map(), seen=[]
+  const snapshot={token:'fixture',records:[{
+    id:'alpha',revision:'r1',title:'Use this layout?',asker:'worker',context:'Test only',
+    kind:'approval',createdAt:'2026-01-01T00:00:00Z',status:'pending',
+  }]}
+  const suggestion='Try a short pilot.\nשלום 🎨'
+  snapshot.records.push({...snapshot.records[0],id:'beta',kind:'text',title:'Recommend a plan',suggestion},
+    {...snapshot.records[0],id:'gamma',kind:'text',title:'Plain reply'})
+  Object.assign(dom.window,{TextDecoder,TextEncoder,structuredClone,
+    fetch:async(path,options)=>{
+      assert.equal(path,'/api/inbox')
+      seen.push(options.method)
+      if(options.method==='POST'){
+        assert.equal(options.headers['X-Clay-Token'],'fixture')
+        assert.deepEqual(JSON.parse(options.body),{id:'alpha',revision:'r1',answer:'approve'})
+        Object.assign(snapshot.records[0],{status:'resolved',answer:'approve'})
+      }
+      return Response.json(snapshot)
+    }})
+  let failed
+  dom.window.console.error=(...args)=>{failed=Error(args.join(' '))}
+  function link(specifier,ref){
+    const href=new URL(specifier,ref?.identifier??url)
+    assert.equal(href.origin,new URL(url).origin)
+    if(!cache.has(href.href)){
+      cache.set(href.href,(async()=>{
+        const source=empty&&href.pathname.endsWith('/herdr/data/state.json')
+          ? 'export default {sample:true,goals:[],efforts:[],tickets:[],history:[]}'
+          : await fetchModule(href.pathname+href.search)
+        return new SourceTextModule(source,{context,identifier:href.href,importModuleDynamically:load,
+          initializeImportMeta(meta){meta.url=href.href}})
+      })())
+    }
+    return cache.get(href.href)
+  }
+  async function load(specifier,ref){
+    const module=await link(specifier,ref)
+    if(module.status==='unlinked')await module.link(link)
+    await module.evaluate()
+    return module
+  }
+  async function expect(selector){
+    for(let i=0;i<500;i++){
+      if(failed) throw failed
+      const found=document.querySelector(selector)
+      if(found)return found
+      await wait(15)
+    }
+    throw Error('Missing '+selector+' in '+view+' '+document.body.textContent.slice(0,100))
+  }
+  try {
+    await load('/src/entry.tsx')
+    if(view==='scenes'){
+      const link=await expect('a[href="?view=flow"]')
+      assert.ok(link.querySelector('svg'))
+      assert.equal(document.querySelectorAll('section>a').length,7)
+      assert.match(link.textContent,/Decision Flow/)
+      assert.deepEqual(seen,[])
+      console.log('gallery client OK')
+      return
+    }
+    if(view==='flow'){
+      const control=id=>expect('[data-testid="flow-'+id+'"]')
+      const click=async id=>{(await control(id)).click();await wait(20)}
+      const step=number=>expect('aside [aria-label="Step '+number+' of 3"]')
+      assert.ok((await control('review')).disabled)
+      await expect('.react-flow__pane')
+      const pane=document.querySelector('.react-flow__pane')
+      assert.equal(dom.window.getComputedStyle(pane).zIndex,'1','React Flow base stylesheet missing')
+      const styles=[...document.querySelectorAll('style')]
+      const local=styles.find(el=>el.dataset.viteDevId?.endsWith('/decisionFlow.css'))
+      assert.ok(local?.textContent.trim() && local.sheet.cssRules.length>0,'Missing Decision Flow stylesheet')
+      assert.match(local.textContent,/\.df[-\s{]/)
+      assert.equal(document.querySelectorAll('.react-flow__node').length,7)
+      assert.equal(document.querySelector('.df-related')?.getAttribute('href'),'?view=openui&id=atlas-checkout')
+      const theme=await expect('button[aria-label="Dark mode"]')
+      theme.click()
+      await expect('.df[data-theme=light]')
+      await click('node-metric-0')
+      assert.match((await control('evidence')).textContent,/68.4%/)
+      await click('node-hub')
+      await click('choice-hold')
+      await click('review')
+      await step(2)
+      assert.match(document.querySelector('aside h2').textContent,/Review Hold/)
+      await click('edit')
+      await click('node-pilot')
+      assert.equal((await control('choice-pilot')).getAttribute('aria-pressed'),'true')
+      await click('review')
+      await click('confirm')
+      await step(3)
+      assert.match(document.querySelector('aside h2').textContent,/Pilot confirmed/)
+      assert.equal(document.querySelectorAll('aside ol li').length,3)
+      await click('reset')
+      await step(1)
+      assert.ok((await control('review')).disabled)
+      await click('choice-launch')
+      await click('review')
+      await control('confirm')
+      assert.match(document.querySelector('aside h2').textContent,/Review Launch/)
+      assert.ok(!failed,failed?.message)
+      assert.deepEqual(seen,[])
+      console.log('flow client OK')
+      return
+    }
+    if(view==='manhattan'){
+      const preferred=savedTheme??'dark'
+      const other=preferred==='dark'?'light':'dark'
+      const theme=await expect('main[data-theme="'+preferred+'"] button[aria-label="Dark mode"]')
+      assert.equal(theme.getAttribute('aria-pressed'),String(preferred==='dark'))
+      theme.click()
+      await expect('main[data-theme="'+other+'"]')
+      assert.equal(dom.window.localStorage.getItem('scratchpad.color-scheme'),other)
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'scratchpad.color-scheme',newValue:preferred}))
+      await expect('main[data-theme="'+preferred+'"]')
+      document.querySelector('.command-toggle').click()
+      await expect('#command .report')
+      assert.ok(!failed,failed?.message)
+      console.log('manhattan client OK')
+      return
+    }
+    if(view==='gantt'){
+      const preferred=savedTheme??'dark'
+      await expect('[data-theme="'+preferred+'"]')
+      const theme=await expect('.theme-toggle')
+      theme.click()
+      const newTheme=preferred==='dark'?'light':'dark'
+      await expect('[data-theme="'+newTheme+'"]')
+      assert.equal(dom.window.localStorage.getItem('scratchpad.color-scheme'),newTheme)
+      assert.equal(theme.getAttribute('aria-pressed'),String(newTheme==='dark'))
+      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'scratchpad.color-scheme',newValue:preferred}))
+      await expect('[data-theme="'+preferred+'"]')
+      // jsdom resolves the loaded theme tokens but leaves native scrollbar
+      // painting to a real browser. Check all three interaction contrasts.
+      const sheet=await expect('.sheet')
+      assert.equal(sheet.tabIndex,0)
+      const colors=dom.window.getComputedStyle(await expect('.epic-timeline'))
+      const luminance=property=>{
+        const color=colors.getPropertyValue('--scroll-'+property).trim()
+        assert.match(color,/^#[a-f0-9]{6}$/i)
+        const [r,g,b]=color.slice(1).match(/../g).map(hex=>parseInt(hex,16)/255)
+          .map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4)
+        return 0.2126*r+0.7152*g+0.0722*b
+      }
+      const track=luminance('track')
+      let minimum=3
+      for(const state of ['thumb','hover','active']){
+        const thumb=luminance(state)
+        const contrast=(Math.max(track,thumb)+0.05)/(Math.min(track,thumb)+0.05)
+        assert.ok(contrast>=minimum,preferred+' '+state+' scrollbar contrast '+contrast)
+        minimum=contrast
+      }
+      const prev=await expect('[aria-label="Previous week"]')
+      const next=await expect('[aria-label="Next week"]')
+      const date=await expect('[aria-label="Jump to date"]')
+      const start=date.value
+      const week=()=>document.querySelector('output').textContent
+      const change=async value=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(date,value)
+        date.dispatchEvent(new dom.window.Event('change',{bubbles:true}))
+        await expect('.date-jump input[value="'+value+'"]')
+      }
+      const advance=async button=>{
+        assert.ok(!button.disabled)
+        const old=date.value
+        button.click()
+        for(let i=0;i<100&&date.value===old;i++)await wait(5)
+        assert.notEqual(date.value,old)
+        assert.equal(document.querySelectorAll('.week[aria-current=date]').length,1)
+      }
+      const zoom=document.querySelectorAll('[aria-label="Timeline zoom"] button')
+      if(empty){
+        await expect('.empty')
+        await advance(next)
+        await advance(prev)
+        await change('2035-12-31')
+        assert.equal(week(),'W01 · 2036')
+        assert.equal(document.querySelectorAll('.row.ticket,.lane .phase').length,0)
+        console.log('gantt empty plan OK')
+        return
+      }
+      const fit=async()=>{
+        zoom[0].click()
+        await expect('.date-jump input[value="'+start+'"]')
+        assert.ok(document.querySelectorAll('.lane .phase').length>0)
+      }
+      await advance(prev)
+      assert.ok(date.value<start)
+      await change('2026-12-28')
+      assert.equal(week(),'W53 · 2026')
+      await advance(next)
+      assert.equal(week(),'W01 · 2027')
+      await advance(prev)
+      assert.equal(week(),'W53 · 2026')
+      await change('2040-02-29')
+      assert.equal(document.querySelectorAll('.lane .phase,.lane .span').length,0)
+      zoom[1].click()
+      await expect('[aria-label="Timeline zoom"] button:nth-child(2)[aria-pressed=true]')
+      assert.equal(date.value,'2040-02-29')
+      await advance(next)
+      await fit()
+      for(const side of [1,-1]){
+        const initial=date.value
+        sheet.scrollLeft=side>0?7640:60
+        sheet.dispatchEvent(new dom.window.Event('scroll'))
+        await wait(50)
+        assert.equal(date.value>initial,side>0)
+        assert.ok(Math.abs(sheet.scrollLeft-3850)<51,'retain scroll center on window recycle')
+        assert.equal(document.querySelectorAll('.axis>div').length,168)
+        await fit()
+      }
+      document.querySelector('.date-jump button').click()
+      await wait(30)
+      const now=new Date()
+      assert.equal(date.value,new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())).toISOString().slice(0,10))
+      document.querySelector('[aria-label="Filter tickets"] button:last-child').click()
+      await expect('[aria-label="Filter tickets"] button:last-child[aria-pressed=true]')
+      await change('2027-12-27')
+      await advance(next)
+      assert.equal(week(),'W01 · 2028')
+      document.querySelector('[aria-label="Filter tickets"] button:first-child').click()
+      await fit()
+      const epic=await expect('.project button[aria-expanded=true]')
+      assert.ok(epic.querySelector('svg.down'))
+      epic.click()
+      await expect('.project button[aria-expanded=false] svg.right')
+      epic.click()
+      await expect('.project button[aria-expanded=true] svg.down')
+      assert.ok(!failed,failed?.message)
+      console.log('gantt client OK')
+      return
+    }
+    const button=await expect('button.confirm')
+    assert.ok(button.disabled)
+    const mail=document.querySelector('.mail')
+    const size=()=>Number(document.querySelector('.resize-list').getAttribute('aria-valuenow'))
+    assert.equal(size(),398)
+    const key=async (key,expected)=>{
+      document.querySelector('.resize-list').dispatchEvent(new dom.window.KeyboardEvent('keydown',{key,bubbles:true}))
+      await expect('.resize-list[aria-valuenow="'+expected+'"]')
+      assert.ok(mail.style.gridTemplateColumns.startsWith(expected+'px '))
+    }
+    await key('ArrowLeft',382)
+    await key('End',990)
+    await key('ArrowRight',990)
+    await key('Home',260)
+    await key('Enter',398)
+    if(view==='openui'){
+      await expect('.du-metric')
+      await expect('.du-chart svg')
+      document.querySelectorAll('.du-switch button')[1].click()
+      await expect('path.du-trace')
+    }
+    if(view==='inbox'){
+      const letters=document.querySelectorAll('.letter')
+      const tab=(field,mods={})=>!field.dispatchEvent(new dom.window.KeyboardEvent('keydown',
+        {key:'Tab',bubbles:true,cancelable:true,...mods}))
+      letters[1].click()
+      const input=await expect('textarea')
+      assert.equal(input.placeholder,suggestion)
+      assert.equal(input.value,'')
+      input.focus()
+      for(const modifier of ['repeat','metaKey','ctrlKey','altKey','shiftKey','isComposing']){
+        assert.equal(tab(input,{[modifier]:true}),false)
+        assert.equal(input.value,'')
+      }
+      assert.ok(document.querySelector('button.confirm').disabled)
+      assert.equal(tab(input),true)
+      await expect('button.confirm:enabled')
+      assert.equal(input.value,suggestion)
+      assert.equal(tab(input),false)
+      assert.equal(document.querySelector('.du-suggestion'),null)
+      const type=value=>{
+        Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,'value').set.call(input,value)
+        input.dispatchEvent(new dom.window.Event('input',{bubbles:true}))
+      }
+      type(' ')
+      await expect('button.confirm:disabled')
+      assert.equal(tab(input),false)
+      type('')
+      const use=await expect('.du-suggestion')
+      use.click()
+      await expect('button.confirm:enabled')
+      assert.equal(input.value,suggestion)
+      assert.equal(document.activeElement,input)
+      assert.ok(!seen.includes('POST'))
+      letters[2].click()
+      const plain=await expect('textarea[placeholder="Write your reply…"]')
+      assert.equal(tab(plain),false)
+      assert.equal(plain.value,'')
+      assert.equal(document.querySelector('.du-suggestion'),null)
+      letters[0].click()
+      await expect('input[type=radio]')
+    }
+    document.querySelector('input[type=radio]').click()
+    await expect('button.confirm:enabled')
+    assert.ok(!seen.includes('POST'))
+    document.querySelector('button.confirm').click()
+    await expect('.answered')
+    assert.equal(seen.filter(v=>v==='POST').length,view==='openui'?0:1)
+    if(view==='openui'){
+      document.querySelector('.demo-note button').click()
+      const atlas=await expect('.letters .letter:nth-child(4)')
+      atlas.click()
+      await expect('.letterview .du-chart')
+      assert.match(document.querySelector('.letterview').textContent,/Atlas checkout/)
+      document.querySelectorAll('input[type=radio]')[1].click()
+      await expect('button.confirm:enabled')
+      document.querySelector('button.confirm').click()
+      assert.match((await expect('.answered')).textContent,/Pilot/)
+      assert.deepEqual(seen,[])
+    }
+    assert.ok(!failed,failed?.message)
+    console.log(view+' client OK')
+  } finally {dom.window.close()}
+}
+
+try {
+  await run('manhattan')
+  await run('manhattan','light')
+  await run('scenes')
+  await run('flow')
+  await run('openui')
+  await run('inbox')
+  await run('gantt')
+  await run('gantt','light')
+  await run('gantt','dark',true)
+} finally {
+  await vite.close()
+  await rm(cacheDir,{recursive:true,force:true})
+}

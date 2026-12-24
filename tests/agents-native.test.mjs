@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import * as model from '../shared/mods/clay-agents/model.js'
+
+// Bind the real mod callbacks in two independent views sharing only Herdr state.
+function element() {
+  const nodes = [], bindings = {}
+  const view = new Proxy({ nodes, bindings }, { get(obj, key) {
+    if (key in obj) return obj[key]
+    if (key === 'child') return value => { nodes.push(value); return view }
+    if (key === 'children') return list => { nodes.push(...list); return view }
+    if (key === 'when') return (ok, add) => ok ? add(view) : view
+    return (...args) => { bindings[key] = args; return view }
+  } })
+  return view
+}
+const items = node => [node, ...(node.nodes ?? []).flatMap(items)]
+const root = {address: 't1', created_ms: 123, state: 'live', title: 'PRIVATE OWNER TITLE'}
+const child = {owner: 't1', id: 'a', name: 'scene', kind: 'agent', status: 'working', created_ms: Date.now() - 120000}
+const records = [child, {...child, id: 'b', name: 'layout', parent: 'a'}, {...child, id: 'job', kind: 'task', name: 'Command 7'}]
+const mod = readFileSync(new URL('../shared/mods/clay-agents/main.js', import.meta.url), 'utf8')
+  .replace(/^import .*$/gm, '').replace('export default class', 'return class')
+
+function harness() {
+  const state = new Map(), commands = [], orders = []
+  const data = {part: 'tree', space: 's', focus: {terminal: 't1', pane: 'p'}, width: 536, owner: {...root}, terms: [], listed: [], hidden: false}
+  const host = {
+    ...model, View: class {}, div: element, v_flex: element, h_flex: element, image: element, svg: element,
+    agents: () => [{address: 't1', app: 'codex', tab: 'tab', pane: 'p', program: {name: 'Codex', agent: true}},
+      {address: 't2', app: 'codex', tab: 'tab'}, ...data.listed],
+    terminals: () => [data.owner, ...data.terms], panes: () => [], focused: () => data.focus,
+    spaces: () => [{id: 's', active: data.space === 's', tabs: [{id: 'tab'}]}, {id: 'other', active: data.space !== 's', tabs: []}],
+    checking: () => false, props: () => ({part: data.part}), layoutOptions: () => ({}),
+    layout: () => ({children: [{id: 'sidebar', size: {px: data.width}}, {id: 'clay-right', hidden: data.hidden}]}),
+    theme: () => ({selected: '#facade'}), setAgentOrder: a => orders.push(a),
+    shared: key => state.get(key), setShared: (key, value) => state.set(key, value), run: (...args) => commands.push(args)
+  }
+  const View = Function(...Object.keys(host), mod)(...Object.values(host))
+  const views = {tree: new View(), focus: new View()}
+  for (const instance of Object.values(views)) instance.activity = records
+  function render(part) {
+    data.part = part
+    return items(views[part].render())
+  }
+  const find = (part, id) => render(part).find(n => n.bindings?.id?.[0] === id)?.bindings
+  const click = (part, id) => find(part, id).on_click[0]({}, {stop_propagation(){}, notify(){}})
+  const card = () => render('focus').filter(n => typeof n === 'string').join('|')
+  return {host, data, commands, orders, state, views, find, click, card}
+}
+
+test('subagent and nested dot select metadata, preserve folds, and return to their immediate parent', () => {
+  const {click, card, find, commands, orders, state, views} = harness()
+  click('tree', 'entry-codex:t1:a')
+  assert.deepEqual(find('tree', 'entry-codex:t1:a').bg, ['#facade'])
+  assert.deepEqual(find('tree', 'entry-t1').aria_selected, [false])
+  assert.match(card(), /scene\|Subagent · working\|Created 2m ago\|← Parent · Codex · t1\|1 subagent/)
+  assert.doesNotMatch(card(), /PRIVATE/)
+  assert.doesNotMatch(JSON.stringify([...state]), /PRIVATE|scene/)
+  click('tree', 'fold-codex:t1:a')
+  assert.equal(find('tree', 'entry-codex:t1:b'), undefined)
+  assert.match(card(), /scene/)
+  click('tree', 'fold-codex:t1:a')
+  click('focus', 'dot-codex:t1:b')
+  assert.match(card(), /layout.*Parent · scene/)
+  assert.deepEqual(find('tree', 'entry-codex:t1:b').aria_selected, [true])
+  click('focus', 'preview-parent')
+  views.focus.activity = [{...child, status: 'done'}, ...records.slice(1)]
+  assert.match(card(), /scene\|Subagent · done/)
+  assert.deepEqual(commands, [])
+  click('focus', 'preview-parent')
+  assert.deepEqual(commands, [['pane.focus', {terminal: 't1'}]])
+  assert.deepEqual(orders.at(-1), ['t1', 't2'])
+  assert.equal(find('focus', 'preview-parent'), undefined)
+})
+
+test('background processes and narrow sidebar support previews, normal navigation and accessible return', () => {
+  const {data, commands, find, click, card} = harness()
+  click('focus', 'dot-codex:t1:job')
+  assert.match(card(), /Command 7\|Background process · working/)
+  data.width = 44
+  assert.match(find('focus', 'preview-parent').accessibility_label[0], /Return to parent Codex/)
+  assert.deepEqual(commands, [])
+  click('tree', 'entry-t2')
+  assert.deepEqual(commands, [['terminal.peek', {terminal: 't2'}]])
+  assert.equal(find('focus', 'preview-parent'), undefined)
+})
+
+test('a stale poll cannot discard a new selection, fresh removal and navigation clear it permanently', () => {
+  const {views, click, data, find, commands} = harness()
+  const active = () => Boolean(find('focus', 'preview-parent'))
+  for (const field of ['focus', 'space', 'owner', 'removed']) {
+    click('tree', 'entry-codex:t1:a')
+    assert.ok(active())
+    views.focus.activity = []
+    views.focus.sampledAt = 0
+    assert.ok(!active())
+    views.focus.activity = records
+    assert.ok(active())
+    const original = {...data}
+    if (field === 'focus') data.focus = {terminal: 't2'}
+    if (field === 'space') data.space = 'other'
+    if (field === 'owner') data.owner = {...root, created_ms: 124}
+    if (field === 'removed') {
+      views.focus.activity = []
+      views.focus.sampledAt = Date.now() + 1
+    }
+    assert.ok(!active())
+    Object.assign(data, original)
+    views.focus.activity = records
+    assert.ok(!active())
+  }
+  assert.deepEqual(commands, [])
+})
+
+test('stock native agent navigation uses listed membership and peeks only at real children', () => {
+  const {click, data, commands} = harness()
+  data.terms.push({address: 't3', parent: 't1', state: 'live'}, {address: 't4', parent: 't1', state: 'live'})
+  data.listed.push({address: 't3', app: 'codex', tab: 'tab'})
+  click('tree', 'entry-t3')
+  click('focus', 'dot-t4')
+  assert.deepEqual(commands, [['pane.focus', {terminal: 't3'}], ['terminal.peek', {terminal: 't4'}]])
+})
+
+test('a single live sidebar follows row and TLDR selection, refreshes, discards stale work, and closes to Epics', async () => {
+  const {host, data, commands, views, click, find} = harness()
+  const id = 'a'.repeat(24)
+  const job = {...child, kind: 'task', id: 'job-9', name: 'Command 9'}
+  views.tree.activity = views.focus.activity = [{...child, id}, job]
+  const pending = [], timers = new Map(), requests = []
+  const cx = {notify(){}, spawn(fn){pending.push(fn(this))}, timer:{every(ms, fn){timers.set(ms, fn)}}}
+  const drain = async () => { while (pending.length) await pending.shift() }
+  let status = 'working'
+  Object.assign(host, {props: () => ({part:'sidebar'}), Inbox:class {}, appHome: () => '/test', window:()=>({}),
+    readTextFile:async () => '', exec: async (bin, args) => {
+      requests.push([bin, ...args])
+      const task = args[2].endsWith('job-9')
+      return {code: 0, stdout: JSON.stringify({kind: task ? 'task' : 'agent', created: +args[3], status,
+        name: task ? job.name : child.name, runs: 2, tools: 3, private: 'MUST STAY PRIVATE',
+        timeline: [{at: child.created_ms, count: 3, label: 'Tool run'}],
+        updates: [{at: child.created_ms, stage: 'Verifying', file: 'gantt.js', title: 'Gantt views', tests: 7}]})}
+    }})
+  const load = key => Function(...Object.keys(host), readFileSync(new URL('../shared/mods/clay-board/' + key + '.js', import.meta.url), 'utf8')
+    .replace(/^import .*$/gm, '').replace(/export (default )?class /, 'return class '))(...Object.values(host))
+  host.Details = load('details')
+  const Board = load('main')
+  const board = new Board()
+  board.init({}, cx)
+  const render = () => items(board.render())
+  const text = () => render().filter(item => typeof item === 'string').join('|')
+  const tick = () => timers.get(400)(cx)
+  data.hidden = true
+  click('tree', 'entry-codex:t1:' + id)
+  data.hidden = false
+  assert.deepEqual(commands, [['layout.show', {id:'clay-right'}]])
+  assert.match(text(), /Reading activity/)
+  tick()
+  await drain()
+  assert.match(text(), /Codex subagent.*scene.*working.*Gantt views.*gantt.js.*7 tests passed.*Tool run/)
+  assert.doesNotMatch(text(), /MUST STAY PRIVATE/)
+  assert.deepEqual(requests[0], ['/usr/bin/python3', '-B', '/test/mods/clay-agents/details.py', 'codex:t1:' + id, String(child.created_ms)])
+  status = 'done'
+  board.activity.next = 0
+  tick()
+  await drain()
+  assert.match(text(), /scene.*done/)
+  board.activity.next = 0
+  tick()
+  click('focus', 'preview-parent')
+  click('focus', 'dot-codex:t1:job-9')
+  await drain()
+  assert.doesNotMatch(text(), /scene/)
+  tick()
+  await drain()
+  assert.match(text(), /Background process.*Command 9/)
+  assert.doesNotMatch(text(), /Gantt views/)
+  render().find(n => n.bindings?.id?.[0] === 'close-activity').bindings.on_click[0]()
+  assert.match(text(), /Try OpenUI/)
+  assert.equal(find('focus', 'preview-parent'), undefined)
+  assert.deepEqual(commands, [['layout.show', {id:'clay-right'}], ['pane.focus', {terminal:'t1'}]])
+})

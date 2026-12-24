@@ -1,0 +1,423 @@
+{
+  "$schema": "./state.schema.json",
+  "version": 1,
+  "sample": true,
+  "goals": [
+    {
+      "id": "clay",
+      "codename": "Clay ecosystem",
+      "emoji": "🏺",
+      "kind": "ongoing",
+      "title": "Manage work and life in one workspace"
+    },
+    {
+      "id": "memory",
+      "codename": "Voice library",
+      "emoji": "🎙️",
+      "kind": "finite",
+      "title": "Make voice notes searchable"
+    },
+    {
+      "id": "ai-at-work",
+      "codename": "Strands Swarm",
+      "emoji": "🐝",
+      "kind": "finite",
+      "title": "Investigate how companies can use AI to answer team questions"
+    }
+  ],
+  "efforts": [
+    {
+      "id": "clay-ecosystem",
+      "title": "Build the Clay ecosystem",
+      "goal": "clay"
+    },
+    {
+      "id": "workspace",
+      "title": "Clay workspace",
+      "goal": "clay"
+    },
+    {
+      "id": "skyline",
+      "title": "Agent skyline",
+      "goal": "clay"
+    },
+    {
+      "id": "journals",
+      "title": "Voice journals",
+      "goal": "memory"
+    },
+    {
+      "id": "slack-swarm",
+      "title": "Strands swarm for Slack",
+      "goal": "ai-at-work"
+    }
+  ],
+  "tickets": [
+    {
+      "id": "clay-ui",
+      "title": "Connect agents to outcomes",
+      "effort": "clay-ecosystem",
+      "status": "active",
+      "doneWhen": "The goal shows its live agent and opens the right session after switching spaces.",
+      "next": "Verify the agent card and tree together in Meta.",
+      "phases": [
+        "Document",
+        "Plan",
+        "Implement",
+        "Test",
+        "Push",
+        "Open PR",
+        "Review",
+        "Merge"
+      ],
+      "completedPhases": 3
+    },
+    {
+      "id": "clay-scenes",
+      "title": "Build four scene studies",
+      "effort": "clay-ecosystem",
+      "status": "done",
+      "doneWhen": "All four scenes build and pass the Vite route checks.",
+      "next": "Compare the two graphs on the same work.",
+      "phases": [
+        "Sketch",
+        "Prototype",
+        "Connect data",
+        "Check routes",
+        "Build"
+      ]
+    },
+    {
+      "id": "clay-board",
+      "title": "Link the work board",
+      "effort": "clay-ecosystem",
+      "status": "done",
+      "doneWhen": "Selecting an effort reveals its tickets and open decisions.",
+      "next": "Try a second goal.",
+      "phases": [
+        "Read state",
+        "Link goals",
+        "Show requests",
+        "Test"
+      ]
+    },
+    {
+      "id": "clay-usage",
+      "title": "Show account usage",
+      "effort": "clay-ecosystem",
+      "status": "done",
+      "doneWhen": "The status bar shows the latest available usage window and reset.",
+      "next": "Check another plan type.",
+      "phases": [
+        "Inspect data",
+        "Parse",
+        "Render",
+        "Verify"
+      ]
+    },
+    {
+      "id": "clay-city",
+      "title": "Build a phased city view",
+      "effort": "clay-ecosystem",
+      "status": "active",
+      "doneWhen": "A floor displays each phase and accepts a dragged agent.",
+      "next": "Try moving a reviewer between two construction sites.",
+      "phases": [
+        "Document",
+        "Plan",
+        "Implement",
+        "Test",
+        "Push",
+        "Open PR",
+        "Review",
+        "Merge"
+      ],
+      "completedPhases": 2
+    },
+    {
+      "id": "routing",
+      "title": "Keep ticket context",
+      "effort": "workspace",
+      "status": "done",
+      "doneWhen": "A replacement agent can find the acceptance check and next step.",
+      "next": "Repeat the handoff with two agents.",
+      "phases": [
+        "Capture",
+        "Summarize",
+        "Transfer",
+        "Verify"
+      ]
+    },
+    {
+      "id": "inbox",
+      "title": "Route decisions",
+      "effort": "workspace",
+      "status": "blocked",
+      "doneWhen": "Only requests requiring a human appear in Attention.",
+      "next": "Choose when to surface review requests.",
+      "phases": [
+        "Gather examples",
+        "Group requests",
+        "Decide policy",
+        "Route",
+        "Validate",
+        "Publish"
+      ],
+      "completedPhases": 2
+    },
+    {
+      "id": "whatsapp-business",
+      "title": "Verify WhatsApp Business access",
+      "effort": "workspace",
+      "status": "blocked",
+      "doneWhen": "The read-only Clay check confirms the authorized Meta phone asset is connected without sending messages or changing the existing app number.",
+      "next": "Review the test account with the operator before checking access.",
+      "phases": [
+        "Review onboarding",
+        "Test status check",
+        "Authorize test asset",
+        "Verify read access"
+      ],
+      "completedPhases": 2
+    },
+    {
+      "id": "city",
+      "title": "Compare effort costs",
+      "effort": "skyline",
+      "status": "done",
+      "doneWhen": "Each tower shows its share of the sample budget.",
+      "next": "Check whether a new reader understands the units.",
+      "phases": [
+        "Define units",
+        "Allocate costs",
+        "Render",
+        "Inspect"
+      ]
+    },
+    {
+      "id": "replay",
+      "title": "Replay growth",
+      "effort": "skyline",
+      "status": "active",
+      "doneWhen": "Scrubbing from the first date to today reveals each new branch.",
+      "next": "Review the graph with motion paused.",
+      "phases": [
+        "Read history",
+        "Layout",
+        "Animate",
+        "Add scrubber",
+        "Review",
+        "Polish",
+        "Ship"
+      ],
+      "completedPhases": 4
+    },
+    {
+      "id": "hebrew",
+      "title": "Test Hebrew dictation",
+      "effort": "journals",
+      "status": "active",
+      "doneWhen": "Ten consented examples have a reviewed transcript.",
+      "next": "Select the first test recording.",
+      "phases": [
+        "Request consent",
+        "Select clips",
+        "Transcribe",
+        "Review",
+        "Compare"
+      ],
+      "completedPhases": 1
+    },
+    {
+      "id": "markdown",
+      "title": "Index transcripts",
+      "effort": "journals",
+      "status": "open",
+      "doneWhen": "A dated note appears in local search.",
+      "next": "Decide on a filename convention.",
+      "phases": [
+        "Name files",
+        "Index",
+        "Search"
+      ],
+      "completedPhases": 0
+    },
+    {
+      "id": "swarm-routing",
+      "title": "Route checkout questions through Strands",
+      "effort": "slack-swarm",
+      "status": "done",
+      "doneWhen": "The bounded offline swarm answers a fictional checkout rollout question with cited evidence and gives a fallback for unrelated questions.",
+      "next": "Add unseen questions that use checkout vocabulary in unrelated contexts.",
+      "phases": [
+        "Define roles",
+        "Set limits",
+        "Route question",
+        "Check fallback"
+      ],
+      "completedPhases": 4
+    },
+    {
+      "id": "swarm-mentions",
+      "title": "Answer channel @mentions in thread",
+      "effort": "slack-swarm",
+      "status": "done",
+      "doneWhen": "A simulated @mention in an allowed channel gets one threaded reply even on retry. Untagged messages, bots and other channels get none.",
+      "next": "Keep retry and channel filtering checks in the offline test suite.",
+      "phases": [
+        "Prepare events",
+        "Filter mentions",
+        "Reply in thread",
+        "Replay retries"
+      ],
+      "completedPhases": 4
+    },
+    {
+      "id": "swarm-dms",
+      "title": "Keep direct messages private",
+      "effort": "slack-swarm",
+      "status": "done",
+      "doneWhen": "Each allowed DM gets a reply only in its original conversation. A second user and a public thread cannot retrieve the first user’s question.",
+      "next": "Rerun the two-user isolation test before changing conversation storage.",
+      "phases": [
+        "Prepare DMs",
+        "Filter senders",
+        "Reply privately",
+        "Test isolation"
+      ],
+      "completedPhases": 4
+    },
+    {
+      "id": "swarm-evaluation",
+      "title": "Decide whether to pilot the swarm",
+      "effort": "slack-swarm",
+      "status": "done",
+      "doneWhen": "Compare offline routing with a single pass, check handoffs and Slack reply destinations, then record a pilot recommendation.",
+      "next": "Keep the pilot offline. Recheck the 10/10 vs 3/10 exact source matches on unseen questions and test authorization boundaries.",
+      "phases": [
+        "Set criteria",
+        "Run baseline",
+        "Compare swarm",
+        "Record decision"
+      ],
+      "completedPhases": 4
+    }
+  ],
+  "sessions": [
+    {
+      "id": "writer",
+      "title": "Codex · Builder",
+      "ticket": "inbox",
+      "status": "blocked"
+    },
+    {
+      "id": "critic",
+      "title": "Claude · Reviewer",
+      "ticket": "inbox",
+      "status": "idle"
+    },
+    {
+      "id": "modeler",
+      "title": "OMP · Graph",
+      "ticket": "replay",
+      "status": "working"
+    },
+    {
+      "id": "listener",
+      "title": "Codex · Audio",
+      "ticket": "hebrew",
+      "status": "working"
+    }
+  ],
+  "attention": [
+    {
+      "id": "policy",
+      "title": "Which reviews need you?",
+      "target": "inbox",
+      "kind": "decision",
+      "status": "open"
+    },
+    {
+      "id": "motion",
+      "title": "Review timeline controls",
+      "target": "replay",
+      "kind": "review",
+      "status": "open"
+    },
+    {
+      "id": "consent",
+      "title": "Approve the test clips",
+      "target": "hebrew",
+      "kind": "approval",
+      "status": "open"
+    }
+  ],
+  "history": [
+    {
+      "at": "2026-12-15",
+      "added": [
+        "clay",
+        "workspace",
+        "routing"
+      ]
+    },
+    {
+      "at": "2026-12-16",
+      "added": [
+        "skyline",
+        "city"
+      ]
+    },
+    {
+      "at": "2026-12-17",
+      "added": [
+        "memory",
+        "journals",
+        "hebrew",
+        "listener"
+      ]
+    },
+    {
+      "at": "2026-12-18",
+      "added": [
+        "inbox",
+        "writer",
+        "critic",
+        "policy"
+      ]
+    },
+    {
+      "at": "2026-12-19",
+      "added": [
+        "replay",
+        "modeler",
+        "motion"
+      ]
+    },
+    {
+      "at": "2026-12-20",
+      "added": [
+        "markdown",
+        "consent"
+      ]
+    },
+    {
+      "at": "2026-12-24",
+      "added": [
+        "clay-ecosystem",
+        "clay-ui",
+        "clay-scenes",
+        "clay-board",
+        "clay-usage",
+        "clay-city",
+        "ai-at-work",
+        "slack-swarm",
+        "swarm-routing",
+        "swarm-mentions",
+        "swarm-dms",
+        "swarm-evaluation",
+        "whatsapp-business"
+      ]
+    }
+  ]
+}

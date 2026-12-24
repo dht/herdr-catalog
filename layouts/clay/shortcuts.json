@@ -1,0 +1,57 @@
+{
+  "cmd-t": {
+    "command": "tab.new",
+    "args": {
+      "argv": [
+        "codex",
+        "--no-daemon",
+        "-c",
+        "plugins.elevenlabs@elevenlabs.mcp_servers.elevenlabs.enabled=false",
+        "-c",
+        "plugins.elevenlabs@elevenlabs.mcp_servers.elevenlabs.enabled_tools=[\"creative_list_voices\",\"creative_generate_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.url=\"https://api.us.elevenlabs.io/v1/mcp\"",
+        "-c",
+        "mcp_servers.elevenlabs.enabled_tools=[\"creative_list_voices\",\"creative_generate_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.scopes=[\"text_to_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.default_tools_approval_mode=\"prompt\"",
+        "-c",
+        "tui.status_line=[\"context-remaining\",\"five-hour-limit\",\"weekly-limit\",\"used-tokens\",\"task-progress\",\"model-with-reasoning\",\"git-branch\",\"thread-credits\",\"estimated-thread-cost\"]"
+      ]
+    }
+  },
+  "cmd-shift-c": {
+    "command": "tab.new",
+    "args": {
+      "argv": [
+        "codex",
+        "--no-daemon",
+        "-c",
+        "plugins.elevenlabs@elevenlabs.mcp_servers.elevenlabs.enabled=false",
+        "-c",
+        "plugins.elevenlabs@elevenlabs.mcp_servers.elevenlabs.enabled_tools=[\"creative_list_voices\",\"creative_generate_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.url=\"https://api.us.elevenlabs.io/v1/mcp\"",
+        "-c",
+        "mcp_servers.elevenlabs.enabled_tools=[\"creative_list_voices\",\"creative_generate_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.scopes=[\"text_to_speech\"]",
+        "-c",
+        "mcp_servers.elevenlabs.default_tools_approval_mode=\"prompt\"",
+        "-c",
+        "tui.status_line=[\"context-remaining\",\"five-hour-limit\",\"weekly-limit\",\"used-tokens\",\"task-progress\",\"model-with-reasoning\",\"git-branch\",\"thread-credits\",\"estimated-thread-cost\"]"
+      ]
+    }
+  },
+  "cmd-shift-o": {
+    "command": "tab.new",
+    "args": {
+      "argv": [
+        "omp"
+      ]
+    }
+  },
+  "cmd-shift-t": "tab.new"
+}

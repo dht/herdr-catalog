@@ -1,0 +1,64 @@
+*{box-sizing:border-box}
+:root{font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#15111e;color:#f6efff;-webkit-font-smoothing:antialiased;color-scheme:dark;--border:#3a3047;--muted:#bcaeca;--lilac:#dfb7ff}
+body,h1,h2,h3,p{margin:0}
+a,button{background:none;border:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid var(--lilac);outline-offset:2px}
+main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+header,h1,.legend,.legend span,.tools,.timeline,.row,.track>div{display:flex;align-items:center}
+header{gap:18px;padding:18px 3%;border-bottom:1px solid var(--border);background:#21192c}
+h1{gap:12px;font-size:22px;letter-spacing:-.8px}
+.sample{color:var(--muted);font-size:12px;padding:5px 10px;border:1px solid #514360;border-radius:16px}
+a,.back{color:var(--lilac);font-size:14px;font-weight:550}
+a{margin-left:auto}
+a:hover,.back:hover{text-decoration:underline}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,29vw,410px);min-height:0}
+.visual{display:grid;grid-template-rows:auto 1fr auto auto;min-height:0;background:radial-gradient(ellipse at 47% 40%,#2e2443,#171321 73%)}
+.legend{gap:18px;padding:22px 4% 4px;flex-wrap:wrap}
+.legend span,.tools{gap:7px;font-size:12px;color:var(--muted)}
+i{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.plot{position:relative;min-height:0;overflow:hidden;background-image:radial-gradient(#a28ec22b .8px,transparent .9px);background-size:24px 24px}
+.plot>div{position:absolute!important;inset:0}
+canvas{cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.label{width:max-content;font-size:13px;font-weight:550;padding:5px 9px;max-width:185px;text-align:center;line-height:1.22;border-radius:8px;background:#1c1629e8;box-shadow:0 0 15px #16122270}
+.label:hover,.picked{background:#f4e9ff;color:#21192c}
+.tools{justify-content:space-between;padding:4px 4% 16px}
+.tools button{border-radius:8px;padding:7px 12px;background:#332a43;color:#eedfff}
+.timeline{padding:22px 4%;gap:26px;background:#211a2d;border-top:1px solid var(--border)}
+.play{background:var(--lilac);color:#210c30;border-radius:24px;width:104px;padding:11px 0;font-size:14px;font-weight:650}
+.play:hover{background:#eedcff}
+.track{flex:1;min-width:0}
+.track>div{justify-content:space-between;color:var(--muted);font-size:11px;margin:4px -8px 0}
+.track button[aria-pressed=true],.track button:hover{color:#f8f2ff;font-weight:650}
+input{width:100%;margin:0;cursor:pointer;accent-color:var(--lilac)}
+.date{display:grid;gap:4px;min-width:60px}
+.date span{font-size:12px;color:var(--muted)}
+aside{display:flex;flex-direction:column;gap:23px;padding:30px 26px;overflow-y:auto;background:#211b2c;border-left:1px solid var(--border)}
+.back{text-align:left}
+h2{font-size:27px;letter-spacing:-1px;margin:7px 0 12px}
+aside section+section{border-top:1px solid var(--border);padding-top:18px}
+h3,small{color:var(--muted);font-size:12px;font-weight:600}
+section>small,h3{text-transform:uppercase;letter-spacing:1.1px}
+h3{margin-bottom:10px}
+.attention h3{color:#ff94b5}
+p{font-size:14px;line-height:1.55;color:#e2d6ef}
+p+h3,p+p{margin-top:16px}
+progress{width:100%;accent-color:#5ce7bb;height:10px;margin-top:10px}
+.row{width:calc(100% + 20px);margin:0 -10px;padding:13px 10px;gap:10px;text-align:left;font-size:14px;line-height:1.4;border-radius:10px}
+.row span{flex:1}
+.row small{font-size:11px;font-weight:400;text-transform:capitalize}
+.row b{font-size:18px;color:var(--muted)}
+.row:hover,.tools button:hover{background:#40334f}
+.hint{color:var(--muted);font-size:12px;margin-top:auto}
+@media(max-width:820px){
+ main{height:auto}.workspace{grid-template-columns:1fr}.visual{height:clamp(540px,74dvh,740px)}
+ header{padding:14px 16px;gap:10px}h1{font-size:18px;gap:8px}
+ .timeline{gap:18px;padding:18px 4%}.legend{gap:10px}.legend span{font-size:11px;gap:4px}
+ aside{border-top:1px solid var(--border);gap:18px;padding:20px}
+}
+@media(max-width:540px){
+ .label{font-size:11px;max-width:114px;padding:4px 6px}
+ .sample{font-size:10px;padding:4px 6px}a{font-size:12px}.play{font-size:13px;width:78px}
+ .track button:not(:first-child,:last-child){display:none}
+ .legend{justify-content:center;gap:8px;padding:15px 5px 4px}i{width:7px;height:7px}
+}

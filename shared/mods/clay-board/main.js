@@ -1,0 +1,288 @@
+import { View, div, svg } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { agents, appHome, checking, props, readTextFile, run, shared, terminals, theme, window, writeTextFile } from "herdr";
+import { gantt } from "./gantt.js";
+import { Details } from "./details.js";
+import { Inbox } from "./inbox.js";
+import { byEffort, indexBoard, liveSessions, readState, snapshot } from "./board.js";
+
+/** @typedef {Record<string, `#${string}`>} Palette */
+/** @typedef {import("gpui-kit").AsyncContext} Async */
+/** @typedef {ReturnType<typeof indexBoard>} Board */
+/** @typedef {import("./board.js").Ticket} Ticket */
+/** @typedef {ReturnType<typeof liveSessions>} Links */
+/** @param {Palette} t @param {string} id @param {string} name @param {string} tip */
+function button(t, id, name, tip) {
+  return h_flex().id(id).role("button").accessibility_label(tip).cursor_pointer().tooltip(tip)
+    .h(28).items_center().justify_center().px(7).rounded(6).text_color(t.muted)
+    .hover(s => s.bg(t.hover).text_color(t.foreground)).child(name);
+}
+
+/** @param {Palette} t @param {string} status */
+function mark(t, status) {
+  const token = status === "active" ? "working" : status;
+  return div().size(7).rounded_full().flex_none().bg(t[token] || t.dim);
+}
+
+/** @param {Palette} t @param {string} name @param {string} path */
+function launch(t, name, path) {
+  return button(t, "view-" + name, name + " ↗", "Open " + name + " in the browser · requires pnpm dev")
+    .on_click((_e, cx) => cx.open_url("http://localhost:5173/" + path));
+}
+
+/** Same centered viewBox in both states. Match the slot to the first text line.
+ * @param {Palette} t @param {boolean} open */
+function chevron(t, open) {
+  return h_flex().size(18).flex_none().items_center().justify_center()
+    .child(svg("mods/workspace-chrome/chevron-" + (open ? "down" : "right") + ".svg")
+      .size(14).text_color(t.muted));
+}
+
+/** @param {Palette} t @param {ClayBoard} board */
+function actions(t, board) {
+  const row = h_flex().size_full().items_center().gap(1).px(6).pt(10).text_size(11.5);
+  row.child(launch(t, "Scenes", "?view=scenes").px(4).flex_1())
+    .child(h_flex().id("scene-list").role("button").accessibility_label("Show or hide scene shortcuts")
+      .tooltip("Show or hide scene shortcuts").cursor_pointer().size(28).flex_none().rounded(6)
+      .items_center().justify_center().hover(s => s.bg(t.hover)).child(chevron(t, board.showScenes))
+      .on_click((_e, cx) => { board.showScenes = !board.showScenes; cx.notify(); }));
+  return row;
+}
+
+export default class ClayBoard extends View {
+  inbox = new Inbox();
+  /** @type {Details | null} */
+  activity = null;
+  showScenes = false;
+  timeline = { folded: new Set(), selection: "", filter: "all" };
+  /** @type {Board | null} */
+  board = null;
+  /** @type {Set<string>} */
+  expanded = new Set();
+  text = "";
+  error = "";
+  saving = false;
+  reading = false;
+  saved = "";
+
+  /** @param {unknown} _props @param {Async} cx */
+  init(_props, cx) {
+    const part = props()?.part;
+    if (checking()) return;
+    if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
+    if (part === "sidebar") cx.timer.every(400, tick => {
+      const key = shared("clay.agent.preview");
+      if (!key) this.activity = null;
+      else if (window()?.visible !== false) (this.activity ??= new Details()).poll(String(key), tick);
+    });
+    this.reload(cx);
+    cx.timer.every(2000, tick => {
+      if (window()?.visible !== false) this.reload(tick);
+    });
+  }
+
+  /** @param {Async} cx */
+  reload(cx) {
+    if (this.reading) return;
+    this.reading = true;
+    cx.spawn(async ctx => {
+      try {
+        const text = await readTextFile(appHome() + "/clay-data/state.json");
+        if (!text) throw Error("No state");
+        if (this.text === text && !this.error) return;
+        this.board = indexBoard(readState(text));
+        this.text = text;
+        this.error = "";
+        ctx.notify();
+      } catch {
+        if (!this.error) {
+          this.error = this.board ? "Showing last good data · Check state.json" : "Cannot load state.json";
+          ctx.notify();
+        }
+      } finally { this.reading = false; }
+    });
+  }
+
+  /** @param {Async} cx */
+  refresh(cx) {
+    if (checking() || this.saving) return;
+    this.reload(cx);
+    this.saving = true;
+    const status = snapshot(agents(), Date.now());
+    cx.spawn(async ctx => {
+      const path = appHome() + "/clay-data/status.local.json";
+      try {
+        const previous = await readTextFile(path);
+        await writeTextFile(path, JSON.stringify(status, null, 2) + "\n", previous);
+        const now = new Date(status.at);
+        this.saved = "Saved " + [now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, "0")).join(":");
+      } catch {
+        this.saved = "Snapshot failed";
+      } finally {
+        this.saving = false;
+        ctx.notify();
+      }
+    });
+    cx.notify();
+  }
+
+  /** @param {Palette} t @param {string} id @param {string} title */
+  disclosure(t, id, title) {
+    const open = this.expanded.has(id);
+    return h_flex().id("toggle-" + id).role("button").accessibility_label((open ? "Collapse " : "Expand ") + title).items_start()
+      .gap(5).cursor_pointer().tooltip(title).rounded(6).py(6).px(4).hover(s => s.bg(t.hover))
+      .on_click((_e, cx) => {
+        if (open) this.expanded.delete(id);
+        else this.expanded.add(id);
+        cx.notify();
+      })
+      .child(chevron(t, open))
+      .child(div().flex_1().min_w(0).whitespace_normal().line_height("18px").font_medium().child(title));
+  }
+
+  /** @param {Palette} t @param {Ticket} ticket @param {Board} data */
+  ticket(t, ticket, data) {
+    const block = v_flex().gap(3).child(this.disclosure(t, ticket.id, ticket.title).child(mark(t, ticket.status).mt(5.5)));
+    if (!this.expanded.has(ticket.id)) return block;
+    const body = v_flex().pl(14).gap(5).text_size(12).text_color(t.muted);
+    body.child(div().text_color(t.accent).child("Ticket · " + ticket.status))
+      .child(div().whitespace_normal().child("Done when · " + ticket.doneWhen))
+      .child(div().whitespace_normal().child("Next · " + ticket.next));
+    for (const session of data.sessions.filter(s => s.ticket === ticket.id)) {
+      body.child(h_flex().gap(6).items_center().child(mark(t, session.status))
+        .child(div().flex_1().truncate().child(session.title + " · " + session.status)));
+    }
+    return block.child(body.pb(6));
+  }
+
+  /** @param {Palette} t @param {Board} data @param {Links} links */
+  goals(t, data, links) {
+    const live = byEffort(data, links);
+    return data.goals.map(goal => {
+      const { done, total, fraction } = data.progress(goal.id);
+      const open = this.expanded.has(goal.id);
+      const card = v_flex().relative().flex_none().p(10).rounded(10).gap(6).bg(t.surface)
+        .child(this.disclosure(t, goal.id, goal.codename || goal.title)
+          .when(!!goal.emoji, el => el.pr(42).min_h(34)))
+        .when(!!goal.emoji, el => el.child(h_flex().absolute().top(8).right(10).size(36)
+          .items_center().justify_center().text_size(28).child(goal.emoji)))
+        .when(!!goal.codename, el => el.child(div().px(5).text_size(12).text_color(t.muted).whitespace_normal().child(goal.title)))
+        .child(h_flex().items_center().gap(10).px(4).pb(3)
+          .when(!!goal.kind, el => el.child(div().text_color(t.muted).text_size(10.5).child(goal.kind)))
+          .child(div().flex_1().h(5).bg(t.border).rounded(3).overflow_hidden()
+            .when(fraction > 0, el => el.child(div().h(5).w(`${100 * fraction}%`).bg(t.done).rounded(3))))
+          .child(div().text_size(11).text_color(t.muted).child(total ? done + "/" + total + " tickets" : "No tickets")));
+      for (const effort of data.efforts.filter(e => e.goal === goal.id)) {
+        const sessions = live.get(effort.id) ?? [];
+        if (!open && !sessions.length) continue;
+        const progress = data.progress(effort.id);
+        const group = v_flex().border_t(1).border_color(t.border).pt(4);
+        if (open) group.child(this.disclosure(t, effort.id, effort.title).text_color(t.accent)
+          .child(div().text_size(11).line_height("18px").child(progress.done + "/" + progress.total)));
+        else group.child(div().px(4).text_size(11.5).text_color(t.muted).whitespace_normal().child(effort.title));
+        for (const link of sessions) {
+          const label = "Live · " + link.title + " · " + link.status;
+          const tip = "Focus " + link.title + " · " + data.ticket.get(link.ticket).title + " · " + link.address;
+          const indicator = link.status === "working"
+            ? svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)
+            : link.status === "idle" ? div().size(8).rounded_full().bg("#9da0a6") : mark(t, link.status);
+          group.child(h_flex().id("live-" + link.address).role("button").accessibility_label(tip)
+            .gap(6).px(4).h(26).items_center().rounded(5).cursor_pointer().hover(s => s.bg(t.hover))
+            .tooltip(tip).text_color(t.accent).text_size(12)
+            .child(h_flex().size(12).flex_none().items_center().justify_center().child(indicator))
+            .child(div().flex_1().min_w(0).truncate().child(label)).child("↗")
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              run(link.pane ? "pane.focus" : "terminal.peek", { terminal: link.address });
+            }));
+        }
+        if (open && this.expanded.has(effort.id)) {
+          group.child(v_flex().pl(10).children(data.tickets.filter(ticket => ticket.effort === effort.id)
+            .map(ticket => this.ticket(t, ticket, data))));
+        }
+        card.child(group);
+      }
+      return card;
+    });
+  }
+
+  /** @param {Palette} t */
+  examples(t) {
+    const visible = this.expanded.has("examples");
+    const area = v_flex().flex_none().gap(6).mt(12).pt(8).border_t(1).border_color(t.border);
+    area.child(button(t, "legacy-examples", visible ? "Hide samples" : "Legacy samples", "Read-only examples from state.json")
+      .on_click((_e, cx) => {
+        if (visible) this.expanded.delete("examples");
+        else {
+          this.expanded.add("examples");
+          this.reload(cx);
+        }
+        cx.notify();
+      }));
+    if (!visible) return area;
+    area.child(div().text_color(t.muted).text_size(11).whitespace_normal()
+      .child(this.error || (!this.board ? "Loading…" : "Examples only · Read-only")));
+    for (const entry of this.board?.attention || []) {
+      const target = this.board.targets.get(entry.target);
+      area.child(v_flex().id("sample-" + entry.id).flex_none().gap(4).p(8).text_size(12).rounded(7).bg(t.surface)
+        .child(div().text_color(t.muted).truncate().child([entry.kind, entry.status, entry.due].filter(Boolean).join(" · ")))
+        .child(div().whitespace_normal().child(entry.title))
+        .child(div().text_color(t.muted).whitespace_normal().child(target?.title || entry.target)));
+    }
+    return area;
+  }
+
+  render() {
+    const t = /** @type {Palette} */ (theme());
+    const part = props()?.part;
+    if (part === "Inbox" || part === "Attention") return this.inbox.render(t, this.examples(t));
+    const sidebar = part === "sidebar";
+    const key = sidebar && shared("clay.agent.preview");
+    if (key) return (this.activity ??= new Details()).render(t, String(key));
+    const timeline = part === "Gantt";
+    const root = v_flex().size_full().min_h(0).bg(sidebar ? t.chrome : t.background)
+      .text_color(t.foreground).text_size(sidebar ? 12.5 : 14);
+    if (sidebar) {
+      root.child(div().h(46).flex_none().child(actions(t, this)));
+      root.child(v_flex().h(72).flex_none().px(12).justify_center()
+        .child(h_flex().id("try-openui").role("button").accessibility_label("Try OpenUI in your browser")
+          .tooltip("Explore example decisions and interactive charts in your browser")
+          .w_full().h(60).flex_none().cursor_pointer().items_center().px(12).gap(9).rounded(11)
+          .bg(t.surface).text_color(t.foreground).hover(s => s.bg(t.hover))
+          .child(div().flex_none().text_size(22).line_height("26px").child("🎨"))
+          .child(v_flex().flex_1().min_w(0).gap(1)
+            .child(div().font_semibold().text_size(17).line_height("21px").truncate().child("Try OpenUI"))
+            .child(div().text_size(11.5).line_height("16px").text_color(t.muted).truncate().child("Explore sample decisions")))
+          .child(div().flex_none().text_size(17).text_color(t.muted).child("↗"))
+          .on_click((_e, cx) => cx.open_url("http://localhost:5173/?view=openui"))));
+      if (this.showScenes) {
+        root.child(v_flex().px(12).gap(2).flex_none().text_size(12)
+          .child(h_flex().child(launch(t, "Agent Studio", "?view=studio").flex_1()))
+          .child(h_flex().child(launch(t, "City", "").flex_1()).child(launch(t, "Work graph", "?view=graph").flex_1()))
+          .child(h_flex().child(launch(t, "Orbit", "?view=orbit").flex_1()).child(launch(t, "Decision Flow", "?view=flow").flex_1()))
+          .child(h_flex().child(launch(t, "Solstice", "?view=effects").flex_1()).child(launch(t, "Spatial graph", "?view=spatial").flex_1())));
+      }
+    }
+    const board = this.board;
+    const panel = v_flex().flex_1().min_h(0).px(sidebar ? 12 : 28).pt(sidebar ? 6 : 24).gap(12);
+    if (this.error) panel.child(div().text_color(t.blocked).text_size(11).child(this.error));
+    const list = v_flex().id(timeline ? "items-Gantt" : "items-Goals").flex_1().min_h(0).gap(10)
+      .when(!timeline, el => el.overflow_y_scrollbar().mode("hover"));
+    if (board && timeline) list.child(gantt(t, board, this.timeline));
+    else if (board) {
+      /** @type {Record<string,string>} */
+      let links = {};
+      try { links = JSON.parse(String(shared("clay.work") || "{}"))?.links ?? {}; }
+      catch { /* Explicit ticket labels remain usable while shared state is unavailable. */ }
+      const cards = this.goals(t, board, liveSessions(terminals(), agents(), links));
+      if (!cards.length) list.child(div().text_color(t.muted).child("No epics yet"));
+      else list.children(cards);
+    } else if (!this.error) list.child("Loading Clay…");
+    const footer = h_flex().h(44).flex_none().items_center().border_t(1).border_color(t.border)
+      .gap(5).text_size(11).text_color(t.muted)
+      .child(div().flex_1().min_w(0).truncate().child([board ? board.sample ? "Sample data" : "Workspace" : "", this.saved].filter(Boolean).join(" · ")))
+      .child(button(t, "sync", this.saving ? "Saving…" : "↻ Refresh", "Reload records and save local agent counts")
+        .on_click((_e, cx) => this.refresh(cx)));
+    return root.child(panel.child(list).child(footer));
+  }
+}

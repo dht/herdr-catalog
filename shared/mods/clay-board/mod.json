@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Epics", "command": "tab.new", "args": { "name": "Epics", "mod": "clay-board", "props": { "part": "Goals" } }, "words": "Clay projects" },
+    { "title": "Gantt", "command": "tab.new", "args": { "name": "Gantt", "mod": "clay-board", "props": { "part": "Gantt" } }, "words": "Clay timeline" }
+  ]
+}

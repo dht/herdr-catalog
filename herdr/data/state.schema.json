@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Clay workspace prototype",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "sample", "goals", "efforts", "tickets", "sessions", "attention", "history"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "sample": { "type": "boolean" },
+    "goals": { "type": "array", "items": { "$ref": "#/definitions/goal" } },
+    "efforts": { "type": "array", "items": { "$ref": "#/definitions/effort" } },
+    "tickets": { "type": "array", "items": { "$ref": "#/definitions/ticket" } },
+    "sessions": { "type": "array", "items": { "$ref": "#/definitions/session" } },
+    "attention": { "type": "array", "items": { "$ref": "#/definitions/request" } },
+    "history": { "type": "array", "items": { "$ref": "#/definitions/change" } }
+  },
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "text": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" },
+    "goal": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" }, "title": { "$ref": "#/definitions/text" },
+        "codename": { "$ref": "#/definitions/text" },
+        "emoji": { "$ref": "#/definitions/text" },
+        "kind": { "enum": ["ongoing", "finite"] }
+      }
+    },
+    "effort": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "goal"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" }, "title": { "$ref": "#/definitions/text" },
+        "goal": { "$ref": "#/definitions/id" }
+      }
+    },
+    "ticket": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "effort", "status", "doneWhen", "next"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" }, "title": { "$ref": "#/definitions/text" },
+        "effort": { "$ref": "#/definitions/id" }, "status": { "enum": ["open", "active", "blocked", "done"] },
+        "doneWhen": { "$ref": "#/definitions/text" }, "next": { "$ref": "#/definitions/text" },
+        "phases": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/text" } },
+        "completedPhases": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "session": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "ticket", "status"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" }, "title": { "$ref": "#/definitions/text" },
+        "ticket": { "$ref": "#/definitions/id" }, "status": { "enum": ["working", "idle", "blocked", "done", "unknown"] }
+      }
+    },
+    "request": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "target", "kind", "status"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" }, "title": { "$ref": "#/definitions/text" },
+        "target": { "$ref": "#/definitions/id" }, "status": { "enum": ["open", "resolved"] },
+        "kind": { "enum": ["decision", "approval", "blocked", "review", "question", "commitment"] },
+        "due": { "$ref": "#/definitions/date" }
+      }
+    },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "change": {
+      "type": "object", "additionalProperties": false,
+      "required": ["at", "added"],
+      "properties": {
+        "at": { "$ref": "#/definitions/date" },
+        "added": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/id" } }
+      }
+    }
+  }
+}

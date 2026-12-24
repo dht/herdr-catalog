@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.env
+.env.*
+*.local
+*.local.json
+*.tmp
+*.lock
+private/
+herdr/data/inbox/records/
+herdr/data/state.json
+shared/mods/*/jsconfig.json
+shared/mods/*/*.d.ts

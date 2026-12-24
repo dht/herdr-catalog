@@ -1,0 +1,14 @@
+{
+  "activity": ["Subagent activity in the Herdr sidebar", "details.py"],
+  "gantt": ["Calendar and Gantt views", "gantt.js"],
+  "web-gantt": ["Weekly planning in the web Gantt chart", "weeks.ts"],
+  "native-gantt": ["Weekly planning in the Herdr Gantt chart", "gantt.js"],
+  "footer": ["Codex footer in Herdr", ""],
+  "inbox": ["Inbox replies and decision forms", "inbox.js"],
+  "markdown": ["Native Markdown previews", ""],
+  "todo": ["Todo+ work overview", ""],
+  "whatsapp": ["WhatsApp Business setup", "whatsapp-check.mjs"],
+  "swarm": ["Standalone Slack swarm", "slack.mjs"],
+  "manhattan": ["Manhattan construction scene", "Manhattan.tsx"],
+  "workspace": ["Clay workspace navigation", ""]
+}

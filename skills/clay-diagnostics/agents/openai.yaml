@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clay Diagnostics"
+  short_description: "Trace missing Clay tabs, agents and goal links"
+  default_prompt: "Use $clay-diagnostics to trace the missing Clay session or goal link without disturbing running terminals."

@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import * as board from '../shared/mods/clay-board/board.js'
+import * as spaces from '../shared/mods/clay-spaces/spaces.js'
+import * as schedule from '../shared/mods/clay-board/schedule.js'
+import { weekAt } from '../packages/epic-timeline/src/weeks.ts'
+
+const read = path => readFileSync(new URL((path.startsWith('mods/') ? '../shared/' : '../herdr/') + path, import.meta.url), 'utf8')
+const source = read('data/state.json')
+
+test('native ISO labels and clipped periods match the browser, including New Year and a 53rd week', () => {
+  const start=Date.UTC(2020,11,24)/86400000
+  for(const days of [1,8,20,1200]) {
+    for(let d=start-1;d<=start+days;d++)
+      assert.deepEqual(schedule.isoWeek(d,start,start+days),weekAt(d,start,start+days))
+  }
+  assert.equal(schedule.isoWeek(NaN,NaN,NaN),null)
+})
+
+// GPUI has no Node renderer. Simulate native primitives and externally tested
+// inbox content while running the board and timeline render/click handlers.
+function element() {
+  const nodes=[], props={}
+  const view=new Proxy({nodes,props}, {get(obj,k){
+    if(k in obj) return obj[k]
+    if(k==='child') return v=>{nodes.push(v); return view}
+    if(k==='children') return values=>{nodes.push(...values); return view}
+    if(k==='when') return (ok,add)=>ok ? add(view) : view
+    return (...args)=>{props[k]=args;return view}
+  }})
+  return view
+}
+const Scrollbar={vertical:target=>element().vertical(target)}
+const walk = node => [node,...(node.nodes??[]).flatMap(walk)]
+const find = (view,id) => walk(view.render()).find(n=>n.props?.id?.[0]===id)
+
+test('native launchers, palette, direct tabs, week navigation and isolated legacy examples', async () => {
+  const calls=[], tasks=[], tabs=[], panes=[]
+  let part='sidebar'
+  const cx={notify(){},open_url:url=>calls.push(url),timer:{every(){}},spawn(fn){tasks.push(fn(this))}}
+  const host={...board,...schedule,Scrollbar,...spaces,View:class {},div:element,h_flex:element,v_flex:element,
+    svg:path=>element().path(path),checking:()=>false,props:()=>({part}),theme:()=>({}),layout:()=>null,
+    agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',folder:'/tmp/projects',named:true,active:true,tabs}],
+    home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:()=>'',setShared(){},
+    readTextFile:async()=>source, appHome:()=>'/tmp',
+    Inbox:class {init(){this.ready=true}render(t,examples){return element().id('incoming').child(examples)}}
+  }
+  const load=path=>Function(...Object.keys(host),read('mods/'+path+'.js')
+    .replace(/^import .*$/gm,'').replace(/export (default )?(class|function) /,'return $2 '))(...Object.values(host))
+  host.gantt=load('clay-board/gantt')
+  const Board=load('clay-board/main'), Spaces=load('clay-spaces/main')
+  const click=(v,id)=>find(v,id).props.on_click[0]({},cx)
+  const launcher=new Spaces()
+  for(const name of ['Gantt','Inbox']){
+    const id='open-'+name.toLowerCase()
+    tabs.push({name,panes:1,id:'shell-'+name})
+    click(launcher,id)
+    assert.deepEqual(calls.pop(),['tab.new',{name,mod:'clay-board',props:{part:name}}])
+    tabs.push({name,panes:1,id:name})
+    panes.push({tab:name,mod:'clay-board'})
+    click(launcher,id)
+    assert.deepEqual(calls.pop(),['tab.select',{id:name}])
+  }
+  const palette=JSON.parse(read('mods/clay-board/mod.json')).palette
+  assert.deepEqual(palette.map(p=>[p.command,p.args.mod,p.args.props.part]),
+    [['tab.new','clay-board','Goals'],['tab.new','clay-board','Gantt']])
+  for(part of ['sidebar','Goals','Gantt','Attention','Inbox']){
+    const view=new Board()
+    view.init({},cx)
+    await Promise.all(tasks)
+    for(const id of ['new-Goals','new-Gantt','choose-Goals','choose-Attention','choose-Gantt'])
+      assert.equal(find(view,id),undefined)
+    if(part==='sidebar'||part==='Goals'){
+      const checkArrow = direction => {
+        const row = find(view,'toggle-clay')
+        const [slot, label] = row.nodes
+        assert.ok(row.props.items_start)
+        assert.ok(slot.props.flex_none && slot.props.items_center && slot.props.justify_center)
+        assert.equal(slot.props.size[0],18)
+        assert.equal(label.props.line_height[0],'18px')
+        assert.ok(label.props.whitespace_normal)
+        assert.equal(slot.nodes[0].props.path[0],'mods/workspace-chrome/chevron-'+direction+'.svg')
+        assert.equal(slot.nodes[0].props.size[0],14)
+      }
+      checkArrow('right')
+      click(view,'toggle-clay')
+      checkArrow('down')
+      click(view,'toggle-clay')
+      checkArrow('right')
+      if(part==='sidebar'){
+        click(view,'scene-list')
+        assert.ok(find(view,'view-Orbit'))
+        click(view,'view-Agent Studio')
+        assert.equal(calls.pop(),'http://localhost:5173/?view=studio')
+        click(view,'view-Decision Flow')
+        assert.equal(calls.pop(),'http://localhost:5173/?view=flow')
+        assert.ok(find(view,'try-openui'))
+        assert.equal(find(view,'view-Gantt'),undefined)
+      }
+    } else if(part==='Gantt'){
+      const list=find(view,'gantt-list')
+      const rails=walk(view.render()).filter(node=>node.props?.vertical?.[0]==='gantt-list')
+      assert.ok(list.props.overflow_y_scroll && list.props.pr[0]>=12)
+      assert.equal(rails.length,1)
+      assert.equal(rails[0].props.mode[0],'always')
+      const label=()=>find(view,'week-focus').nodes[0]
+      const plan=schedule.schedule(view.board)
+      const bands=walk(view.render()).filter(n=>n.props?.id?.[0]?.startsWith('week-band-'))
+      assert.ok(bands.length>1)
+      assert.equal(bands.filter(n=>n.props.aria_selected[0]).length,1)
+      assert.ok(find(view,'week-previous').props.on_click)
+      const before=label()
+      click(view,'week-next')
+      assert.notEqual(label(),before)
+      click(view,'week-previous')
+      assert.equal(label(),before)
+      click(view,bands.at(-1).props.id[0])
+      assert.ok(find(view,'week-next').props.on_click)
+      const chevron=()=>walk(find(view,'timeline-clay')).find(n=>n.props?.path).props.path[0]
+      assert.match(chevron(),/chevron-down/)
+      click(view,'timeline-clay')
+      assert.match(chevron(),/chevron-right/)
+      assert.equal(find(view,'timeline-clay-ui'),undefined)
+      click(view,'filter-blocked')
+      assert.ok(find(view,'timeline-inbox'))
+      assert.ok(plan.count>7)
+      click(view,'gantt-web')
+      assert.equal(calls.pop(),'http://localhost:5173/?view=gantt')
+    } else {
+      assert.ok(view.inbox.ready)
+      assert.equal(find(view,'sample-policy'),undefined)
+      click(view,'legacy-examples')
+      await Promise.all(tasks)
+      const sample=find(view,'sample-policy')
+      assert.ok(sample)
+      assert.equal(walk(sample).some(node=>node.props?.on_click),false)
+      click(view,'legacy-examples')
+      assert.equal(find(view,'sample-policy'),undefined)
+    }
+  }
+})
+
+const day = iso => Date.parse(iso + 'T00:00:00Z') / 86400000
+const fixture = {
+  goals:[{id:'epic', title:'Epic'}],
+  efforts:[{id:'work',title:'Work',goal:'epic'}],
+  tickets:['left','right','outside','unknown'].map(id=>({
+    id, title:id, effort:'work', phases:['A','B','C'], status:'active'
+  })),
+  history:[
+    {at:'2026-07-01',added:['outside']},
+    {at:'2026-12-13',added:['left']},
+    {at:'2027-01-17',added:['right']}
+  ]
+}
+function timeline(data, focus) {
+  const host={...schedule,Scrollbar,div:element,h_flex:element,v_flex:element,svg:path=>element().path(path)}
+  const gantt=Function(...Object.keys(host),read('mods/clay-board/gantt.js')
+    .replace(/^import .*$/gm,'').replace('export function gantt','return function gantt'))(...Object.values(host))
+  const ui={focus,folded:new Set(),selection:'',filter:'all'}
+  const view={render:()=>gantt({},data,ui)}
+  const get=id=>find(view,id)
+  return {
+    ui, get,
+    click:id=>get(id).props.on_click[0]({},{notify(){}}),
+    label:()=>get('week-focus').nodes[0],
+    bands:()=>walk(view.render()).filter(n=>n.props?.id?.[0]?.startsWith('week-band-')),
+    bar:id=>get('timeline-'+id).nodes[1].nodes.slice(1)
+  }
+}
+
+test('native calendar stays centered beyond ticket dates and across ISO years', () => {
+  const d=day('2026-12-28')
+  assert.equal(schedule.calendarDay(new Date(2026,11,28,23,59)),d)
+  const {click,label,bands,get,ui}=timeline(fixture,d+4)
+  assert.equal(label(),'W53 · 2026')
+  assert.deepEqual(bands().map(b=>b.props.id[0]),[-14,-7,0,7,14].map(n=>'week-band-'+(d+n)))
+  assert.ok(bands()[2].props.aria_selected[0])
+  assert.equal(get('monday-'+(d+7)).nodes[0],'Jan 4')
+  click('week-next')
+  assert.equal(label(),'W01 · 2027')
+  click('week-previous')
+  assert.equal(label(),'W53 · 2026')
+  click('week-next-year')
+  assert.equal(label(),'W52 · 2027')
+  click('week-next-year')
+  assert.equal(label(),'W52 · 2028')
+  click('week-previous-year')
+  assert.equal(label(),'W52 · 2027')
+  click('week-fit')
+  assert.equal(label(),'W27 · 2026')
+  assert.ok(get('week-fit').props.aria_selected[0])
+  click('week-previous')
+  assert.equal(label(),'W26 · 2026')
+  assert.equal(ui.fit,false)
+  click('week-today')
+  assert.equal(ui.focus,undefined)
+  const today=schedule.calendarDay()
+  const week=schedule.isoWeek(today,today-7,today+7)
+  assert.equal(label(),week.label+' · '+week.year)
+})
+
+test('native calendar allows navigation even with no work, missing dates or an empty filter', () => {
+  for (const data of [{goals:[],efforts:[],tickets:[]},{...fixture,history:[]},fixture]) {
+    const {click,get,bands,label}=timeline(data,day('2026-12-28'))
+    if(data===fixture) click('filter-blocked')
+    if(data.tickets.length && !data.history.length)
+      assert.ok(walk(get('timeline-left')).includes('Unscheduled'))
+    assert.equal(get('week-fit').props.on_click,undefined)
+    click('week-next')
+    assert.equal(label(),'W01 · 2027')
+    click('week-next-year')
+    assert.equal(label(),'W01 · 2028')
+    assert.equal(bands().length,5)
+  }
+})
+
+test('native time axis clips phases and summary bars at both ends without rescheduling', () => {
+  const plan=schedule.schedule(fixture)
+  const {bar,click}=timeline(fixture,day('2026-12-28'))
+  assert.deepEqual(bar('left').map(n=>n.props.tooltip[0]),['B · open · Est. Dec 14','C · open · Est. Dec 15'])
+  assert.equal(bar('right').length,2)
+  assert.equal(bar('right')[0].props.w[0],(3400/35)+'%')
+  assert.equal(bar('right')[1].props.tooltip[0],'A · active · Est. Jan 17')
+  assert.equal(bar('right')[1].props.w[0],(100/35)+'%')
+  for(const id of ['epic','work']) assert.deepEqual(bar(id).map(n=>n.props.w[0]),['100%'])
+  assert.equal(bar('outside').length,0)
+  click('week-fit')
+  assert.equal(bar('outside').filter(n=>n.props.tooltip).length,3)
+  assert.deepEqual(schedule.schedule(fixture),plan)
+})
+
+test('native fit covers decades in bounded Monday-aligned intervals', () => {
+  const plan={start:day('1999-12-31'),end:day('2050-01-01')}
+  const view=schedule.weekWindow(plan,{fit:true})
+  assert.ok(view.bands.length<=7)
+  assert.equal(view.start,day('1999-12-27'))
+  assert.equal(view.end,day('2050-01-03'))
+  assert.equal(view.bands.at(-1).end,view.end)
+  assert.equal(view.bands.reduce((n,b)=>n+b.end-b.start,0),view.total)
+  assert.ok(view.bands.every(b=>(b.end-b.start)%7===0))
+  assert.equal(schedule.weekWindow(plan,{focus:day('2077-01-01')}).total,35)
+})

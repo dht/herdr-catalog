@@ -1,0 +1,62 @@
+body { margin: 0; background: #100e1b }
+.fx, .fx * { box-sizing: border-box }
+.fx {
+  font: 14px system-ui,sans-serif; color: #f8f4f1; background: #18171f;
+  height: 100dvh; display: grid; grid-template-rows: auto minmax(0,1fr);
+  --line: 1px solid #38353f; --accent: #ffae76;
+}
+.fx header,.fx-line,.fx-labels,.fx button,.fx-presets { display:flex; align-items:center; justify-content:space-between }
+.fx header { height: 64px; padding: 0 26px; background:#121117; border-bottom: var(--line) }
+.fx h1,.fx h2,.fx h3 { margin:0; font-weight:550 }
+.fx h1 { font-size:21px; letter-spacing:-.045em }
+.fx h2 { font-size:19px; letter-spacing:-.04em }
+.fx h3,.fx small,.fx-labels,.fx output { font: 11px ui-monospace,monospace; letter-spacing:.085em; color:#b3aebb }
+.fx h3,.fx-labels { text-transform:uppercase }
+.fx h3 { margin:26px 0 13px }
+.fx button,.fx a {
+  text-decoration:none; color:inherit; padding:0; border:0; background:none; gap:9px;
+  font:inherit; cursor:pointer; justify-content:center;
+}
+.fx button:hover,.fx a:hover { color:var(--accent) }
+.fx :focus-visible { outline:2px solid var(--accent); outline-offset:4px }
+.fx header button { border:var(--line); border-radius:20px; width:90px; height:34px; font-size:13px }
+.fx header a { width:90px }
+.fx-body { display:grid; grid-template-columns:minmax(0,1fr) clamp(306px,24vw,372px); min-height:0 }
+.fx-view { position:relative; overflow:hidden; background:#100e24 }
+.fx canvas { position:absolute; width:100%; height:100%; inset:0; cursor:grab }
+.fx canvas:active { cursor:grabbing }
+.fx-view p { position:absolute; left:10%; top:40%; width:80%; text-align:center }
+.fx small { position:absolute; left:22px; bottom:20px; letter-spacing:.02em; pointer-events:none }
+.fx aside { border-left:var(--line); padding:clamp(18px,2vw,30px); overflow:auto }
+.fx .fx-reset { font-size:13px; color:#d0c9d7 }
+.fx-modes { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:20px; padding:4px; border-radius:11px; background:#0e0d14 }
+.fx-modes button { padding:9px 0; border-radius:8px; font-size:13px; color:#bfbac6 }
+.fx-modes [aria-pressed=true] { color:#251710; background:var(--accent); font-weight:600 }
+.fx-presets { gap:8px }
+.fx-presets button { flex:1; gap:6px; font-size:12px; border: var(--line); border-radius:9px; padding:10px 0 }
+.fx-presets [aria-pressed=true] { border-color:#ffae76; color:var(--accent); background:#ffae7610 }
+.fx-presets i { width:14px; height:14px; border-radius:50%; background:linear-gradient(135deg,#fff6a4,#ff6640,#7e2894) }
+.fx-presets button:nth-child(2) i { background:linear-gradient(135deg,#5acdfd,#c751ac,#f9af85) }
+.fx-presets button:nth-child(3) i { background:radial-gradient(circle,#fbe1a9 1px,transparent 1.5px) 0 0/4px 4px }
+.fx-filter { padding:6px 0 12px }
+.fx-filter i { width:26px; height:16px; padding:3px; border-radius:30px; background:#4b4854 }
+.fx-filter i::after { display:block; content:""; width:10px; height:10px; border-radius:50%; background:#ddd7e2 }
+.fx-filter button[aria-checked=true] i { background:var(--accent) }
+.fx-filter button[aria-checked=true] i::after { margin-left:10px; background:#221721 }
+.fx-filter input { display:block; appearance:none; height:3px; width:100%; margin:16px 0 10px; cursor:pointer; border-radius:8px }
+.fx-filter input::-webkit-slider-thumb { appearance:none; width:13px; height:13px; background:#fff1e1; border-radius:50% }
+.fx-filter input::-moz-range-thumb { border:none; background:#fff1e1 }
+.fx-labels { position:absolute; top:18px; left:18px; right:18px; color:#fff; pointer-events:none }
+.fx-labels span { border-radius:4px; padding:6px 9px; background:#0806109c }
+.fx-divider { position:absolute; top:0; bottom:0; width:40px; transform:translateX(-50%); cursor:ew-resize; touch-action:none; user-select:none; background:linear-gradient(90deg,transparent 19px,#ffffffa1 19px 20px,transparent 20px) }
+.fx-divider span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border-radius:50%; background:#fbf6f2; color:#222; width:38px; text-align:center; font:600 22px/38px system-ui }
+.fx-divider input { position:absolute; left:50%; top:50%; width:44px; height:100%; margin:0; transform:translate(-50%,-50%); opacity:0; pointer-events:none }
+.fx-divider:focus-within span { outline:3px solid var(--accent) }
+@media (max-width:740px) {
+  .fx header { height:51px; padding:0 14px }
+  .fx-body { grid-template-columns:1fr; grid-template-rows:minmax(0,52%) minmax(0,48%) }
+  .fx aside { border:0; border-top:var(--line); padding:18px 22px 38px }
+  .fx small { bottom:10px; left:12px }
+  .fx-modes { margin-top:14px }
+  .fx h3 { margin-top:18px }
+}
