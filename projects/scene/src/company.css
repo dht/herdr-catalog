@@ -33,6 +33,15 @@ body,h2,p{margin:0}
 .co-overlay span,.co-overlay button,.co-sample{color:#cdd9e8;padding:6px 10px;border:1px solid #384c6377;background:#0b172ae8;border-radius:7px;font-variant-numeric:tabular-nums}
 .co-overlay button{pointer-events:auto}
 .co-overlay .co-fps{color:var(--mint);font:600 11px ui-monospace,monospace;padding:5px 8px}
+.co-full .co-fps{min-width:calc(7ch + 18px);line-height:16px;text-align:center}
+.co-overlay .co-pa-toggle{display:grid;place-items:center;width:30px;height:28px;padding:0}
+.co-overlay .co-pa-toggle[aria-pressed=true]{color:var(--mint);background:#0f2d32;border-color:#62e6c466}
+.co-pa-caption{position:absolute;top:calc(100% + 7px);left:0;width:max-content;max-width:min(360px,calc(100vw - 24px));padding:9px 12px;border-left:2px solid var(--mint);border-radius:3px 8px 8px 3px;background:#0b172af2;color:#edf4fd;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.co-pa-caption:empty{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .co-pa-caption{animation:co-announce .16s ease-out}
+  @keyframes co-announce{from{opacity:0;transform:translateY(-3px)}}
+}
 .company.co-full{position:fixed;inset:0;max-width:none;padding:0}
 .co-full .co-layout{display:block;height:100%}
 .co-full .co-stage{height:100%;border:0;border-radius:0}

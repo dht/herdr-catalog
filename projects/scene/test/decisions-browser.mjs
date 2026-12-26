@@ -52,7 +52,7 @@ function fetchModule(path){
   })
 }
 
-async function run(view,savedTheme,empty=false,query=''){
+async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
   const url='http://localhost:5173/?view='+view+query
   const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
   dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
@@ -85,9 +85,20 @@ async function run(view,savedTheme,empty=false,query=''){
     id:'alpha',revision:'r1',title:'Use this layout?',asker:'worker',context:'Test only',
     kind:'approval',createdAt:'2026-01-01T00:00:00Z',status:'pending',
   }]}
-  // jsdom has neither WebGL nor native dialogs. Exercise the actual page and
-  // command lifecycle, replacing only the 3D canvas and the local API.
+  // Exercise the real page without WebGL, a live roster or audible output.
+  const spoken=[]
   if(view==='company'){
+    if(speech){
+      dom.window.SpeechSynthesisUtterance=class extends dom.window.EventTarget {
+        constructor(text){super();this.text=text}
+      }
+      dom.window.speechSynthesis={
+        speaking:false,pending:false,paused:false,
+        getVoices:()=>[{name:'Test',lang:'en-US',localService:true,default:true}],
+        speak(line){spoken.push(line.text);this.speaking=true},
+        cancel(){this.speaking=false}
+      }
+    }
     dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
     const agent={id:'w2',name:'Sol',project:0,status:'idle',role:'Builder',team:'Blue'}
     const template={id:'pr-reviewer',name:'PR reviewer'}
@@ -170,15 +181,41 @@ async function run(view,savedTheme,empty=false,query=''){
         await expect('.co-list')
         await expect('[aria-label="History window"]')
         await expect('[aria-label="3D renderer"]')
+        assert.equal(document.querySelector('.co-pa-toggle'),null)
         console.log('company controls OK')
         return
       }
       const page=await expect('.company.co-full')
-      assert.equal(page.querySelector('header, aside, .co-time, .co-projects, select, button'),null)
+      assert.equal(page.querySelector('header, aside, .co-time, .co-projects, select, button:not(.co-pa-toggle)'),null)
       assert.equal(dom.window.getComputedStyle(page).position,'fixed')
       const overlay=await expect('.co-overlay')
       assert.match(dom.window.getComputedStyle(overlay).left,/px$/)
-      assert.equal(overlay.children.length,1)
+      const toggle=await expect('.co-overlay button.co-pa-toggle[aria-pressed="false"]')
+      const caption=await expect('.co-pa-caption')
+      assert.equal(overlay.children.length,3)
+      assert.equal(toggle.getAttribute('aria-label'),'Company announcements')
+      assert.equal(dom.window.getComputedStyle(toggle).pointerEvents,'auto')
+      assert.equal(caption.getAttribute('aria-live'),speech?'off':'polite')
+      assert.equal(dom.window.getComputedStyle(caption).display,'none')
+      assert.equal(caption.textContent,'')
+      assert.deepEqual(spoken,[])
+      if(!speech)assert.match(toggle.title,/captions only/i)
+      toggle.click()
+      await expect('.co-pa-toggle[aria-pressed="true"]')
+      assert.ok(caption.textContent.trim())
+      assert.notEqual(dom.window.getComputedStyle(caption).display,'none')
+      assert.deepEqual(spoken,speech?[caption.textContent]:[])
+      toggle.click()
+      await expect('.co-pa-toggle[aria-pressed="false"]')
+      assert.equal(caption.textContent,'')
+      assert.deepEqual(seen,[])
+      if(speech){
+        assert.equal(dom.window.speechSynthesis.speaking,false)
+        assert.ok(!failed,failed?.message)
+        console.log('company announcement toggle OK')
+        return
+      }
+      console.log('company captions fallback OK')
       dom.window.city.onDropTemplate('unknown',1)
       await expect('[role="alert"]')
       assert.equal(document.querySelector('dialog'),null)
@@ -506,7 +543,8 @@ try {
   await run('manhattan','light')
   await run('scenes')
   await run('company')
-  await run('company',undefined,false,'&controls=1')
+  await run('company',undefined,false,{speech:true})
+  await run('company',undefined,false,{query:'&controls=1'})
   await run('flow')
   await run('studio')
   await run('openui')

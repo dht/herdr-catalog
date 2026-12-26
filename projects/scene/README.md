@@ -18,6 +18,10 @@ The [Company view](http://127.0.0.1:5186/?view=company) opens a full-window Thre
 
 The local server reads exported players from each engine’s ignored `web/` directory. The [Company SQLite guide](COMPANY-SQLITE.md) covers local storage, schema updates, recovery and the API boundary. Roster history, jobs and current answers stay in the private folder. Starting a real worker requires confirmation and uses the local Codex account.
 
+### Company announcements
+
+Use the speaker beside the FPS counter to turn on the facility PA for this visit. It plays one line immediately, then a different line every two to five minutes while Company is visible. The speaker button also stops playback. Each announcement has a short caption. A local English system voice reads the fixed lines when available. No microphone, remote voice service or project data is used.
+
 ### Live control and replay
 
 Open **Company** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Drag a template by its name from **Agent Library** onto a project sign, platform or bot. Check the highlighted district and release to preview the assignment. Press Escape during the drag or cancel the confirmation to leave the roster unchanged. Confirming reserves one free seat and records the assignment in SQLite. It starts no agent process. Workflow and experiment templates are labels only. The native drag gesture requires the Herdr WebKit Company tab.

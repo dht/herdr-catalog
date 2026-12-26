@@ -1,6 +1,7 @@
 import {Component, useEffect, useRef, useState, type ReactNode} from 'react'
 import {mount} from './mount'
 import {CompanyCity, ticketMime, type CompanyWorker} from './CompanyCity'
+import {AnnouncementControl} from './AnnouncementControl'
 import {followCompany, replayWindow} from './companyLive'
 import './company.css'
 
@@ -245,6 +246,7 @@ function App(){
         <div className="co-viewport">
           <div className="co-overlay">
             <span className="co-fps">{fps||'—'} FPS</span>
+            {!controls&&<AnnouncementControl/>}
             {controls&&<span>{live?'LIVE':'REPLAY'} · {running} / {state.maxActive} jobs</span>}
             {controls&&engine==='three'&&<button onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button>}
           </div>
