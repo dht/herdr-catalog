@@ -10,9 +10,5 @@ mount(<main>
     themeStorageKey="scratchpad.color-scheme"
     plan={filter=>schedule(state,filter)}
     initialTicket={new URLSearchParams(location.search).get('ticket')}
-    header={<header>
-      <div className="heading"><h1>Epic timeline</h1>{state.sample&&<span className="tag">Sample data</span>}</div>
-      <p>Estimated from first appearance · One day per phase · Current status</p>
-    </header>}
   />
 </main>)

@@ -1,2 +1,3 @@
 body{margin:0;background:#f4f3f8}
 body:has(.epic-timeline[data-theme=dark]){background:#15111e}
+main .epic-timeline{padding:12px;gap:10px;max-width:none}

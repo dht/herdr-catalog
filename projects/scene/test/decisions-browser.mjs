@@ -245,6 +245,8 @@ async function run(view,savedTheme,empty=false){
     if(view==='gantt'){
       const preferred=savedTheme??'dark'
       await expect('[data-theme="'+preferred+'"]')
+      assert.equal(document.querySelector('.epic-timeline header'),null)
+      assert.ok(document.querySelector('.epic-timeline > .tools:first-child'))
       const theme=await expect('.theme-toggle')
       theme.click()
       const newTheme=preferred==='dark'?'light':'dark'
