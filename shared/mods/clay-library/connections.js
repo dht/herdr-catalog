@@ -1,6 +1,6 @@
 import {div, svg} from "gpui-kit";
 import {h_flex, v_flex} from "gpui-base";
-import {appHome, checking, exec, run, spaces} from "herdr";
+import {appHome, checking, exec, home, run, spaces} from "herdr";
 import {setupAction} from "./setup.js";
 
 /** @typedef {Record<string, `#${string}`>} Palette */
@@ -8,17 +8,19 @@ import {setupAction} from "./setup.js";
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {{id:string,name:string,status:string,oauth?:boolean,server?:string}} Service */
 /** @typedef {{id:string,available:boolean,services:Service[]}} Provider */
+/** @typedef {{revision:number,providers:string[],workspaces:Record<string,{providers:string[]}>}} Preferences */
 
 const providers = [
   {id:"codex", name:"Codex"}, {id:"omp", name:"Oh My Pi"}, {id:"claude", name:"Claude CLI"}
 ];
 // Keep columns fixed even if a client has no entry for a particular server.
 const services = [
-  {id:"whatsapp",name:"WhatsApp",icon:"📱"}, {id:"google-calendar",name:"Google Calendar",icon:"📅"},
-  {id:"gmail",name:"Gmail",icon:"✉️"}, {id:"slack",name:"Slack",icon:"💬"}, {id:"atlassian",name:"Atlassian",icon:"🔷"}
+  {id:"whatsapp",name:"WhatsApp"}, {id:"google-calendar",name:"Google Calendar"},
+  {id:"gmail",name:"Gmail"}, {id:"slack",name:"Slack"}, {id:"atlassian",name:"Atlassian"}
 ];
 /** @type {Record<string,string>} */
 const states = {connected:"Connected", needs_auth:"Sign in", missing:"Not set up", configured:"Configured · unverified", unknown:"Unverified"};
+const size=22, gap=3, mark=16;
 const prefix = "clay.connections.v1.";
 const base = "mods/clay-library/";
 
@@ -27,9 +29,9 @@ function preference(workspace) {
   try {
     const saved = JSON.parse(localStorage.getItem(prefix + workspace) || "null");
     const enabled = providers.filter(p=>Array.isArray(saved?.enabled) && saved.enabled.includes(p.id)).map(p=>p.id);
-    if (enabled.length) return {enabled};
+    if (enabled.length) return {enabled,stored:true};
   } catch { /* New workspace or interrupted preference write. */ }
-  return {enabled:["codex","omp"]};
+  return {enabled:["codex","omp"],stored:false};
 }
 
 /** @param {Palette} t @param {string} id @param {string} label */
@@ -47,17 +49,95 @@ export class Connections {
   workspace = "";
   settings = false;
   loading = false;
-  hint = "";
   note = "";
 
   verifiedAt = 0;
+  node = "";
+  syncing = false;
+  /** @type {Preferences | undefined} */
+  catalog;
+  /** @type {Map<string,string[]>} */
+  pending = new Map();
+
+  // macOS GUI launches may have neither fnm nor Homebrew on PATH. Probe only
+  // with "get", then pin one executable for writes. The profile links the CLI.
+  async readCatalog() {
+    const candidates=this.node?[this.node]:[home()+"/.local/share/fnm/aliases/default/bin/node",
+      home()+"/Library/Application Support/fnm/aliases/default/bin/node","/opt/homebrew/bin/node","/usr/local/bin/node","node"];
+    for (const binary of candidates) {
+      try {
+        const result=await exec(binary,[appHome()+"/clay-data/settings.mjs","get"],{timeout:3000});
+        if (result.code!==0) continue;
+        const data=JSON.parse(result.stdout);
+        if (!Number.isSafeInteger(data.revision) || !Array.isArray(data.providers) || !data.workspaces) continue;
+        this.node=binary;
+        return /** @type {Preferences} */ (data);
+      } catch { /* Try the next local Node installation. */ }
+    }
+    this.node="";
+    throw Error();
+  }
+
+  /** @param {string} workspace */
+  preferences(workspace) {
+    const local=preference(workspace);
+    const override=this.catalog?.workspaces[workspace]?.providers;
+    const enabled=this.pending.get(workspace) ?? override ?? (local.stored?local.enabled:this.catalog?.providers);
+    return enabled?{enabled,stored:local.stored}:local;
+  }
+
+  /** @param {Async} cx @param {boolean} [reload] */
+  sync(cx,reload=false) {
+    const space=spaces().find(s=>s.active);
+    if (this.syncing || checking() || !space || space.machine) return;
+    this.syncing=true;
+    cx.spawn(async ctx=>{
+      try {
+        if (!this.catalog || (reload && !this.pending.size)) this.catalog=await this.readCatalog();
+        const local=preference(space.id);
+        if (local.stored && !this.pending.has(space.id)) {
+          if (!this.catalog.workspaces[space.id]) this.pending.set(space.id,local.enabled);
+          else {
+            // A later "inherit" must not revive a preference superseded by SQLite.
+            try {localStorage.removeItem(prefix+space.id);} catch { /* SQLite takes precedence. */ }
+          }
+        }
+        // Serialize quick clicks. Each write uses the revision from the previous receipt.
+        while (this.pending.size) {
+          const entry=this.pending.entries().next();
+          if (entry.done || !this.catalog) throw Error();
+          const [key,list]=entry.value;
+          const result=await exec(this.node,[appHome()+"/clay-data/settings.mjs","workspace",key,
+            list.join(","),"--revision",String(this.catalog.revision)],{timeout:3000});
+          if (result.code===3) {
+            this.catalog=await this.readCatalog();
+            this.pending.delete(key);
+            this.note="Settings changed elsewhere · choose again";
+          } else {
+            if (result.code!==0) throw Error();
+            this.catalog=JSON.parse(result.stdout);
+            if (this.pending.get(key)!==list) continue;
+            this.pending.delete(key);
+          }
+          try {localStorage.removeItem(prefix+key);} catch { /* SQLite takes precedence. */ }
+        }
+        if (this.workspace) this.prefs=this.preferences(this.workspace);
+      } catch {
+        this.pending.clear();
+        this.catalog=undefined;
+        if (!this.note && this.workspace && preference(this.workspace).stored) this.note="Saved in Herdr only";
+      } finally {this.syncing=false;ctx.notify();}
+    });
+  }
 
   /** @param {Async} cx */
   init(cx) {
     if (checking()) return;
     this.refresh(cx, false);
+    this.sync(cx);
     // An optimistic badge must never survive indefinitely after sign-out.
     cx.timer.every(30000, ctx=>{
+      this.sync(ctx,true);
       if (this.verifiedAt && Date.now()-this.verifiedAt>=300000) this.refresh(ctx,false);
     });
   }
@@ -66,7 +146,7 @@ export class Connections {
   refresh(cx, verify) {
     if (this.loading || checking()) return;
     this.loading=true;
-    this.note=this.hint="";
+    this.note="";
 
     const selected = this.prefs.enabled.join(",");
     cx.spawn(async ctx=>{
@@ -111,10 +191,12 @@ export class Connections {
       cx.notify();
       return;
     }
-    this.prefs.enabled = enabled.includes(id) ? enabled.filter(p=>p!==id) : [...enabled,id];
-    this.note=this.hint="";
-    try { localStorage.setItem(prefix+this.workspace,JSON.stringify(this.prefs)); }
+    this.prefs={enabled:enabled.includes(id)?enabled.filter(p=>p!==id):[...enabled,id],stored:true};
+    this.note="";
+    try { localStorage.setItem(prefix+this.workspace,JSON.stringify({enabled:this.prefs.enabled})); }
     catch { this.note="Session only · could not save settings"; }
+    this.pending.set(this.workspace,this.prefs.enabled);
+    this.sync(cx);
     cx.notify();
   }
 
@@ -125,15 +207,18 @@ export class Connections {
     if (!space || space.machine) return panel.child(div().text_color(t.muted).child("Connections require a local space"));
     if (this.workspace!==space.id) {
       this.workspace=space.id;
-      this.prefs=preference(space.id);
+      this.prefs=this.preferences(space.id);
       this.settings=false;
-      this.hint=this.note="";
+      this.note="";
     }
     const visible=providers.filter(p=>this.prefs.enabled.includes(p.id));
     const verified=visible.reduce((n,p)=>{
       const client=this.rows.find(row=>row.id===p.id);
       return n+(client?.available?client.services.filter(s=>s.status==="connected").length:0);
     },0);
+    const body=h_flex().flex_none().items_center().gap(12).justify_center();
+    const table=v_flex().id("mcp-matrix").role("table").accessibility_label("MCP connections")
+      .gap(gap).flex_none();
     if (this.settings) {
       const choices=h_flex().gap(4).h(26).flex_none();
       for (const p of providers) {
@@ -142,33 +227,34 @@ export class Connections {
           .bg(enabled?t.selected:t.surface).text_color(enabled?t.foreground:t.muted).text_size(11)
           .on_click((_e,cx)=>this.choose(p.id,cx)).child((enabled?"✓ ":"")+p.name));
       }
-      panel.child(choices).child(div().text_size(11).whitespace_normal().text_color(t.muted)
-        .child("Choose providers for this space. Credentials stay with each client."));
+      body.child(choices.flex_1().min_w(0));
     } else {
-      const header=h_flex().id("mcp-columns").role("row").h(23).gap(4).items_center().flex_none()
-        .child(div().w(28).flex_none());
+      const header=h_flex().id("mcp-columns").role("row").h(size).gap(gap).items_center().flex_none()
+        .child(div().size(size).flex_none());
       for (const service of services) {
         header.child(h_flex().id("mcp-column-"+service.id).role("column_header")
           .accessibility_label(service.name).tooltip(service.name)
-          .flex_1().min_w(0).h(23).items_center().justify_center().text_size(15).child(service.icon));
+          .size(size).flex_none().items_center().justify_center()
+          .child(svg(base+service.id+".svg").size(mark).text_color(t.foreground)));
       }
-      panel.child(header);
-      for (const provider of visible) panel.child(this.providerRow(t,provider));
+      table.child(header);
+      for (const provider of visible) table.child(this.providerRow(t,provider));
+      body.child(table);
     }
     const info=this.settings?space.name:this.loading?"Checking connections…":
       !this.rows.length?"Status unavailable · refresh to retry":
       this.verifiedAt?verified+" of "+visible.length*services.length+" verified":"Refresh to verify access";
-    const message=this.hint || this.note || info;
-    const footer=h_flex().gap(4).h(24).items_center().flex_none()
-      .child(div().flex_1().min_w(0).text_size(11).text_color(t.muted).truncate().tooltip(message).child(message));
-    if (!this.settings) footer.child(button(t,"verify","Check selected providers · contacts Google integrations and WhatsApp when configured")
-      .size(24).flex_none().on_click((_e,cx)=>this.refresh(cx,true))
-      .child(svg(base+"refresh.svg").size(15).when(this.loading,icon=>icon.spin(900))));
-    footer.child(button(t,"settings",this.settings?"Finish provider selection":"Choose providers for this workspace")
-      .aria_selected(this.settings).size(24).flex_none().on_click((_e,cx)=>{
-        this.settings=!this.settings; this.hint=this.note=""; cx.notify();
+    const actions=v_flex().id("mcp-actions").gap(gap).items_center().flex_none();
+    if (!this.settings) actions.child(button(t,"verify",info+"\nCheck selected providers · contacts Google integrations and WhatsApp when configured")
+      .size(size).flex_none().on_click((_e,cx)=>this.refresh(cx,true))
+      .child(svg(base+"refresh.svg").size(mark).when(this.loading,icon=>icon.spin(900))));
+    actions.child(button(t,"settings",this.settings?"Finish provider selection":"Choose providers for this workspace")
+      .aria_selected(this.settings).size(size).flex_none().on_click((_e,cx)=>{
+        this.settings=!this.settings; this.note=""; cx.notify();
       }).child(this.settings?"✓":svg(base+"settings.svg").size(16)));
-    return panel.child(footer);
+    panel.child(body.child(actions));
+    if (this.note) panel.child(div().text_size(11).text_color(t.muted).truncate().tooltip(this.note).child(this.note));
+    return panel;
   }
 
   /** @param {Palette} t @param {{id:string,name:string}} provider */
@@ -177,11 +263,11 @@ export class Connections {
     const name=provider.name;
     const subtitle=!client?"Status unavailable":client.available?"":"CLI unavailable";
     const label=subtitle?name+" · "+subtitle:name;
-    const icon=provider.id==="codex"?base+"codex.svg":"icons/"+provider.id+".svg";
-    const row=h_flex().id("mcp-row-"+provider.id).role("row").h(24).gap(4).flex_none().items_center()
-      .child(h_flex().id("mcp-client-"+provider.id).role("row_header").w(28).h(24).flex_none().items_center().justify_center()
+    const icon=base+provider.id+".svg";
+    const row=h_flex().id("mcp-row-"+provider.id).role("row").h(size).gap(gap).flex_none().items_center()
+      .child(h_flex().id("mcp-client-"+provider.id).role("row_header").size(size).flex_none().items_center().justify_center()
         .accessibility_label(label).tooltip(label)
-        .child(svg(icon).size(19).text_color(client?.available?t.foreground:t.muted)));
+        .child(svg(icon).size(mark).text_color(client?.available?t.foreground:t.muted)));
     for (const service of services) {
       const id="service-"+provider.id+"-"+service.id;
       const entry=client?.services.find(s=>s.id===service.id);
@@ -191,8 +277,7 @@ export class Connections {
       const action=client?setupAction(provider.id,s,client.available):null;
       const tip=connected || !action?status:[status,action.label,action.hint].filter(Boolean).join("\n");
       const cell=action?button(t,id,tip):h_flex().id("mcp-"+id).role("cell").accessibility_label(tip).items_center().justify_center().tooltip(tip);
-      if(action)cell.on_hover((hover,cx)=>{this.hint=hover?status:"";cx.notify();})
-        .on_click((_event,cx)=>{
+      if(action)cell.on_click((_event,cx)=>{
           if(connected){this.note=status;cx.notify();return;}
           if(action.url) cx.open_url(action.url);
           else if(action.argv) run("tab.new",{name:"Connect "+s.name,argv:action.argv});
@@ -202,7 +287,7 @@ export class Connections {
         });
       const color=!client?.available ? t.border : connected ? t.done : s.status==="needs_auth" ? t.blocked
         : s.status==="configured" ? t.working : s.status==="unknown" ? t.muted : t.border;
-      row.child(cell.h(24).flex_1().min_w(0).child(div().size(9).rounded(2).bg(color)));
+      row.child(cell.size(size).flex_none().child(div().size(mark).rounded(4).bg(color)));
     }
     return row;
   }

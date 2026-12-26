@@ -29,14 +29,24 @@ const fixture=(verified=false)=>({providers:['codex','claude','omp'].map(id=>({
 }))})
 
 // Run the real panel with a simulated GPUI tree. No child process, URL or clipboard access.
-async function mount({prefs=new Map(),checking=false,inventory=fixture}={}){
-  const commands=[],actions=[],tasks=[],timers=[]
+async function mount({prefs=new Map(),checking=false,inventory=fixture,catalog}={}){
+  const commands=[],actions=[],tasks=[],timers=[],settings=[]
   const space={id:'work',name:'Work',active:true}
   const host={
     setupAction,div:element,h_flex:element,v_flex:element,svg:path=>element().path(path),
-    spaces:()=>[space],appHome:()=>'/profile',checking:()=>checking,
-    localStorage:{getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value)},
+    spaces:()=>[space],appHome:()=>'/profile',home:()=>'/home',checking:()=>checking,
+    localStorage:{getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value),removeItem:key=>prefs.delete(key)},
     exec:async (binary,args)=>{
+      if(args[0]==='/profile/clay-data/settings.mjs'){
+        settings.push([binary,...args])
+        if(!catalog) return {code:1,stdout:''}
+        if(args[1]==='workspace'){
+          if(Number(args[5])!==catalog.revision)return {code:3,stdout:''}
+          catalog.revision++
+          catalog.workspaces[args[2]]={providers:args[3].split(',')}
+        }
+        return {code:0,stdout:JSON.stringify(catalog)}
+      }
       commands.push([binary,...args])
       const data=inventory(args.includes('--verify'))
       if(!data)return {code:1,stdout:''}
@@ -58,10 +68,10 @@ async function mount({prefs=new Map(),checking=false,inventory=fixture}={}){
   panel.init(cx)
   render()
   await flush()
-  return {render,get,click,space,prefs,commands,actions,flush,cx,timers}
+  return {render,get,click,space,prefs,commands,actions,flush,cx,timers,settings}
 }
 
-test('aligned client rows replace the switcher and share a single footer',async()=>{
+test('service icons appear once above a compact fixed-size matrix with actions to its right',async()=>{
   const {get,click,render}=await mount({inventory:()=>{
     const data=fixture()
     data.providers[2].services=data.providers[2].services.filter(s=>s.id!=='slack').reverse()
@@ -71,21 +81,26 @@ test('aligned client rows replace the switcher and share a single footer',async(
   assert.equal(get('provider-codex'),undefined)
   assert.equal(get('row-claude'),undefined)
   const header=get('columns').children.slice(1)
-  assert.deepEqual(header.map(c=>c.children[0]),['📱','📅','✉️','💬','🔷'])
+  assert.deepEqual(header.map(c=>c.children[0].props.path[0]),
+    ['whatsapp','google-calendar','gmail','slack','atlassian'].map(key=>'mods/clay-library/'+key+'.svg'))
+  assert.deepEqual(get('matrix').children.map(r=>r.children.length),[6,6,6])
+  assert.ok(get('matrix').children.every(r=>r.props.gap[0]===3 && r.children.every(c=>c.props.size[0]===22 && !c.props.flex_1)))
+  assert.ok(header.every(c=>c.children[0].props.size[0]===16))
   assert.deepEqual(header.map(c=>c.props.accessibility_label[0]),['WhatsApp','Google Calendar','Gmail','Slack','Atlassian'])
   assert.ok(header.every(c=>c.props.accessibility_label[0]===c.props.tooltip[0]))
   for(const id of ['codex','omp']){
     const cells=get('row-'+id).children
-    assert.equal(cells[0].children[0].props.path[0],id==='codex'?'mods/clay-library/codex.svg':'icons/omp.svg')
+    assert.equal(cells[0].children[0].props.path[0],'mods/clay-library/'+id+'.svg')
     assert.equal(cells.length,6)
-    assert.ok(cells.slice(1).every(c=>c.children.length===1 && c.children[0].props.size[0]===9))
+    assert.ok(cells.slice(1).every(c=>c.children.length===1 && c.children[0].props.size[0]===16))
     assert.ok(cells.slice(1).every(c=>!c.children[0].props.path))
     assert.equal(cells[0].props.on_click,undefined)
-    assert.ok(cells.slice(1).every(c=>c.props.flex_1 && c.props.min_w[0]===0))
+    assert.ok(cells.every(c=>c.props.flex_none))
   }
   assert.match(get('service-omp-slack').props.tooltip[0],/Oh My Pi · Slack · Not set up/)
-  const footer=get('connections').children.at(-1)
-  assert.deepEqual(footer.children.slice(1).map(n=>n.props.id[0]),['mcp-verify','mcp-settings'])
+  const body=get('connections').children[0]
+  assert.deepEqual(body.children.map(n=>n.props.id[0]),['mcp-matrix','mcp-actions'])
+  assert.deepEqual(get('actions').children.map(n=>n.props.id[0]),['mcp-verify','mcp-settings'])
   assert.deepEqual(get('verify').children[0].props.path,['mods/clay-library/refresh.svg'])
   assert.deepEqual(get('settings').children[0].props.path,['mods/clay-library/settings.svg'])
   click('settings')
@@ -95,7 +110,7 @@ test('aligned client rows replace the switcher and share a single footer',async(
   click('provider-claude')
   click('settings')
   assert.ok(get('row-codex') && get('row-omp') && get('row-claude'))
-  assert.deepEqual(get('client-claude').children[0].props.path,['icons/claude.svg'])
+  assert.deepEqual(get('client-claude').children[0].props.path,['mods/clay-library/claude.svg'])
 })
 
 test('workspace settings keep one client enabled and preserve previous preferences',async()=>{
@@ -137,9 +152,7 @@ test('only a click can open a sign-in tab, copy client commands or open official
   const {get,click,cx,actions,commands,render}=await mount()
   const slack=get('service-codex-slack')
   assert.deepEqual(slack.children[0].props.bg,[theme.blocked])
-  slack.props.on_hover[0](true,cx)
-  assert.ok(render().includes('Codex · Slack · Sign in'))
-  slack.props.on_hover[0](false,cx)
+  assert.match(slack.props.tooltip[0],/Codex · Slack · Sign in/)
   assert.deepEqual(actions,[])
   click('service-codex-slack')
   click('service-codex-whatsapp')
@@ -166,7 +179,7 @@ test('verification is opt-in, checks only enabled providers and expires to local
   const local=['/usr/bin/python3','-I','-B','/profile/mods/clay-library/connections.py']
   assert.deepEqual(commands,[local])
   assert.match(get('service-codex-gmail').props.tooltip[0],/Configured · unverified/)
-  assert.ok(render().includes('Refresh to verify access'))
+  assert.ok(get('verify').props.tooltip[0].includes('Refresh to verify access'))
   click('settings')
   click('provider-omp')
   click('settings')
@@ -174,7 +187,7 @@ test('verification is opt-in, checks only enabled providers and expires to local
   click('verify')
   await flush()
   assert.deepEqual(commands,[local,[...local,'--verify','--providers','codex']])
-  assert.ok(render().includes('1 of 5 verified'))
+  assert.ok(get('verify').props.tooltip[0].includes('1 of 5 verified'))
   assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.done])
   click('service-codex-gmail')
   assert.deepEqual(actions,[])
@@ -185,7 +198,7 @@ test('verification is opt-in, checks only enabled providers and expires to local
   assert.deepEqual(commands.at(-1),local)
   assert.equal(commands.length,3)
   assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.working])
-  assert.ok(render().includes('Refresh to verify access'))
+  assert.ok(get('verify').props.tooltip[0].includes('Refresh to verify access'))
 })
 
 test('a failed probe clears connected badges and missing clients route to installation help',async()=>{
@@ -212,7 +225,7 @@ test('a failed probe clears connected badges and missing clients route to instal
   click('verify')
   await flush()
   assert.equal(get('service-codex-gmail').props.on_click,undefined)
-  assert.ok(render().includes('Status unavailable · refresh to retry'))
+  assert.ok(get('verify').props.tooltip[0].includes('Status unavailable · refresh to retry'))
 })
 
 test('checking a subset retains local setup options and drops old badges for excluded clients',async()=>{
@@ -229,4 +242,54 @@ test('checking a subset retains local setup options and drops old badges for exc
   assert.match(get('service-omp-gmail').props.tooltip[0],/Configured · unverified/)
   assert.match(get('service-omp-slack').props.tooltip[0],/Copy command/)
   assert.deepEqual(actions,[])
+})
+
+test('local provider choices migrate once and subsequent writes use the latest SQLite revision',async()=>{
+  const catalog={revision:7,providers:['claude'],workspaces:{}}
+  const prefs=new Map([['clay.connections.v1.work','{"enabled":["omp"]}']])
+  const {get,click,settings,flush,space}=await mount({catalog,prefs})
+  assert.equal(settings[0][0],'/home/.local/share/fnm/aliases/default/bin/node')
+  assert.deepEqual(settings[1].slice(2),['workspace','work','omp','--revision','7'])
+  assert.deepEqual(catalog.workspaces.work.providers,['omp'])
+  assert.equal(prefs.size,0)
+  click('settings')
+  click('provider-codex')
+  click('provider-claude')
+  click('settings')
+  await flush()
+  assert.deepEqual(catalog.workspaces.work.providers,['omp','codex','claude'])
+  assert.equal(catalog.revision,10)
+  space.id='fresh'
+  assert.ok(get('row-claude'))
+  assert.equal(get('row-codex'),undefined)
+})
+
+test('clearing a SQLite override restores defaults without reviving a stale preference',async()=>{
+  const catalog={revision:7,providers:['claude'],workspaces:{work:{providers:['codex']}}}
+  const prefs=new Map([['clay.connections.v1.work','{"enabled":["omp"]}']])
+  const {get,settings,flush,timers,cx}=await mount({catalog,prefs})
+  assert.ok(get('row-codex'))
+  assert.equal(prefs.size,0)
+  delete catalog.workspaces.work
+  catalog.revision++
+  timers[0].cb(cx)
+  await flush()
+  assert.ok(get('row-claude'))
+  assert.equal(get('row-omp'),undefined)
+  assert.equal(settings.some(args=>args.includes('workspace')),false)
+})
+
+test('stale workspace choice reloads SQLite without overwriting a concurrent edit',async()=>{
+  const catalog={revision:1,providers:['omp'],workspaces:{work:{providers:['codex']}}}
+  const {get,click,render,flush}=await mount({catalog})
+  catalog.revision++
+  catalog.workspaces.work.providers=['claude']
+  click('settings')
+  click('provider-omp')
+  click('settings')
+  await flush()
+  assert.deepEqual(catalog.workspaces.work.providers,['claude'])
+  assert.ok(get('row-claude'))
+  assert.equal(get('row-codex'),undefined)
+  assert.ok(render().includes('Settings changed elsewhere · choose again'))
 })
