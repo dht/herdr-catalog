@@ -4,14 +4,11 @@ const routes = new Map([
   ['scenes', { title: 'Scene studies', load: () => import('./Gallery') }],
   ['gantt', { title: 'Gantt', load: () => import('./Gantt') }],
   ['studio', { title: 'Agent studio', load: () => import('./AgentStudio') }],
-  ['flow', { title: 'Decision Flow', load: () => import('./DecisionFlow') }],
-  ['orbit', { title: 'Orbit', load: () => import('./Orbit') }],
   ['graph', { title: 'Work graph', load: () => import('./Graph') }],
-  ['effects', { title: 'Solstice', load: () => import('./Effects') }],
   ['spatial', { title: 'Spatial graph', load: () => import('./SpatialGraph') }],
 ])
 const view = new URLSearchParams(location.search).get('view') ?? ''
-const page = routes.get(['inbox','openui'].includes(view)?'scenes':view) ?? { title: 'Manhattan', load: () => import('./Manhattan') }
+const page = routes.get(view || 'company') ?? routes.get('scenes')!
 document.title = page.title + ' · Clay'
 void page.load().catch(error => {
   console.error(error)

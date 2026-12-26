@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import Ajv from 'ajv'
 import schema from '../../../herdr/data/inbox/request.schema.json' with {type:'json'}
-import {flowReducer, initialFlow, metrics, options, flowApi} from '../src/flowModel.ts'
+import {flowReducer, initialFlow, metrics, options, flowApi} from '../src/archive/flowModel.ts'
 
 const choose = choice => ({type:'choose',choice})
 const confirm = choice => ({type:'confirm',choice})

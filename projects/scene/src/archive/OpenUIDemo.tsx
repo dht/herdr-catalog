@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DecisionDesk, type Letter } from './DecisionDesk'
-import { atlasId, flowApi } from '../flowModel'
+import { atlasId, flowApi } from './flowModel'
 import { mount } from '../mount'
 
 const base={revision:'example',status:'pending',createdAt:'2026-01-01T00:00:00Z'} as const

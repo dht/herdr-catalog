@@ -5,7 +5,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/base.css'
 import { flowReducer, initialFlow, metrics, options, type Choice, type FlowState } from './flowModel'
-import { mount } from './mount'
+import { mount } from '../mount'
 import './decisionFlow.css'
 
 const paths = {

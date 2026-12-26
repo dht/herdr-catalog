@@ -53,7 +53,7 @@ function fetchModule(path){
 }
 
 async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
-  const url='http://localhost:5173/?view='+view+query
+  const url='http://localhost:5173/'+(query==='root'?'':'?view='+view+query)
   const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
   dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
   if(view==='flow' || view==='studio'){
@@ -63,12 +63,6 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     dom.window.HTMLElement.prototype.scrollIntoView=()=>{}
     for(const [key,value] of Object.entries({clientHeight:820,offsetWidth:1440,offsetHeight:820}))
       Object.defineProperty(dom.window.HTMLElement.prototype,key,{get(){return value}})
-  }
-  // Keep the canvas at zero size in jsdom. This exercises the Manhattan
-  // controls without needing WebGL or starting the Three render loop.
-  if(view==='manhattan'){
-    dom.window.ResizeObserver=class { observe(){} unobserve(){} disconnect(){} }
-    dom.window.HTMLElement.prototype.scrollIntoView=()=>{}
   }
   if(savedTheme) dom.window.localStorage.setItem('scratchpad.color-scheme',savedTheme)
   const context=dom.getInternalVMContext()
@@ -174,10 +168,10 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     throw Error('Missing '+selector+' in '+view+' '+document.body.textContent.slice(0,100))
   }
   try {
-    await load(view==='inbox'?'/src/archive/Inbox.tsx':view==='openui'?'/src/archive/OpenUIDemo.tsx':'/src/entry.tsx')
+    await load(view==='flow'?'/src/archive/DecisionFlow.tsx':view==='inbox'?'/src/archive/Inbox.tsx':view==='openui'?'/src/archive/OpenUIDemo.tsx':'/src/entry.tsx')
     if(view==='company'){
       await expect('.co-fps')
-      if(query){
+      if(query.includes('controls=1')){
         await expect('.co-list')
         await expect('[aria-label="History window"]')
         await expect('[aria-label="3D renderer"]')
@@ -237,10 +231,11 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       return
     }
     if(view==='scenes'){
-      const link=await expect('a[href="?view=flow"]')
+      const link=await expect('a[href="?view=graph"]')
       assert.ok(link.querySelector('svg'))
-      assert.equal(document.querySelectorAll('section>a').length,6)
-      assert.match(link.textContent,/Decision Flow/)
+      assert.deepEqual([...document.querySelectorAll('section>a')].map(el=>el.getAttribute('href')),
+        ['?view=graph','?view=spatial'])
+      assert.match(link.textContent,/Work graph/)
       assert.equal(document.querySelector('a[href*="view=inbox"],a[href*="view=openui"]'),null)
       assert.equal(document.querySelector('a[href="?view=company"],a[href="?view=gantt"]'),null)
       assert.deepEqual(seen,[])
@@ -322,22 +317,6 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       assert.ok(!failed,failed?.message)
       assert.deepEqual(seen,[])
       console.log('flow client OK')
-      return
-    }
-    if(view==='manhattan'){
-      const preferred=savedTheme??'dark'
-      const other=preferred==='dark'?'light':'dark'
-      const theme=await expect('main[data-theme="'+preferred+'"] button[aria-label="Dark mode"]')
-      assert.equal(theme.getAttribute('aria-pressed'),String(preferred==='dark'))
-      theme.click()
-      await expect('main[data-theme="'+other+'"]')
-      assert.equal(dom.window.localStorage.getItem('scratchpad.color-scheme'),other)
-      dom.window.dispatchEvent(new dom.window.StorageEvent('storage',{key:'scratchpad.color-scheme',newValue:preferred}))
-      await expect('main[data-theme="'+preferred+'"]')
-      document.querySelector('.command-toggle').click()
-      await expect('#command .report')
-      assert.ok(!failed,failed?.message)
-      console.log('manhattan client OK')
       return
     }
     if(view==='gantt'){
@@ -539,10 +518,8 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
 }
 
 try {
-  await run('manhattan')
-  await run('manhattan','light')
   await run('scenes')
-  await run('company')
+  await run('company',undefined,false,{query:'root'})
   await run('company',undefined,false,{speech:true})
   await run('company',undefined,false,{query:'&controls=1'})
   await run('flow')

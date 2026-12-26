@@ -1,4 +1,4 @@
-import type { Letter } from './archive/DecisionDesk'
+import type { Letter } from './DecisionDesk'
 
 // Fictional Atlas checkout release. This decision never reads or writes the Inbox.
 export type Choice = 'hold' | 'pilot' | 'launch'

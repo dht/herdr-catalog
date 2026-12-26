@@ -44,8 +44,8 @@ test('the dev server serves every scene, source module and shared data import', 
     assert.match(await request(server, path), /src\/entry\.tsx/)
   }
   const entry = await request(server, '/src/entry.tsx')
-  assert.doesNotMatch(entry,/archive\/|Inbox\.tsx|OpenUIDemo\.tsx/)
-  for (const module of ['versions/balance-v1/main', 'Company', 'Manhattan', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
+  assert.doesNotMatch(entry,/archive\/|Inbox\.tsx|OpenUIDemo\.tsx|Manhattan|Effects\.tsx|DecisionFlow|Orbit\.tsx/)
+  for (const module of ['versions/balance-v1/main', 'Company', 'Graph', 'SpatialGraph', 'Gallery', 'AgentStudio', 'Gantt']) {
     assert.ok(entry.includes('/src/' + module + '.tsx'), 'Missing scene import for ' + module)
   }
   for (const file of await readdir(join(root, 'src'))) {
@@ -65,13 +65,14 @@ test('the dev server serves every scene, source module and shared data import', 
   }
 })
 
-test('Vite clients render Manhattan and Gantt themes, weekly navigation, charts and replies', { timeout: 30000 }, async () => {
+test('Vite clients render Company and Gantt themes, weekly navigation, charts and replies', { timeout: 30000 }, async () => {
   const { execFile } = await import('node:child_process')
   const { promisify } = await import('node:util')
   const { stdout } = await promisify(execFile)(process.execPath, [
     '--experimental-vm-modules', join(root, 'test/decisions-browser.mjs'),
   ], { timeout: 25000 })
-  assert.match(stdout, /manhattan client OK/)
+  assert.match(stdout, /company assignment OK/)
+  assert.match(stdout, /company announcement toggle OK/)
   assert.match(stdout, /openui client OK/)
   assert.match(stdout, /gallery client OK/)
   assert.match(stdout, /flow client OK/)

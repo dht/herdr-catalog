@@ -116,7 +116,6 @@ function Studio() {
       </select>
       <button className="as-primary" onClick={create}>+ New flow</button>
       <span role="status">{temporary?'Storage unavailable · unsaved':'Local draft · autosave'}</span>
-      <a href="?view=flow">Atlas demo ↗</a>
       <button aria-label="Dark mode" aria-pressed={dark} onClick={()=>{
         theme(!dark); try {localStorage.setItem(themeKey,dark?'light':'dark')} catch {}
       }}>{dark?'☼':'☽'}</button>
