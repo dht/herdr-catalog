@@ -5,18 +5,28 @@ import {createIntercom} from './paIntercom'
 export function AnnouncementControl(){
   const pa=useRef<ReturnType<typeof createCompanyPA> | null>(null)
   const [enabled,setEnabled]=useState(false)
+  const [demo,setDemo]=useState(false)
   const [caption,setCaption]=useState('')
   const [voice]=useState(speechAvailable)
   useEffect(()=>()=>pa.current?.stop(),[])
+
+  // WebKit needs speech to start synchronously from the user's gesture.
+  function controller(){
+    return pa.current??=createCompanyPA(setCaption,createIntercom)
+  }
+
+  function preview(){
+    if(demo)return pa.current?.stopDemo()
+    setDemo(true)
+    controller().demo(()=>setDemo(false))
+  }
 
   function toggle(){
     if(enabled){
       pa.current?.stop()
       setCaption('')
     }else{
-      // WebKit requires the first utterance to follow the user's gesture.
-      pa.current??=createCompanyPA(setCaption,createIntercom)
-      pa.current.start()
+      controller().start()
     }
     setEnabled(!enabled)
   }
@@ -35,6 +45,14 @@ export function AnnouncementControl(){
           <path d="M10 10H7v4h3m7-4h-3v4h3"/>
         </>}
       </svg>
+    </button>
+    <button type="button" className="co-pa-demo" onClick={preview}
+      aria-label={demo?'Stop PA demo':'Play PA demo'} aria-pressed={demo}
+      title={demo?'Stop the demo':'Preview one announcement'+(voice?'':' (captions only)')}>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+        {demo?<rect x="2" y="2" width="8" height="8" rx="1"/>:<path d="M2 1.7Q2 .6 3 .9l7.2 4.3q1 .8 0 1.6L3 11.1q-1 .3-1-.8Z"/>}
+      </svg>
+      <strong>{demo?'Stop demo':'PA demo'}</strong>
     </button>
     <p className="co-pa-caption" aria-live={voice?'off':'polite'} aria-atomic="true">{caption}</p>
   </>

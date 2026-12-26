@@ -29,6 +29,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
   let intercom:Intercom|undefined
   let enabled=false, previous=-1
   let next:ReturnType<typeof setTimeout>, clear:ReturnType<typeof setTimeout>
+  let demoDone:(()=>void)|undefined
   let active:SpeechSynthesisUtterance|undefined
   let waiting:(()=>void)|undefined
 
@@ -62,10 +63,21 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       line.pitch=.83
       line.rate=.94
       line.volume=.65
-      line.onend=line.onerror=()=>{if(active===line)active=undefined}
+      line.onend=()=>{
+        if(active!==line)return
+        active=undefined
+        if(demoDone)stopDemo()
+      }
+      // Keep the caption visible if speech was denied or interrupted.
+      line.onerror=()=>{if(active===line)active=undefined}
       line.onstart=()=>{
         // If the operator muted before synthesis began, stop our delayed line.
         if(active!==line && !synth.pending)synth.cancel()
+        if(active===line && demoDone){
+          // Allow slow or late-loaded voices to finish past the caption timeout.
+          clearTimeout(clear)
+          clear=setTimeout(stopDemo,20_000)
+        }
       }
       active=line
       intercom?.key()
@@ -82,15 +94,15 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
   }
 
   function announce(){
-    if(!enabled || document.hidden)return
+    if(document.hidden || (!enabled && !demoDone))return
     // Draw from all but the last message, without retrying random choices.
     const pick=Math.floor(Math.random()*(announcements.length-(previous<0?0:1)))
     previous=previous>=0 && pick>=previous?pick+1:pick
     const text=announcements[previous]
     onCaption(text)
+    clear=setTimeout(demoDone ? stopDemo : hideCaption,9000)
+    if(!demoDone)schedule()
     speak(text)
-    clear=setTimeout(hideCaption,9000)
-    schedule()
   }
 
   function silence(){
@@ -104,30 +116,60 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     }
   }
 
+  function attach(){
+    intercom??=createIntercom?.()
+    window.addEventListener('pagehide',visibility)
+    window.addEventListener('pageshow',visibility)
+    document.addEventListener('visibilitychange',visibility)
+  }
+
+  function detach(){
+    window.removeEventListener('pagehide',visibility)
+    window.removeEventListener('pageshow',visibility)
+    document.removeEventListener('visibilitychange',visibility)
+    intercom?.close()
+    intercom=undefined
+  }
+
+  function stopDemo(){
+    if(!demoDone)return
+    const done=demoDone
+    demoDone=undefined
+    silence()
+    if(enabled)schedule()
+    else detach()
+    done()
+  }
+
   function visibility(event:Event){
-    if(document.hidden || event.type==='pagehide')silence()
-    else schedule()
+    if(document.hidden || event.type==='pagehide'){
+      if(demoDone)stopDemo()
+      else silence()
+      clearTimeout(next)
+    }else if(enabled && !demoDone)schedule()
   }
 
   return {
     start(){
       if(enabled)return
+      stopDemo()
       enabled=true
-      intercom=createIntercom?.()
-      window.addEventListener('pagehide',visibility)
-      window.addEventListener('pageshow',visibility)
-      document.addEventListener('visibilitychange',visibility)
+      attach()
       announce()
     },
+    demo(done:()=>void){
+      if(document.hidden || demoDone)return done()
+      if(enabled)silence()
+      else attach()
+      demoDone=done
+      announce()
+    },
+    stopDemo,
     stop(){
-      if(!enabled)return
+      if(!enabled && !demoDone)return
       enabled=false
-      window.removeEventListener('pagehide',visibility)
-      window.removeEventListener('pageshow',visibility)
-      document.removeEventListener('visibilitychange',visibility)
-      intercom?.close()
-      intercom=undefined
-      silence()
+      if(demoDone)stopDemo()
+      else {silence();detach()}
     },
   }
 }

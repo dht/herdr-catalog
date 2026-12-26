@@ -142,3 +142,68 @@ test('Company PA keeps captions when speech is blocked or unavailable',t=>{
   pa.stop()
   assert.equal(captions.at(-1),'')
 })
+
+test('PA demo speaks once, stops with the utterance, and can replay without enabling announcements',t=>{
+  const {pa,synth,spoken,captions,calls,tick}=setup(t)
+  let finished=0
+  const done=()=>finished++
+  pa.demo(done)
+  assert.equal(spoken.length,1)
+  assert.equal(spoken[0].text,captions.at(-1))
+  synth.finish()
+  assert.equal(finished,1)
+  assert.equal(captions.at(-1),'')
+  assert.equal(synth.canceled,0)
+  pa.demo(done)
+  assert.equal(spoken.length,2)
+  assert.notEqual(spoken[1].text,spoken[0].text)
+  pa.stopDemo()
+  assert.equal(finished,2)
+  assert.equal(synth.canceled,1)
+  assert.deepEqual(calls,['key','close','key','close'])
+  tick(600_000)
+  assert.equal(spoken.length,2)
+})
+
+test('PA demo captions time out without a local voice and disappear on unmount or hide',t=>{
+  const {pa,captions,spoken,tick,hide}=setup(t)
+  delete window.speechSynthesis
+  let finished=0
+  const done=()=>finished++
+  pa.demo(done)
+  assert.ok(captions.at(-1))
+  tick(9000)
+  assert.equal(captions.at(-1),'')
+  pa.demo(done)
+  hide(true)
+  assert.equal(captions.at(-1),'')
+  hide(false)
+  tick(300_000)
+  assert.equal(captions.at(-1),'')
+  pa.demo(done)
+  pa.stop()
+  tick(300_000)
+  assert.equal(finished,3)
+  assert.equal(captions.at(-1),'')
+  assert.equal(spoken.length,0)
+})
+
+test('PA demo interrupts then restores an already enabled schedule without stale speech callbacks',t=>{
+  const {pa,synth,spoken,captions,tick}=setup(t)
+  pa.start()
+  let finished=0
+  pa.demo(()=>finished++)
+  assert.equal(synth.canceled,1)
+  spoken[0].onend()
+  assert.equal(finished,0)
+  assert.equal(captions.at(-1),spoken[1].text)
+  synth.finish()
+  assert.equal(finished,1)
+  tick(120_000)
+  assert.equal(spoken.length,3)
+  pa.demo(()=>finished++)
+  pa.stop()
+  tick(300_000)
+  assert.equal(finished,2)
+  assert.equal(spoken.length,4)
+})
