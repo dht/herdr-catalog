@@ -8,6 +8,6 @@ The **Agent library** on the right filters [brief templates](../../shared/mods/c
 
 Open **New Markdown tab** from the command palette with **⌘⇧P**. The tab bar keeps the Web shortcut. Project work is available through **Gantt**. The layout has no permanent project sidebar.
 
-Select a subagent in the left tree to open a horizontal timeline below the main workspace. The left sidebar keeps its full height. Read events from left to right and scroll up for earlier events or down for later events. Close the timeline to reclaim the full workspace height. The [activity guide](../../shared/mods/clay-agents/README.md) describes visibility and reporting.
+Select a subagent in the left tree to open a horizontal timeline below the main workspace. The left sidebar keeps its full height. Read events from left to right and scroll up for earlier events or down for later events. A fading edge indicates more events in that direction. Close the timeline to reclaim the full workspace height. The [activity guide](../../shared/mods/clay-agents/README.md) describes visibility and reporting.
 
 The previous [native Inbox UI](../../archive/clay-inbox/native/README.md) is archived. Neither layout polls private decision counts.

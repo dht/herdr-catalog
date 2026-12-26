@@ -147,12 +147,12 @@ test('bottom activity follows selection, discards stale work and closes without 
   const job = {...child, kind: 'task', id: 'job-9', name: 'Command 9'}
   views.tree.activity = views.focus.activity = [{...child, id}, job]
   const pending = [], timers = new Map(), requests = []
-  const cx = {notify(){}, spawn(fn){pending.push(fn(this))}, timer:{every(ms, fn){timers.set(ms, fn)}}}
+  const cx = {notify(){}, spawn(fn){pending.push(fn(this))}, timer:{every(ms, fn){timers.set(ms, fn)},after(_ms, fn){fn(cx)}}}
   const drain = async () => { while (pending.length) await pending.shift() }
   let visible, target, total
   const scroll = {offset:()=>({x:0}),viewport_size:()=>({width:640}),content_size:()=>({width:640}),
     scroll_to_item:i=>{target=i},release(){}}
-  Object.assign(host, {VirtualListScrollHandle:{new:()=>scroll}, Scrollbar:{horizontal:()=>element()},
+  Object.assign(host, {VirtualListScrollHandle:{new:()=>scroll},
     h_virtual_list:(id,n,width,key,draw)=>{
       total=n
       const range=visible??{start:0,end:n}
@@ -201,7 +201,7 @@ test('bottom activity follows selection, discards stale work and closes without 
   visible=null
   scroll.offset = () => ({x:292})
   const wheel = render().find(n => n.bindings?.id?.[0] === 'child-activity').bindings.on_scroll_wheel[0]
-  const wheelCx = {notify(){},stop_propagation(){}}
+  const wheelCx = {notify(){},timer:cx.timer,stop_propagation(){}}
   wheel({delta:{x:0,y:8},delta_lines:{y:1}},wheelCx)
   assert.equal(target,1)
   wheel({delta:{x:0,y:-18}},wheelCx)
@@ -229,6 +229,62 @@ test('bottom activity follows selection, discards stale work and closes without 
   assert.equal(text(), '')
   assert.equal(find('focus', 'preview-parent'), undefined)
   assert.deepEqual(commands, [['layout.show', {id:'clay-activity'}], ['pane.focus', {terminal:'t1'}], ['layout.hide', {id:'clay-activity'}]])
+})
+
+test('activity rail fades only beyond visible edges without intercepting horizontal gestures', () => {
+  let width=640, x=0, content=1460, paint=0, pending
+  const scroll={offset:()=>({x}),viewport_size:()=>({width}),content_size:()=>({width:content})}
+  const host={
+    div:element,h_flex:element,v_flex:element,h_virtual_list:id=>element().id(id),
+    VirtualListScrollHandle:{new:()=>scroll},
+    PathBuilder:{fill:element},
+    Background:{linear_gradient:(angle,from,to)=>({angle,from,to})},
+    window:{paint_path:(_path,gradient)=>element().gradient(gradient)}
+  }
+  const source=readFileSync(new URL('../shared/mods/clay-board/details.js',import.meta.url),'utf8')
+    .replace(/^import .*$/gm,'').replace('export class','return class')
+  const Details=Function(...Object.keys(host),source)(...Object.values(host))
+  const detail=new Details()
+  detail.key='test'
+  detail.record={kind:'agent',name:'Test',status:'done'}
+  detail.items=Array.from({length:10},()=>({title:'Run',at:10,count:1}))
+  const cx={notify(){paint++},stop_propagation(){assert.fail('horizontal gestures belong to the list')},
+    timer:{after(ms,fn){assert.equal(pending,undefined); pending=()=>{pending=undefined;fn(cx)}}}}
+  const render=()=>items(detail.render({surface:'#aabbccff',accent:'#dfb3ff',working:'#54d4faff'},'test'))
+  const view=id=>render().find(node=>node.bindings?.id?.[0]===id)
+  const update=()=>view('activity-viewport').bindings.on_size_change[0]({width},cx)
+  const swipe=()=>view('child-activity').bindings.on_scroll_wheel[0]({delta:{x:32,y:0}},cx)
+  const fades=()=>render().flatMap(node=>node.bindings?.gradient??[])
+  const left=[{angle:270,from:'#aabbcc00',to:'#aabbccff'},{angle:270,from:'#dfb3ff00',to:'#dfb3ff55'}]
+  const right=[{angle:90,from:'#aabbcc00',to:'#aabbccff'},{angle:90,from:'#54d4fa00',to:'#54d4fa55'}]
+  update()
+  pending()
+  assert.deepEqual(fades(),right)
+  assert.deepEqual(view('activity-fade-right').bindings.right,[0])
+  swipe()
+  swipe()
+  x=120
+  pending()
+  assert.deepEqual(fades(),[...left,...right])
+  assert.deepEqual(view('activity-fade-left').bindings.left,[0])
+  swipe()
+  x=121
+  pending()
+  assert.equal(paint,2)
+  swipe()
+  x=content-width-0.5
+  pending()
+  assert.deepEqual(fades(),left)
+  width=content
+  update()
+  pending()
+  assert.deepEqual(fades(),[])
+  width=0
+  update()
+  pending()
+  assert.deepEqual(fades(),[])
+  assert.ok(view('activity-rail'))
+  assert.doesNotMatch(source,/Scrollbar|overflow_x_scrollbar/)
 })
 
 test('completed filter keeps parent tabs, active descendants, idle children and background tasks', () => {

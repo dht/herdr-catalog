@@ -1,10 +1,25 @@
-import { div } from "gpui-kit";
-import { h_flex, v_flex, h_virtual_list, Scrollbar, VirtualListScrollHandle } from "gpui-base";
+import { Background, PathBuilder, div } from "gpui-kit";
+import { h_flex, v_flex, h_virtual_list, VirtualListScrollHandle } from "gpui-base";
 import { appHome, exec, shared, setShared } from "herdr";
 
 /** @typedef {Record<string, `#${string}`>} Palette */
 const selection = "clay.agent.preview";
 const eventWidth = 146;
+
+/** @param {"left"|"right"} side @param {Palette} t */
+function fade(side,t) {
+  const rect = PathBuilder.fill().move_to("0%","0%").line_to("100%","0%")
+    .line_to("100%","100%").line_to("0%","100%").close().build();
+  // The opaque surface still masks clipped text. Add a soft wash above it.
+  const angle = side === "left" ? 270 : 90;
+  const tint = side === "left" ? t.accent : t.working;
+  /** @param {`#${string}`} color */
+  const layer = color => window.paint_path(rect, Background.linear_gradient(angle, `${color.slice(0,7)}00`, color))
+    .absolute().top(0).left(0).size_full();
+  return div().id("activity-fade-" + side).absolute().top(0).h_full().w(36)
+    .when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
+    .child(layer(t.surface)).child(layer(`#${tint.slice(1,7)}55`));
+}
 
 /** @param {number} at */
 function clock(at) {
@@ -51,12 +66,35 @@ export class Details {
   scroll = VirtualListScrollHandle.new();
   wheelDelta = 0;
   wheelTime = 0;
+  edges = {left:false,right:false};
+  measuring = false;
+
+  /** GPUI applies scroll requests during layout. Sample once after a burst of
+   * wheel events and redraw only when an edge changed.
+   * @param {import("gpui-kit").Context} cx */
+  measure(cx) {
+    if (this.measuring || !this.items.length) return;
+    this.measuring = true;
+    cx.timer.after(30, ctx => {
+      this.measuring = false;
+      if (!this.items.length) return;
+      const width = this.scroll.viewport_size().width;
+      const end = this.scroll.content_size().width - width;
+      const x = this.scroll.offset().x;
+      const overflow = width > 0 && end > 1;
+      const left = overflow && x > 1, right = overflow && x < end - 1;
+      if (left === this.edges.left && right === this.edges.right) return;
+      this.edges = {left,right};
+      ctx.notify();
+    });
+  }
 
   /** Vertical wheel motion reveals items beyond either edge. Horizontal swipes
-   * stay with the native list so trackpad inertia and the scrollbar still work.
+   * stay with the native list to preserve trackpad inertia.
    * @param {import("gpui-kit").ScrollWheelEvent} event @param {import("gpui-kit").Context} cx */
   wheel(event, cx) {
     const {x,y} = event.delta;
+    this.measure(cx);
     if (!y || Math.abs(x) >= Math.abs(y) || !this.items.length) return;
     const width = this.scroll.viewport_size().width;
     if (!width || this.items.length * eventWidth <= width) return;
@@ -85,6 +123,7 @@ export class Details {
     this.key = "";
     this.record = null;
     this.items = [];
+    this.edges = {left:false,right:false};
   }
 
   /** Only poll while a specific child is selected. Never pass an address to Core.
@@ -111,12 +150,16 @@ export class Details {
           const follow = this.key !== key || this.scroll.offset().x +
             this.scroll.viewport_size().width >= this.scroll.content_size().width - 2;
           this.items = detail ? events(detail) : [];
-          if (this.key !== key) this.wheelDelta = 0;
+          if (this.key !== key) {
+            this.wheelDelta = 0;
+            this.edges = {left:false,right:false};
+          }
           if (follow && this.items.length) this.scroll.scroll_to_item(this.items.length - 1);
           this.key = key;
           this.record = detail;
           this.next = Date.now() + 4000;
           ctx.notify();
+          this.measure(ctx);
         }
       }
     });
@@ -171,7 +214,10 @@ export class Details {
             .child(div().flex_1().h(2).bg(i + 1 === items.length ? t.surface : t.border)))
           .child(div().pl(11).font_medium().truncate().child(title));
       })).track_scroll(this.scroll).size_full();
-    return root.child(v_flex().relative().flex_1().min_h(0).bg(t.surface).rounded(8).pt(5)
-      .child(rail).child(Scrollbar.horizontal("activity-rail").absolute().inset_0()));
+    return root.child(v_flex().id("activity-viewport").relative().flex_1().min_h(0).bg(t.surface).rounded(8).pt(5)
+      .overflow_hidden().on_size_change((_size,cx) => this.measure(cx))
+      .child(rail)
+      .when(this.edges.left, el => el.child(fade("left",t)))
+      .when(this.edges.right, el => el.child(fade("right",t))));
   }
 }
