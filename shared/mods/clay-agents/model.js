@@ -2,7 +2,7 @@
 /** @typedef {Record<string, any>} Terminal */
 /** @typedef {{ address: string, created: number, parent?: string, owner?: string, children: Entry[],
  * agent: boolean, listed?: boolean, internal?: string, status: string, program: import("herdr").Program, pane?: string,
- * label: string, purpose: string, summary: string, app: string, space?: string }} Entry */
+ * assignment?: string, stage?: string, label: string, purpose: string, summary: string, app: string, space?: string }} Entry */
 
 /** @param {string} value */
 const clean = value => typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
@@ -76,6 +76,7 @@ export function overview(terminals, agents, panes, tabs, focus) {
       address, created: Number.isFinite(term?.created_ms) ? term.created_ms : Infinity,
       parent: term?.parent, children: [], agent, listed: Boolean(a), status, program, internal: term?.internal,
       owner: term?.owner, pane: p?.pane || a?.pane || term?.ownerPane,
+      assignment: term?.assignment, stage: term?.stage,
       label, purpose, summary, app, space: a?.space_name
     });
   }
@@ -200,7 +201,8 @@ export function withActivity(terminals, agents, records) {
       address: prefix + r.id, parent: r.parent ? prefix + r.parent : r.owner,
       state: "live", created_ms: r.created_ms, name: r.name, status: r.status,
       program: agent ? owner.program : { name: "Background command", agent: false },
-      internal: r.kind, owner: r.owner, ownerPane: owner.pane
+      internal: r.kind, owner: r.owner, ownerPane: owner.pane,
+      assignment: agent && clean(r.assignment), stage: agent && clean(r.stage)
     };
   });
   return terminals.concat(additions);

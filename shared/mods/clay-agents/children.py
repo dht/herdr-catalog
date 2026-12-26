@@ -4,6 +4,9 @@ from collections import deque
 from contextlib import closing
 from hashlib import blake2s
 import json
+import os
+import stat
+import tempfile
 from pathlib import Path
 import re
 import sqlite3
@@ -18,9 +21,53 @@ EVENT = re.compile(
 )
 
 
-def _roots(home):
+def _registry(home):
     registry = home / ".local/state/herdr-core/default/terminals.json"
-    data = json.loads(registry.read_bytes())
+    return registry
+
+
+def _binding(home, terminal):
+    foreground = terminal.get("foreground") or {}
+    if foreground.get("name") != "codex":
+        return None
+    # A fresh Codex shell often has no resume record. Bind only this exact
+    # live terminal generation and foreground process in its own Herdr profile.
+    generation = [terminal.get("created_ms"), terminal.get("program_started_ms"), foreground.get("pid")]
+    if not all(type(v) is int and v > 0 for v in generation):
+        return None
+    key = json.dumps([str(_registry(home)),terminal["address"],*generation])
+    return home / ".local/state/clay-agents" / (blake2s(key.encode()).hexdigest()+".root")
+
+
+def bind_current(home=None):
+    home = Path(home or Path.home()).resolve()
+    registry = _registry(home)
+    session = os.environ.get("HC_SESSION", "default")
+    thread = os.environ.get("CODEX_THREAD_ID", "")
+    address = os.environ.get("HC_TERMINAL_ID", "")
+    if session != registry.parent.name or not UUID.fullmatch(thread) or not re.fullmatch("t[0-9]+", address):
+        raise ValueError()
+    rows = json.loads(registry.read_bytes())["terminals"].values()
+    terminal, = [t for t in rows if t.get("address") == address and t.get("state") == "live"]
+    path = _binding(home, terminal)
+    if not path:
+        raise ValueError()
+    uri = (home / ".codex/state_5.sqlite").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=0.1)) as db:
+        row = db.execute("SELECT rollout_path FROM threads WHERE id=? AND NOT EXISTS (SELECT 1 FROM thread_spawn_edges WHERE child_thread_id=?)", (thread,thread)).fetchone()
+        if not row or not _rollout(home,row[0],thread):
+            raise ValueError()
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    info = path.parent.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError()
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        f.write(thread.encode())
+    os.replace(f.name,path)
+
+
+def _roots(home):
+    data = json.loads(_registry(home).read_bytes())
     roots = {}
     for terminal in data["terminals"].values():
         address = terminal.get("address", "")
@@ -34,6 +81,17 @@ def _roots(home):
                     and Path(argv[0]).name == "codex" and argv[1] == "resume"
                     and UUID.fullmatch(argv[2])):
                 matches.add(argv[2])
+        path = _binding(home, terminal)
+        if not matches and path:
+            try:
+                info = path.lstat()
+                if (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and
+                        not info.st_mode & 0o077 and info.st_size == 36):
+                    thread = path.read_text()
+                    if UUID.fullmatch(thread):
+                        matches.add(thread)
+            except OSError:
+                pass
         # A stale or ambiguous association should never reveal another session.
         if len(matches) == 1:
             roots[address] = matches.pop()
@@ -141,4 +199,12 @@ def children(home=None):
 
 
 if __name__ == "__main__":
-    print(json.dumps(children()))
+    import sys
+    if sys.argv[1:] == ["--bind"]:
+        try:
+            bind_current()
+        except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+            sys.exit("No unique live local Codex parent to bind.")
+        print("Linked the current local Herdr terminal.")
+    else:
+        print(json.dumps(children()))

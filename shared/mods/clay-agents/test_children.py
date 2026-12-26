@@ -149,3 +149,21 @@ class ChildrenTest(unittest.TestCase):
         self.assertIsNone(details("codex:t2:job-7", created + 1, self.home))
         self.root_path.write_text(checkpoint("Exited"))
         self.assertIsNone(details("codex:t2:job-7", created, self.home))
+
+    def test_foreground_binding_matches_only_this_live_parent_and_process(self):
+        import os
+        from children import bind_current
+        from unittest.mock import patch
+        row = dict(address="t2",state="live",created_ms=51,program_started_ms=55,
+                   foreground={"name":"codex","pid":7})
+        self.register(row)
+        child, _ = self.thread(self.root, "/root/scene", event("task_started"))
+        self.assertEqual(children(self.home), [])
+        with patch.dict(os.environ,HC_TERMINAL_ID="t2",HC_SESSION="default",CODEX_THREAD_ID=self.root):
+            bind_current(self.home)
+            self.assertEqual([item["name"] for item in children(self.home)], ["scene"])
+            os.environ["CODEX_THREAD_ID"]=child
+            self.assertRaises(ValueError,bind_current,self.home)
+        row["foreground"]["pid"]=8
+        self.register(row)
+        self.assertEqual(children(self.home),[])

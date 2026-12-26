@@ -56,6 +56,17 @@ function harness() {
   return {host, data, commands, orders, state, views, find, click, card}
 }
 
+test('only the public assignment and stage appear on child rows, including accessible rail labels', () => {
+  const {views,find,state,data}=harness()
+  views.tree.activity=[{...child,assignment:'Clay workspace navigation',stage:'Verifying',private:'SECRET'}]
+  const row=()=>find('tree','entry-codex:t1:a')
+  assert.match(row().tooltip[0],/scene · Clay workspace navigation · Verifying/)
+  assert.doesNotMatch(row().accessibility_label[0],/SECRET|PRIVATE/)
+  data.width=44
+  assert.match(row().accessibility_label[0],/Clay workspace navigation/)
+  assert.doesNotMatch(JSON.stringify([...state]),/Clay workspace navigation/)
+})
+
 test('subagent and nested dot select metadata, preserve folds, and return to their immediate parent', () => {
   const {click, card, find, commands, orders, state, views} = harness()
   click('tree', 'entry-codex:t1:a')

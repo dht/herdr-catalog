@@ -38,12 +38,24 @@ def commands(owner, path):
             for key, created in running.items()]
 
 
-if __name__ == "__main__":
+def activity(home=None):
+    """Join live lifecycle rows with the latest reviewed display labels only."""
     from children import children, root_rollouts
-    rows = children()
-    for owner, path in root_rollouts().items():
+    from report import reports
+    rows = children(home)
+    for row in rows:
+        updates = reports(row, home)
+        if updates:
+            latest = updates[-1]
+            row["assignment"] = latest["title"]
+            row["stage"] = latest["stage"]
+    for owner, path in root_rollouts(home).items():
         try:
             rows.extend(commands(owner, path))
         except OSError:
             continue
-    print(json.dumps(rows))
+    return rows
+
+
+if __name__ == "__main__":
+    print(json.dumps(activity()))

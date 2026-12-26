@@ -2,10 +2,20 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from activity import commands
+from unittest.mock import patch
+from activity import commands, activity
 
 
 class ActivityTest(unittest.TestCase):
+    def test_only_latest_public_assignment_and_stage_enter_the_tree(self):
+        rows = [{"name": "scene"}, {"name": "docs"}]
+        updates = [{"title": "First", "stage": "Started"},
+                   {"title": "Next", "stage": "Verifying", "file": "scope.py", "tests": 4}]
+        with patch("children.children", return_value=rows), patch("children.root_rollouts", return_value={}), \
+             patch("report.reports", side_effect=[updates, []]):
+            self.assertEqual(activity(), [{"name": "scene", "assignment": "Next", "stage": "Verifying"},
+                                          {"name": "docs"}])
+
     def test_deltas_and_checkpoints(self):
         def event(changes, full=False):
             return json.dumps({"timestamp": "2026-12-20T03:00:00Z", "ordinal": 5, "type": "world_state",

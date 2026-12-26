@@ -8,7 +8,7 @@ import { age, hideCompleted, previewKey, childSummary, descendants, focusAction,
 
 /** @param {Entry} item */
 function hint(item) {
-  return [item.label, item.app, item.space, item.internal ? "Show details" : item.address, item.status === "unknown" ? "No status reported" : item.status]
+  return [item.label, item.assignment, item.stage, item.app, item.space, item.internal ? "Show details" : item.address, item.status === "unknown" ? "No status reported" : item.status]
     .filter(Boolean).join(" · ");
 }
 
@@ -222,9 +222,18 @@ export default class ClayAgents extends View {
         row.child(toggle);
       }
       row.child(h_flex().size(16).flex_none().items_center().justify_center().child(icon(entry, t, nested ? 14 : 16)));
-      if (!rail) row.child(div().mx(6).flex_1().min_w(0).truncate()
-        .text_color(nested && !active ? t.muted : t.foreground).child(entry.label))
-        .when(!entry.agent && width > 220, el => el.child(div().mr(5).text_size(10).text_color(t.dim).child("task")));
+      if (!rail) {
+        const child = entry.internal === "agent";
+        const stage = entry.stage || entry.status;
+        row.child(div().mx(6).flex_1().min_w(0).truncate()
+          .text_color(nested && !active ? t.muted : t.foreground)
+          .child(child && entry.assignment ? entry.label + " · " + entry.assignment : entry.label));
+        if (child && width >= 310) {
+          row.child(div().mr(5).text_size(10.5).font_medium().text_color(t[entry.status] || t.muted).child(stage));
+        } else if (!entry.agent && width > 220) {
+          row.child(div().mr(5).text_size(10).text_color(t.dim).child("task"));
+        }
+      }
       tree.child(row.child(dot(entry, t)));
     }
     setAgentOrder(order);

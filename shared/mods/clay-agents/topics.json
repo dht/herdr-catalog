@@ -1,4 +1,7 @@
 {
+  "company-render": ["Reusable 3D team views and controls", "CompanyCity.tsx"],
+  "company-events": ["Live team updates and overnight replay", "company.mjs"],
+  "company-layout": ["Company navigation and subagent activity", "main.js"],
   "activity": ["Subagent activity in the Herdr sidebar", "details.py"],
   "gantt": ["Calendar and Gantt views", "gantt.js"],
   "web-gantt": ["Weekly planning in the web Gantt chart", "weeks.ts"],
