@@ -1,8 +1,22 @@
 # Clay scene studies
 
-The [gallery](http://localhost:5173/?view=scenes) links to seven independently loaded experiments. After installing dependencies, use **Start** beside **Scenes ↗** in Clay, then click the link or its chevron. The local server stays up when you close a browser tab. **Stop** disconnects all views and clears Orbit results. Finish any running Orbit job first. If startup fails, run `pnpm dev` in a terminal for diagnostics. Clay leaves unrelated servers on port 5173 alone.
+The [gallery](http://localhost:5173/?view=scenes) links to seven independently loaded experiments. After installing dependencies, use **Start** beside **Scenes ↗** in Clay, then click the link or its chevron. The local server stays up when you close a browser tab. **Stop** disconnects all views and clears Orbit results. Finish any active Orbit and Company jobs first. If startup fails, run `pnpm dev` in a terminal for diagnostics. Clay leaves unrelated servers on port 5173 alone.
 
 In Herdr WebKit, open the gallery in a Scenes tab. The toolbar shows **Render FPS** for Manhattan, Solstice, Orbit, Work graph and Spatial graph. It counts frames drawn by the main Three.js scene in the last second. Paused or settled scenes can reach zero until you interact with them. On the gallery and other pages without a 3D scene, **Web FPS** measures browser animation callbacks.
+
+## Scene versions
+
+The [gallery](http://localhost:5173/?view=scenes) keeps Manhattan, Work graph, Solstice, Spatial graph, Gantt, Orbit and Decision Flow available together. [Balance v1](http://localhost:5173/?view=balance) preserves the [original sculpture](src/versions/balance-v1/) from Scratchpad revision `4a02580`.
+
+The [Company view](http://localhost:5173/?view=company) switches among three renderers in the same tab. WebKit hosts this page in Herdr. A regular browser can open it too.
+
+| Renderer | What runs | Setup |
+| --- | --- | --- |
+| [Three.js](http://localhost:5173/?view=company&engine=three) | [CompanyCity](src/CompanyCity.tsx) draws the interactive team view directly | Included with the web workspace |
+| [Godot](http://localhost:5173/?view=company&engine=godot) | Isometric office with selectable workers | [Export the Godot project](../company-godot/README.md) |
+| [Unity Web](http://localhost:5173/?view=company&engine=unity) | Unity scene using the roster bridge | [Export the Unity project](../company-unity/README.md). If only the FPS sample is available, it runs independently of the roster. |
+
+The local server reads exported players from each engine’s ignored `web/` directory. Roster history stays in the private folder. Starting a real worker requires confirmation and uses the local Codex account.
 
 ## Manhattan
 

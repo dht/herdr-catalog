@@ -4,6 +4,7 @@ import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'no
 import {join} from 'node:path'
 import {localRequest, parse, RequestError, respond} from './local.mjs'
 import {launch, signalGroup, track} from './orbit.mjs'
+import {registerCompany} from './control.mjs'
 import {engines} from './engines.mjs'
 import config from '../company.json' with {type:'json'}
 
@@ -158,8 +159,6 @@ export function createCompany({root, port=5173, start=launch, signal=signalGroup
   }
   return {handle,close,busy:()=>jobs.size>0}
 }
-
-import { registerCompany } from './control.mjs'
 
 export function companyPlugin(root) {
   let api

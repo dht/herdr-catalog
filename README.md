@@ -1,6 +1,18 @@
 # Herdr Catalog
 
-This checkout can run Clay on another computer. It contains a layout, six reusable mods, two palettes, the local board and Inbox, and the optional browser scenes. Scratchpad remains the development checkout. Updating this catalog leaves the original files and existing Herdr links in place.
+Edit Clay’s layouts, themes, shortcuts, mods and WebKit integration here. Scratchpad uses relative links to these files and keeps its own board, Inbox and scene experiments. This repository can also run independently with its example board.
+
+| Component | Source |
+| --- | --- |
+| Standard Clay | [Layout](layouts/clay/layout.json), [manifest](layouts/clay/manifest.json), [shortcuts](layouts/clay/shortcuts.json) and [themes](shared/themes/) |
+| WebKit edition | [Layout](layouts/clay/webkit.json) enables native tabs and the Scenes button. The [profile installer](projects/herdr-tabs/native/clay.py) keeps machine state local. |
+| Desktop mods | [Six clay-* mods and five local-* mods](shared/mods/). The local mods require the native client. |
+| Tab tools and desktop build | [Markdown, Web, WebKit, Godot and Unity](projects/herdr-tabs/README.md) |
+| Scene versions | [Gallery, Balance v1 and three Company renderers](projects/scene/README.md) |
+
+## WebKit desktop build
+
+On macOS, run `projects/herdr-tabs/native/build.sh` once in a fresh checkout. It creates the ignored `herdr-app-webkit/` directory at the pinned upstream revision, applies [the desktop patch](projects/herdr-tabs/native/host.patch), and bundles the five native mods. Herdr compiles these defaults into the app. Make changes in the catalog and keep the build directory local. Use `./herdr-app-webkit/run-webkit` to launch that build with its isolated profile. Use `./herdr-app-webkit/run-webkit --version` to check it without opening a window. See the [build guide](projects/herdr-tabs/README.md) for tool requirements and packaging.
 
 ## Install Clay
 
@@ -29,9 +41,9 @@ In Herdr press **⌘⇧P**, search for **Clay** and select **Layout: Clay**. Pic
 
 Start another layout in `layouts/<name>/` with a layout.json and a [manifest](layouts/clay/manifest.json). List the directory names from [shared/mods](shared/mods) and palette names from [shared/themes](shared/themes) that the layout uses. Set clayData to true if it uses the Clay board. Preview it with `node scripts/install.mjs <name> --dry-run`. Shared mods have one source in the catalog. Layout-specific controls and shortcuts live with their layout.
 
-## Refresh copies from Scratchpad
+## Refresh supporting files from Scratchpad
 
-Commit the intended source changes in Scratchpad. From this catalog run
+The [import list](sources.json) covers shared data helpers, packages, tests and supporting tools. It excludes the catalog’s layouts, mods, themes, shortcuts and scene versions. Commit the intended supporting changes in Scratchpad. From this catalog run
 
 ```sh
 python3 -B scripts/sync.py

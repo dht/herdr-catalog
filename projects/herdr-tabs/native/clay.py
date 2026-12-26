@@ -61,9 +61,15 @@ def install(root=ROOT):
                 output.write_text(text)
             else:
                 shutil.copyfile(file, output)
-    for name in ("local-scenes", "local-unity"):
-        if not (target / "mods" / name).exists():
-            shutil.copytree(CATALOG / "shared/mods" / name, target / "mods" / name)
+    for name in ("local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
+        dest = target / "mods" / name
+        if dest.exists():
+            continue
+        dest.mkdir()
+        for filename in ("mod.json", "main.js"):
+            shutil.copyfile(CATALOG / "shared/mods" / name / filename, dest / filename)
+        if name == "local-markdown":
+            shutil.copyfile(CATALOG / "shared/mods/clay-tabs/markdown.js", dest / "markdown.js")
     shutil.copyfile(SOURCE / "layouts/.state/clay.json", target / "layouts/.state/clay.json")
     shutil.copyfile(target / "keys.json", root / "keys.before-clay.json")
     write(target / "keys.json", keys)
