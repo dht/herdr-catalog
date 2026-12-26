@@ -16,6 +16,18 @@ int main(void) {
         assert([fpsLabel(@59.75) isEqual:@"Render 60 FPS"]);
         assert([fpsLabel(@(-31)) isEqual:@"Web 30 FPS"]);
         assert([fpsLabel(nil) isEqual:@"— FPS"]);
-        puts("WebKit navigation policy and FPS labels passed");
+        assert(libraryID(@"pr-reviewer"));
+        assert(libraryID(@"role-42"));
+        for (NSString *id in @[@"", @"../agent", @"agent\n", @"9agent", @"a'b", @"A", [@"x" stringByPaddingToLength:49 withString:@"a" startingAtIndex:0]])
+            assert(!libraryID(id));
+        NSPoint unit;
+        NSRect viewport = NSMakeRect(8, 12, 800, 400);
+        assert(viewportPoint(viewport, YES, NSMakePoint(208, 312), &unit));
+        assert(unit.x == .25 && unit.y == .75);
+        assert(viewportPoint(viewport, NO, NSMakePoint(208, 312), &unit));
+        assert(unit.x == .25 && unit.y == .25);
+        assert(!viewportPoint(viewport, YES, NSMakePoint(812, 312), &unit));
+        assert(!viewportPoint(NSZeroRect, NO, NSZeroPoint, &unit));
+        puts("WebKit navigation, FPS and library drag coordinates passed");
     }
 }

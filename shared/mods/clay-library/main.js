@@ -1,11 +1,14 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
-import { appHome, checking, readTextFile, theme } from "herdr";
+import * as herdr from "herdr";
 import { filters, parseCatalog, search } from "./library.js";
 
 /** @typedef {Record<string,`#${string}`>} Palette */
 /** @typedef {import("./library.js").Template} Template */
 /** @typedef {import("gpui-kit").AsyncContext} Async */
+// Only the WebKit host can arm a drag from a library row.
+const { appHome, checking, readTextFile, theme, beginLibraryDrag } =
+  /** @type {typeof herdr & {beginLibraryDrag?: (id: string) => void}} */ (herdr);
 const path = "/mods/clay-library/catalog.json";
 const preference = "clay.library.";
 
@@ -84,7 +87,9 @@ export default class Library extends View {
     const color = item.kind === "role" ? t.working : item.kind === "workflow" ? t.done : t.accent;
     return h_flex().h(50).flex_none().items_center().pr(6).rounded(8).bg(current ? t.selected : t.surface)
       .child(action(t, "item-" + item.id, item.name).aria_selected(current)
-        .flex_1().min_w(0).h_full().px(9).gap(9).tooltip(item.tags.join(" · "))
+        .flex_1().min_w(0).h_full().px(9).gap(9)
+        .tooltip(beginLibraryDrag ? "Drag onto a project in Company · " + item.tags.join(" · ") : item.tags.join(" · "))
+        .when(!!beginLibraryDrag, el => el.on_mouse_down("left", () => beginLibraryDrag?.(item.id)))
         .child(div().w(3).h(25).rounded(2).bg(color))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().text_color(t.foreground).font_semibold().truncate().child(item.name))

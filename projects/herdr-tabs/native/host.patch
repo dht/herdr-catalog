@@ -42,7 +42,7 @@ index bb389a1..28e8c60 100644
      embed(&base, "defaults/mods", "DEFAULT_MODS", "default_mods.rs");
      embed(&base, "defaults/icons", "DEFAULT_ICONS", "default_icons.rs");
 diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
-index 927be0f..10ba665 100644
+index 927be0f..349cb4c 100644
 --- a/defaults/AGENTS.md
 +++ b/defaults/AGENTS.md
 @@ -18,6 +18,14 @@ mod. Nothing in the default interface is special: the spaces sidebar, the
@@ -55,13 +55,13 @@ index 927be0f..10ba665 100644
 +WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
 +to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.
-+Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Mods have no WebKit API or script bridge.
++Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Drag an Agent Library template to a Company project and confirm to reserve an idle seat. This does not start work. Only the local library can initiate a template drag. No general script bridge is exposed.
 +
  ## Two programs
  
  - **`herdr-app`**, the window: spaces, tabs, layouts, panels.
 diff --git a/src/SKILL.md b/src/SKILL.md
-index e4f654e..1f0b474 100644
+index e4f654e..2ebea39 100644
 --- a/src/SKILL.md
 +++ b/src/SKILL.md
 @@ -6,6 +6,14 @@ what the person sees. For starting, reading, messaging, waiting on or cleaning
@@ -74,7 +74,7 @@ index e4f654e..1f0b474 100644
 +WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
 +to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.
-+Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Mods have no WebKit API or script bridge.
++Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Drag an Agent Library template to a Company project and confirm to reserve an idle seat. This does not start work. Only the local library can initiate a template drag. No general script bridge is exposed.
 +
  ## Inspect before acting
  
@@ -125,6 +125,33 @@ index 0433378..5fb8d0e 100644
 -            cx.activate(true);
 +            if background { cx.hide(); } else { cx.activate(true); }
  }
+diff --git a/src/mods.rs b/src/mods.rs
+index fd8d409..d97f833 100644
+--- a/src/mods.rs
++++ b/src/mods.rs
+@@ -1685,6 +1685,22 @@ fn module(inst: Instance, copy: u64) -> HostModule {
+                 Ok(HostObject::new().field("tag", tag).into())
+             })
+         });
++    // Private Clay preview only. No addition to the shared Herdr mod API.
++    #[cfg(target_os = "macos")]
++    let module = if inst.name == "clay-library" && !checking() {
++        module.function("beginLibraryDrag", |args| {
++            unsafe extern "C" {
++                fn herdr_library_drag(template: *const std::ffi::c_char);
++            }
++            if let Ok(id) = std::ffi::CString::new(args.string(0)?) {
++                // SAFETY: the native handler copies the id during this synchronous call.
++                unsafe { herdr_library_drag(id.as_ptr()) };
++            }
++            Ok(HostValue::Null)
++        })
++    } else {
++        module
++    };
+     if settings_frame {
+         module
+             .function("unavailableLayoutOptions", reader(reads, "unavailableLayoutOptions", |s| &s.unavailable_layout_options))
 diff --git a/src/window.rs b/src/window.rs
 index bf7b432..b2e13c0 100644
 --- a/src/window.rs

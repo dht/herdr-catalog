@@ -42,7 +42,12 @@ static NSString *fpsLabel(NSNumber *sample) {
 @property BOOL gamePane, unity, generic;
 @property(strong) NSTextField *fps;
 @property(strong) NSTimer *meter;
-@property BOOL sampling;
+@property BOOL sampling, company;
+@property(strong) id dragMonitor;
+@property(strong) NSTextField *dragBadge;
+@property(copy) NSString *dragTemplate;
+@property BOOL dragInside;
+- (void)endLibraryDrag;
 @end
 
 static NSString *pageOrigin(NSURL *url) {
@@ -50,11 +55,30 @@ static NSString *pageOrigin(NSURL *url) {
             url.port ?: ([url.scheme.lowercaseString isEqual:@"https"] ? @443 : @80)];
 }
 
+// Only a catalog identifier crosses into WebKit. No brief, file or clipboard data.
+static BOOL libraryID(NSString *value) {
+    if (!value.length || value.length > 48) return NO;
+    for (NSUInteger i = 0; i < value.length; ++i) {
+        unichar c = [value characterAtIndex:i];
+        if ((c < 'a' || c > 'z') && !(i && (c == '-' || (c >= '0' && c <= '9')))) return NO;
+    }
+    return YES;
+}
+
+static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *result) {
+    if (NSIsEmptyRect(bounds) || !NSPointInRect(point, bounds)) return NO;
+    result->x = (point.x - NSMinX(bounds)) / NSWidth(bounds);
+    result->y = (point.y - NSMinY(bounds)) / NSHeight(bounds);
+    if (!flipped) result->y = 1 - result->y;
+    return YES;
+}
+
 @implementation HerdrWebPane
 - (instancetype)initWithFrame:(NSRect)frame kind:(unsigned char)kind {
     if (!(self = [super initWithFrame:frame])) return nil;
     _gamePane = kind == GodotPane || kind == UnityPane;
     _unity = kind == UnityPane;
+    _company = kind == CompanyPane;
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
     config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
     config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
@@ -179,6 +203,7 @@ static NSString *pageOrigin(NSURL *url) {
 }
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
+    if (!self.window) [self endLibraryDrag];
     [self.meter invalidate];
     self.meter = nil;
     self.fps.stringValue = @"— FPS";
@@ -376,7 +401,78 @@ static NSString *pageOrigin(NSURL *url) {
     self.notice.hidden = NO;
     self.notice.stringValue = self.gamePane ? @"Game stopped. Click Restart to try again." : @"Page stopped. Press ⌘R to retry.";
 }
+- (BOOL)acceptsLibraryDrag {
+    return self.company && self.window.isKeyWindow && !self.page.loading &&
+        [self.page.URL.absoluteString isEqual:clayPage(CompanyPane)];
+}
+- (void)sendDrag:(NSString *)phase point:(NSPoint)point {
+    if (![self.page.URL.absoluteString isEqual:clayPage(CompanyPane)]) return;
+    NSDictionary *detail = @{@"phase":phase, @"template":self.dragTemplate,
+                             @"x":@(point.x), @"y":@(point.y)};
+    [self.page callAsyncJavaScript:
+        @"if(location.href===company) window.dispatchEvent(new CustomEvent('clay-library-drag',{detail}))"
+        arguments:@{@"detail":detail, @"company":clayPage(CompanyPane)}
+        inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:nil];
+}
+- (void)endLibraryDrag {
+    if (!self.dragMonitor) return;
+    if (self.dragInside) [self sendDrag:@"cancel" point:NSZeroPoint];
+    self.dragInside = NO;
+    [NSEvent removeMonitor:self.dragMonitor];
+    self.dragMonitor = nil;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowDidResignKeyNotification object:nil];
+    [self.dragBadge removeFromSuperview];
+    self.dragBadge = nil;
+    self.dragTemplate = nil;
+}
+- (void)cancelLibraryDrag:(NSNotification *)note { [self endLibraryDrag]; }
+- (void)trackLibraryDrag:(NSEvent *)event start:(NSPoint)start {
+    if (event.window != self.window || !self.acceptsLibraryDrag ||
+        event.type == NSEventTypeLeftMouseDown || event.type == NSEventTypeKeyDown) {
+        [self endLibraryDrag];
+        return;
+    }
+    NSPoint p = event.locationInWindow;
+    BOOL up = event.type == NSEventTypeLeftMouseUp;
+    if (!self.dragBadge) {
+        if (up) { [self endLibraryDrag]; return; }
+        if (hypot(p.x-start.x, p.y-start.y) < 4) return;
+        NSString *name = [[self.dragTemplate stringByReplacingOccurrencesOfString:@"-" withString:@" "] capitalizedString];
+        self.dragBadge = [NSTextField labelWithString:[NSString stringWithFormat:@"  +  %@  ",name]];
+        self.dragBadge.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
+        self.dragBadge.backgroundColor = NSColor.controlAccentColor;
+        self.dragBadge.drawsBackground = YES;
+        self.dragBadge.textColor = NSColor.whiteColor;
+        [self.dragBadge sizeToFit];
+        [self.superview addSubview:self.dragBadge];
+    }
+    NSPoint pos = [self.superview convertPoint:p fromView:nil];
+    [self.dragBadge setFrameOrigin:NSMakePoint(pos.x+12, pos.y+(self.superview.isFlipped ? 12 : -30))];
+    NSPoint unit;
+    if (viewportPoint(self.page.bounds, self.page.isFlipped, [self.page convertPoint:p fromView:nil], &unit)) {
+        [self sendDrag:up ? @"drop" : @"move" point:unit];
+        self.dragInside = !up;
+    } else if (self.dragInside) {
+        [self sendDrag:@"cancel" point:NSZeroPoint];
+        self.dragInside = NO;
+    }
+    if (up) [self endLibraryDrag];
+}
+- (void)beginLibraryDrag:(NSString *)identifier start:(NSPoint)start {
+    [self endLibraryDrag];
+    self.dragTemplate = identifier;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(cancelLibraryDrag:)
+        name:NSWindowDidResignKeyNotification object:self.window];
+    __weak HerdrWebPane *weakPane = self;
+    self.dragMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:
+        NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDown | NSEventMaskKeyDown
+        handler:^NSEvent *(NSEvent *event) {
+            [weakPane trackLibraryDrag:event start:start];
+            return event; // GPUI still owns the original click and release.
+        }];
+}
 - (void)detach {
+    [self endLibraryDrag];
     if (!self.superview) return;
     NSResponder *first = self.window.firstResponder;
     if (([first isKindOfClass:NSView.class] && [(NSView *)first isDescendantOf:self]) ||
@@ -388,6 +484,25 @@ static NSString *pageOrigin(NSURL *url) {
 
 // The GPUI window owns these views. Each tab retains its own browsing history.
 static char panesKey;
+void herdr_library_drag(const char *templateID) {
+    if (!NSThread.isMainThread || !templateID || !(NSEvent.pressedMouseButtons & 1)) return;
+    NSString *identifier = @(templateID);
+    if (!libraryID(identifier)) return;
+    NSEvent *event = NSApp.currentEvent;
+    if (event.type != NSEventTypeLeftMouseDown || event.window != NSApp.keyWindow) return;
+    // Walk from the pressed GPUI view to its window root, never across windows or detached tabs.
+    NSView *root = event.window.contentView;
+    NSPoint point = [root.superview convertPoint:event.locationInWindow fromView:nil];
+    for (NSView *v = [root hitTest:point]; v; v = v.superview) {
+        NSDictionary *panes = objc_getAssociatedObject(v, &panesKey);
+        for (HerdrWebPane *pane in panes.allValues) {
+            if (pane.superview == v && pane.acceptsLibraryDrag) {
+                [pane beginLibraryDrag:identifier start:event.locationInWindow];
+                return;
+            }
+        }
+    }
+}
 void herdr_web_sync(void *parent, const char *current, const char *const *ids, size_t count) {
     NSView *root = (__bridge NSView *)parent;
     NSMutableDictionary *panes = objc_getAssociatedObject(root,&panesKey);

@@ -47,20 +47,46 @@ function element() {
 }
 const flatten = node => [node, ...(node.children ?? []).flatMap(flatten)]
 
+function makeLibrary({InputState, localStorage, ...herdr}) {
+  const host = {...library, View:class {}, Input:{new:element}, h_flex:element, v_flex:element, div:element, InputState, localStorage}
+  const Library = Function('herdr', ...Object.keys(host), read('main.js')
+    .replace(/^import .*$/gm,'').replace('export default class','return class'))(herdr, ...Object.values(host))
+  return new Library()
+}
+
+test('only a WebKit template press arms a drag, and regular selection works in either host', () => {
+  for (const supported of [false, true]) {
+    const calls = []
+    const view = makeLibrary(supported ? {beginLibraryDrag: (...args) => calls.push(args)} : {})
+    const item = catalog[0]
+    const row = flatten(view.row({}, item, false))
+    const button = id => row.find(n => n.bindings?.id?.[0] === 'library-' + id + '-' + item.id).bindings
+    const template = button('item')
+    assert.equal(button('star').on_mouse_down, undefined)
+    assert.equal(template.tooltip[0].includes('Drag onto a project in Company'), supported)
+    if (supported) {
+      assert.equal(template.on_mouse_down[0], 'left')
+      template.on_mouse_down[1]()
+      assert.deepEqual(calls, [[item.id]])
+      assert.equal(view.selected, '')
+    } else assert.equal(template.on_mouse_down, undefined)
+    template.on_click[0]({}, {notify(){}})
+    assert.equal(view.selected, item.id)
+    assert.equal(calls.length, Number(supported))
+  }
+})
+
 test('the native library previews text, saves only IDs and copies on explicit request', async () => {
   let source = read('catalog.json'), pending, value = ''
   const events = {}, prefs = new Map(), copied = []
   const input = {value: () => value, on(name, fn){events[name] = fn}, focus(){}, set_value(v){value = v}}
   const host = {
-    ...library, View:class {}, Input:{new:element}, InputState:{new:()=>input},
-    h_flex:element, v_flex:element, div:element, checking:()=>false, theme:()=>({}),
+    InputState:{new:()=>input}, checking:()=>false, theme:()=>({}),
     appHome:()=>'/demo', localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)},
     readTextFile:async file => {assert.equal(file, '/demo/mods/clay-library/catalog.json');return source}
   }
   const cx = {spawn(fn){pending=fn(this)},notify(){},timer:{after(){}},write_to_clipboard:text=>copied.push(text)}
-  const Library = Function(...Object.keys(host), read('main.js')
-    .replace(/^import .*$/gm,'').replace('export default class','return class'))(...Object.values(host))
-  const view = new Library()
+  const view = makeLibrary(host)
   const list = () => flatten(view.render())
   const click = id => list().find(n=>n.bindings?.id?.[0]==='library-'+id).bindings.on_click[0]({},cx)
   view.init({},cx)
