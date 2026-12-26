@@ -1,6 +1,7 @@
-import {useLayoutEffect, useMemo, useState} from 'react'
+import {useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {createCompanyPA, speechAvailable, type PASettings} from './companyPA'
 import {createIntercom} from './paIntercom'
+import {playStream} from './paPlayer'
 
 export type {PASettings} from './companyPA'
 
@@ -11,21 +12,24 @@ type Props={
   onVoice?:(voice:PASettings['voice'])=>void
 }
 
-type Confirmation={line:string;answer:(approved:boolean)=>void}
+type Confirmation={line:string;queued?:boolean;answer:(approved:boolean)=>void}
 
 export function AnnouncementControl({pa,token,disabled,onVoice}:Props){
   const [enabled,setEnabled]=useState(false)
   const [demo,setDemo]=useState(false)
   const [caption,setCaption]=useState('')
   const [pending,setPending]=useState<Confirmation>()
+  const unavailable=useRef(disabled)
+  useLayoutEffect(()=>{unavailable.current=disabled},[disabled])
   const provider=pa?.voice??'mac'
   const voice=provider==='mac'?speechAvailable():!!window.AudioContext && !!token
 
   // Polls supply fresh objects. Only a change in audio settings or session
   // should stop a running announcement and disarm the recurring schedule.
   const controller=useMemo(()=>createCompanyPA(setCaption,createIntercom,{
-    pa,token,
-    confirm:(line,signal)=>new Promise(resolve=>{
+    pa,token,playStream,
+    busy:()=>!!unavailable.current || !!document.querySelector('dialog[open]:not(.co-pa-confirm)'),
+    confirm:(line,signal,queued)=>new Promise(resolve=>{
       const abort=()=>answer(false)
       function answer(approved:boolean){
         signal.removeEventListener('abort',abort)
@@ -33,7 +37,7 @@ export function AnnouncementControl({pa,token,disabled,onVoice}:Props){
         resolve(approved)
       }
       signal.addEventListener('abort',abort,{once:true})
-      setPending({line,answer})
+      setPending({line,queued,answer})
     }),
   }),[provider,pa?.voiceId,pa?.volume,pa?.minSeconds,pa?.maxSeconds,token])
   useLayoutEffect(()=>{
@@ -79,7 +83,7 @@ export function AnnouncementControl({pa,token,disabled,onVoice}:Props){
     <div className="co-pa-voices" role="group" aria-label="PA voice">
       {(['mac','elevenlabs'] as const).map(id=>
         <button type="button" key={id} className="co-pa-voice" aria-pressed={provider===id}
-          title={id==='mac'?'Local Mac speech':'Relay Six · Scheduled announcements use saved clips only'}
+          title={id==='mac'?'Local Mac speech':'Relay Six · Queued speech asks before generating a new clip'}
           disabled={disabled || !onVoice} onClick={()=>{if(provider!==id)onVoice?.(id)}}>
           {id==='mac'?'Mac':'ElevenLabs'}
         </button>)}
@@ -89,7 +93,7 @@ export function AnnouncementControl({pa,token,disabled,onVoice}:Props){
       <h2 id="co-pa-question">Generate a Relay Six clip?</h2>
       <p>“{pending.line}”</p>
       <p>ElevenLabs will receive this line and may charge credits. Further plays use the saved clip.</p>
-      <button type="button" onClick={()=>pending.answer(false)}>Cancel</button>
+      <button type="button" onClick={()=>pending.answer(false)}>{pending.queued?'Dismiss message':'Cancel'}</button>
       <button type="button" disabled={disabled} onClick={()=>pending.answer(true)}>Generate once</button>
     </dialog>}
     <p className="co-pa-caption" aria-live={voice?'off':'polite'} aria-atomic="true">{caption}</p>

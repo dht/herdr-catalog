@@ -213,12 +213,12 @@ const voiceId='12345678901234567890'
 const miss={ok:false,status:404}
 const hit={ok:true,status:200,arrayBuffer:async()=>new ArrayBuffer(32)}
 
-function cloud(t,{reply=()=>hit,approve=()=>true}={}){
+function cloud(t,{reply=()=>hit,approve=()=>true,playStream}={}){
   const requests=[],prompts=[],played=[]
   const state=setup(t,{
-    token:'session',
+    token:'session',playStream,
     pa:{voice:'elevenlabs',voiceId,volume:.31,minSeconds:18,maxSeconds:24},
-    confirm(line,signal){prompts.push({line,signal});return approve()},
+    confirm(line,signal,queued){prompts.push({line,signal,queued});return approve()},
   })
   window.fetch=async(path,init)=>{
     const body=JSON.parse(init.body)
@@ -341,4 +341,223 @@ test('Stopping a pending request discards its late response and no other HTTP er
   assert.equal(captions.at(-1),'')
   assert.equal(requests.length,2)
   assert.deepEqual([prompts,played],[[],[]])
+})
+
+const message={id:'00000000-0000-4000-a000-000000000001',text:'Robots reporting for maintenance.'}
+const claimReply={ok:true,json:async()=>({message})}
+const ack={action:'ack',id:message.id}
+const read={action:'stream',id:message.id,voiceId,cacheOnly:true}
+
+function localQueue(t,options={},reply=()=>claimReply){
+  const state=setup(t,{token:'session',...options})
+  const requests=[]
+  window.fetch=async(path,init)=>{
+    const body=JSON.parse(init.body)
+    requests.push({path,init,body})
+    return reply(body)
+  }
+  return {...state,requests}
+}
+
+test('queue polls only for an armed, visible, available speaker and acknowledges after local playback',async t=>{
+  let busy=false
+  const {pa,synth,spoken,captions,hide,tick,requests}=localQueue(t,{busy:()=>busy})
+  tick(6000)
+  pa.demo(()=>{})
+  tick(3000)
+  synth.finish()
+  pa.start()
+  tick(3000)
+  synth.finish()
+  busy=true
+  tick(3000)
+  busy=false
+  synth.speaking=true
+  tick(3000)
+  synth.speaking=false
+  hide(true)
+  tick(30_000)
+  hide(false)
+  tick(2999)
+  assert.equal(requests.length,0)
+  tick(1)
+  await drain()
+  const {path,init,body}=requests[0]
+  assert.equal(path,'/api/company/pa/queue')
+  assert.equal(init.method,'POST')
+  assert.equal(init.redirect,'error')
+  assert.equal(init.cache,'no-store')
+  assert.deepEqual(init.headers,{'content-type':'application/json','x-clay-token':'session','x-clay-company':'1'})
+  assert.deepEqual(body,{action:'claim'})
+  assert.equal(spoken.at(-1).text,message.text)
+  assert.equal(spoken.at(-1).voice,voices[3])
+  assert.equal(captions.at(-1),message.text)
+  tick(12_000)
+  assert.equal(requests.length,1)
+  synth.finish()
+  await drain()
+  assert.deepEqual(requests[1].body,ack)
+  assert.equal(captions.at(-1),'')
+  pa.stop()
+  tick(60_000)
+  assert.equal(requests.length,2)
+})
+
+test('hidden, muted, failed or expired local playback leaves the claim unacknowledged',async t=>{
+  const {pa,synth,spoken,hide,tick,requests}=localQueue(t)
+  pa.start()
+  synth.finish()
+  tick(3000)
+  await drain()
+  hide(true)
+  spoken.at(-1).onend()
+  hide(false)
+  tick(3000)
+  await drain()
+  synth.speaking=false
+  spoken.at(-1).onerror()
+  await drain()
+  tick(3000)
+  await drain()
+  tick(80_000)
+  await drain()
+  tick(3000)
+  await drain()
+  pa.stop()
+  spoken.at(-1).onend()
+  await drain()
+  assert.equal(requests.length,4)
+  assert.ok(requests.every(r=>r.body.action==='claim' && r.init.signal.aborted))
+})
+
+test('an empty queue retries, a late claim cannot interrupt a demo, and a demo restores polling',async t=>{
+  let resolve, empty=true
+  const {pa,synth,spoken,requests,tick}=localQueue(t,{},()=>empty?
+    {ok:true,json:async()=>({message:null})}:new Promise(r=>{resolve=r}))
+  pa.start()
+  synth.finish()
+  tick(3000)
+  await drain()
+  assert.equal(spoken.length,1)
+  empty=false
+  tick(3000)
+  pa.demo(()=>{})
+  resolve(claimReply)
+  await drain()
+  assert.ok(requests[1].init.signal.aborted)
+  assert.notEqual(spoken.at(-1).text,message.text)
+  tick(6000)
+  assert.equal(requests.length,2)
+  synth.finish()
+  tick(3000)
+  assert.equal(requests.length,3)
+  resolve(claimReply)
+  await drain()
+  assert.equal(spoken.at(-1).text,message.text)
+})
+
+test('a zero-volume or captions-only speaker leaves the next claim available',t=>{
+  const {pa,tick,requests}=localQueue(t,{pa:{voice:'mac',volume:0}})
+  pa.start()
+  tick(3000)
+  pa.stop()
+  delete window.speechSynthesis
+  const other=createCompanyPA(()=>{},undefined,{token:'session'})
+  other.start()
+  tick(3000)
+  other.stop()
+  assert.deepEqual(requests,[])
+})
+
+async function streamingQueue(t,{cached=hit,approve,play=async()=>{}}={}){
+  const streams=[]
+  const state=cloud(t,{
+    approve,
+    reply:body=>body.action==='claim'?claimReply:body.action==='stream'&&body.cacheOnly?cached:hit,
+    playStream(...args){streams.push(args);return play(...args)},
+  })
+  state.pa.start()
+  await drain()
+  state.played[0].onended()
+  state.tick(3000)
+  await drain()
+  return {...state,streams,actions:()=>state.requests.slice(1).map(r=>r.body)}
+}
+
+test('queued cached speech streams once at the selected volume and only acknowledges on completion',async t=>{
+  let done
+  const {streams,prompts,actions,captions}=await streamingQueue(t,{play:()=>new Promise(r=>{done=r})})
+  assert.deepEqual(prompts,[])
+  assert.equal(streams.length,1)
+  const [response,context,volume,signal]=streams[0]
+  assert.equal(response,hit)
+  assert.equal(context.state,'running')
+  assert.equal(volume,.31)
+  assert.equal(signal.aborted,false)
+  assert.equal(captions.at(-1),message.text)
+  assert.deepEqual(actions(),[{action:'claim'},read])
+  done()
+  await drain()
+  assert.deepEqual(actions(),[{action:'claim'},read,ack])
+})
+
+test('a cache miss requires approval of the exact queued line before one generation request',async t=>{
+  let answer
+  const {actions,prompts,streams,tick}=await streamingQueue(t,{cached:miss,approve:()=>new Promise(r=>{answer=r})})
+  assert.equal(prompts[0].line,message.text)
+  assert.equal(prompts[0].queued,true)
+  tick(30_000)
+  assert.deepEqual(actions(),[{action:'claim'},read])
+  answer(true)
+  await drain()
+  assert.deepEqual(actions(),[{action:'claim'},read,{...read,cacheOnly:false},ack])
+  assert.equal(streams.length,1)
+})
+
+test('explicit dismissal skips generation and acknowledges, while hiding cancels consent without acknowledgment',async t=>{
+  let answer
+  const {actions,streams,prompts,tick,hide}=await streamingQueue(t,{cached:miss,approve:()=>new Promise(r=>{answer=r})})
+  answer(false)
+  await drain()
+  assert.deepEqual(actions(),[{action:'claim'},read,ack])
+  tick(3000)
+  await drain()
+  hide(true)
+  answer(true)
+  await drain()
+  assert.ok(prompts[1].signal.aborted)
+  assert.deepEqual(actions(),[{action:'claim'},read,ack,{action:'claim'},read])
+  assert.deepEqual(streams,[])
+})
+
+test('hiding during a stream aborts audio and ignores late completion',async t=>{
+  let done
+  const {actions,hide,streams,captions}=await streamingQueue(t,{play:()=>new Promise(r=>{done=r})})
+  hide(true)
+  assert.ok(streams[0][3].aborted)
+  done()
+  await drain()
+  assert.deepEqual(actions(),[{action:'claim'},read])
+  assert.equal(captions.at(-1),'')
+})
+
+test('a stream server error cannot trigger payment or acknowledgment',async t=>{
+  const {actions,prompts,streams}=await streamingQueue(t,{cached:{ok:false,status:503}})
+  assert.deepEqual(actions(),[{action:'claim'},read])
+  assert.deepEqual([prompts,streams],[[],[]])
+})
+
+test('an uncached ambient caption does not hold up a cached queued message',async t=>{
+  const streamed=[]
+  const {pa,tick,requests,prompts}=cloud(t,{
+    reply:body=>body.action==='claim'?claimReply:body.action==='stream'?hit:miss,
+    playStream:async clip=>streamed.push(clip),
+  })
+  pa.start()
+  await drain()
+  tick(3000)
+  await drain()
+  assert.deepEqual(requests.slice(1).map(r=>r.body),[{action:'claim'},read,ack])
+  assert.deepEqual(streamed,[hit])
+  assert.deepEqual(prompts,[])
 })

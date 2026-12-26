@@ -12,7 +12,7 @@ import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const board=JSON.parse(await readFile(join(root,'../../herdr/data/state.json'),'utf8'))
+const board=JSON.parse(await readFile(join(root,'../../herdr/data/state.example.json'),'utf8'))
 const cacheDir=await mkdtemp(join(root,'node_modules/.decision-test-'))
 const vite=await createServer({root,cacheDir,logLevel:'error',
   server:{middlewareMode:true,watch:null,hmr:false,ws:false,preTransformRequests:false}})
@@ -84,7 +84,8 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     kind:'approval',createdAt:'2026-01-01T00:00:00Z',status:'pending',
   }]}
   // Exercise the real page without WebGL, a live roster or audible output.
-  const spoken=[]
+  const spoken=[],queueRequests=[]
+  const queued={id:'00000000-0000-4000-a000-000000000001',text:'A test announcement is ready.'}
   if(view==='company'){
     if(speech){
       dom.window.SpeechSynthesisUtterance=class extends dom.window.EventTarget {
@@ -93,7 +94,8 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       dom.window.speechSynthesis={
         speaking:false,pending:false,paused:false,
         getVoices:()=>[{name:'Test',lang:'en-US',localService:true,default:true}],
-        speak(line){spoken.push(line.text);this.speaking=true},
+        speak(line){spoken.push(line.text);this.speaking=true;this.current=line},
+        finish(){this.speaking=false;this.current.onend()},
         cancel(){this.speaking=false}
       }
     }
@@ -102,6 +104,7 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     const template={id:'pr-reviewer',name:'PR reviewer'}
     Object.assign(snapshot,{revision:1,first:1,templates:[template],projects:['Blue','Orange','Purple'],
       tickets:[],engines:{},maxActive:3,results:{},storageError:false,
+      settings:{revision:1,pa:{voice:'mac',voiceId:'',volume:.65,minSeconds:120,maxSeconds:300}},
       history:[{at:Date.now(),revision:1,workers:[agent],label:'Opened'}]})
   }
   const suggestion='Try a short pilot.\nשלום 🎨'
@@ -121,6 +124,14 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       }
       if(view==='company'){
         if(path==='/api/company/events')return new Response(new ReadableStream(),{headers:{'content-type':'text/event-stream'}})
+        if(path==='/api/company/pa/queue'){
+          assert.equal(options.method,'POST')
+          assert.equal(options.headers['x-clay-token'],'fixture')
+          assert.equal(options.headers['x-clay-company'],'1')
+          const body=JSON.parse(options.body)
+          queueRequests.push(body)
+          return Response.json(body.action==='claim'?{message:queued}:{ok:true})
+        }
         assert.equal(path,'/api/company')
         if(options.method==='POST'){
           const {commandId,...body}=JSON.parse(options.body)
@@ -157,7 +168,7 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       cache.set(href.href,(async()=>{
         const source=view==='company'&&href.pathname.endsWith('/src/CompanyCity.tsx')
           ? 'export const ticketMime="test"; export function CompanyCity(props){window.city=props;return null}'
-          : empty&&href.pathname.endsWith('/herdr/data/state.json')
+          : empty&&href.pathname.endsWith('/herdr/data/state.example.json')
           ? 'export default {sample:true,goals:[],efforts:[],tickets:[],history:[]}'
           : await fetchModule(href.pathname+href.search)
         return new SourceTextModule(source,{context,identifier:href.href,importModuleDynamically:load,
@@ -214,18 +225,33 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       assert.ok(caption.textContent.trim())
       assert.notEqual(dom.window.getComputedStyle(caption).display,'none')
       assert.deepEqual(spoken,speech?[caption.textContent]:[])
+      assert.deepEqual(queueRequests,[])
+      if(speech){
+        dom.window.speechSynthesis.finish()
+        // Let the actual three-second poll fire and deliver the fixture through
+        // the mounted speaker, without any provider or local server contact.
+        for(let i=0;i<400 && caption.textContent!==queued.text;i++)await wait(15)
+        assert.equal(caption.textContent,queued.text)
+        assert.equal(spoken.at(-1),queued.text)
+        assert.deepEqual(queueRequests,[{action:'claim'}])
+        dom.window.speechSynthesis.finish()
+        await expect('.co-pa-caption:empty')
+        assert.deepEqual(queueRequests,[{action:'claim'},{action:'ack',id:queued.id}])
+        console.log('company announcement queue OK')
+      }
       toggle.click()
       await expect('.co-pa-toggle[aria-pressed="false"]')
       assert.equal(caption.textContent,'')
       const demo=await expect('.co-pa-demo[aria-label="Play PA demo"]')
       assert.equal(dom.window.getComputedStyle(demo).pointerEvents,'auto')
       assert.equal(demo.textContent,'PA demo')
+      const beforeDemo=spoken.length
       for(let i=0;i<2;i++){
         demo.click()
         await expect('.co-pa-demo[aria-label="Stop PA demo"]')
         assert.equal(toggle.getAttribute('aria-pressed'),'false')
         assert.ok(caption.textContent.trim())
-        assert.equal(spoken.length,speech?i+2:0)
+        assert.equal(spoken.length,speech?beforeDemo+i+1:0)
         if(speech)assert.equal(spoken.at(-1),caption.textContent)
         demo.click()
         await expect('.co-pa-demo[aria-label="Play PA demo"]')

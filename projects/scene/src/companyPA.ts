@@ -1,4 +1,4 @@
-// Fixed public lines only. Never read tickets, prompts or project names aloud.
+// Ambient lines are fixed. Only explicitly queued PA messages may supply other speech.
 import announcements from './pa-lines.json' with {type:'json'}
 
 export type PASettings={
@@ -12,7 +12,9 @@ export type PASettings={
 type Options={
   pa?:PASettings
   token?:string
-  confirm?:(line:string,signal:AbortSignal)=>Promise<boolean>
+  busy?:()=>boolean
+  playStream?:(response:Response,context:AudioContext,volume:number,signal:AbortSignal)=>Promise<void>
+  confirm?:(line:string,signal:AbortSignal,queued?:boolean)=>Promise<boolean>
 }
 
 export function speechAvailable():boolean {
@@ -29,11 +31,13 @@ function englishVoice(synth:SpeechSynthesis) {
 type Intercom={key():void;close():void}
 
 export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:()=>Intercom,
-  {pa,token,confirm}:Options={}) {
+  {pa,token,confirm,playStream,busy}:Options={}) {
   const volume=pa?.volume??.65
   const min=pa?.minSeconds??120, max=pa?.maxSeconds??300
   let audio:AudioContext|undefined
   let playback:AbortController|undefined
+  let claim:AbortController|undefined
+  let poll:ReturnType<typeof setTimeout>
   let intercom:Intercom|undefined
   let enabled=false, previous=-1
   let next:ReturnType<typeof setTimeout>, clear:ReturnType<typeof setTimeout>
@@ -50,14 +54,15 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     onCaption('')
   }
 
-  function speak(text:string){
-    if(!speechAvailable())return
+  function speak(text:string,ended?:(played:boolean)=>void){
+    if(!speechAvailable())return ended?.(false)
     const synth=window.speechSynthesis
     // The speech queue is shared. Do not enqueue behind another reader.
-    if(synth.speaking || synth.pending || synth.paused)return
+    if(synth.speaking || synth.pending || synth.paused)return ended?.(false)
     try {
       const voice=englishVoice(synth)
       if(!voice){
+        if(ended)return ended(false)
         // Some browsers populate voices asynchronously on their first request.
         if(!waiting){
           waiting=()=>speak(text)
@@ -76,10 +81,15 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       line.onend=()=>{
         if(active!==line)return
         active=undefined
+        ended?.(true)
         if(demoDone)stopDemo()
       }
       // Keep the caption visible if speech was denied or interrupted.
-      line.onerror=()=>{if(active===line)active=undefined}
+      line.onerror=()=>{
+        if(active!==line)return
+        active=undefined
+        ended?.(false)
+      }
       line.onstart=()=>{
         // If the operator muted before synthesis began, stop our delayed line.
         if(active!==line && !synth.pending)synth.cancel()
@@ -95,6 +105,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     } catch {
       // A browser may expose the API but deny playback. Keep the caption.
       active=undefined
+      ended?.(false)
     }
   }
 
@@ -135,7 +146,11 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       }
       if(signal.aborted)return
       if(!response.ok){
-        if(!demo && response.status===404)return
+        if(!demo && response.status===404){
+          // Keep the caption without holding the speaker until its visual timeout.
+          playback=undefined
+          return
+        }
         throw Error()
       }
       const clip=await context.decodeAudioData(await response.arrayBuffer())
@@ -166,9 +181,98 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     }
   }
 
+  function scheduleQueue(){
+    clearTimeout(poll)
+    if(enabled && !demoDone && !document.hidden && token && volume)
+      poll=setTimeout(checkQueue,3000)
+  }
+
+  function available(){
+    const synth=window.speechSynthesis
+    if(!enabled || demoDone || document.hidden || playback || active || waiting || busy?.() ||
+      synth?.speaking || synth?.pending || synth?.paused)return false
+    if(pa?.voice==='elevenlabs')return !!(pa.voiceId && window.AudioContext && playStream)
+    try {return speechAvailable() && !!englishVoice(synth)} catch {return false}
+  }
+
+  async function checkQueue(){
+    if(!token || claim)return
+    if(!available())return scheduleQueue()
+    const controller=claim=new AbortController()
+    const {signal}=controller
+    const request=(body:Record<string,unknown>)=>window.fetch('/api/company/pa/queue',{
+      method:'POST',redirect:'error',cache:'no-store',signal,
+      headers:{'content-type':'application/json','x-clay-token':token,'x-clay-company':'1'},
+      body:JSON.stringify(body),
+    })
+    // Leave headroom before the server's 90-second claim expires, including
+    // any time spent in the consent dialog. Never acknowledge partial playback.
+    const deadline=setTimeout(()=>{
+      controller.abort()
+      cancelSpeech()
+    },80_000)
+    signal.addEventListener('abort',()=>clearTimeout(deadline),{once:true})
+    let showing=false
+    function caption(text:string){
+      clearTimeout(clear)
+      showing=true
+      onCaption(text)
+    }
+    try {
+      const response=await request({action:'claim'})
+      if(!response.ok || signal.aborted)return
+      const {message}=await response.json()
+      if(signal.aborted || !message || !available())return
+      const {id,text}=message
+      if(typeof id!=='string' || !id || typeof text!=='string' || !text.trim())return
+      if(pa?.voice==='elevenlabs'){
+        if(!playStream)return
+        const context=audio??=new window.AudioContext()
+        if(context.state==='suspended')await context.resume()
+        if(signal.aborted || !available())return
+        const stream=(cacheOnly:boolean)=>request({action:'stream',id,voiceId:pa.voiceId,cacheOnly})
+        let clip=await stream(true)
+        if(signal.aborted || !available())return
+        if(clip.status===404 && confirm){
+          const approved=await confirm(text,signal,true)
+          if(signal.aborted || document.hidden)return
+          if(!approved){
+            await request({action:'ack',id})
+            return
+          }
+          if(!available())return
+          caption('Preparing the announcement…')
+          clip=await stream(false)
+        }
+        if(signal.aborted || !clip.ok || !available())return
+        caption(text)
+        intercom?.key()
+        await playStream(clip,context,volume,signal)
+      } else {
+        caption(text)
+        const played=await new Promise<boolean>(resolve=>{
+          signal.addEventListener('abort',()=>resolve(false),{once:true})
+          speak(text,resolve)
+        })
+        if(!played)return
+      }
+      if(!signal.aborted && !document.hidden)await request({action:'ack',id})
+    } catch {
+      // Unplayed messages become available again when the lease expires.
+    } finally {
+      clearTimeout(deadline)
+      if(claim===controller){
+        claim=undefined
+        controller.abort()
+        if(showing)onCaption('')
+        scheduleQueue()
+      }
+    }
+  }
+
   function announce(){
     if(document.hidden || (!enabled && !demoDone))return
-    if(playback || active || waiting)return schedule()
+    if(playback || claim || active || waiting)return schedule()
     clearTimeout(clear)
     // Draw from all but the last message, without retrying random choices.
     const pick=Math.floor(Math.random()*(announcements.length-(previous<0?0:1)))
@@ -181,15 +285,22 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     else if(volume)speak(text)
   }
 
-  function silence(){
-    clearTimeout(next)
-    hideCaption()
+  function cancelSpeech(){
     if(active){
       const synth=window.speechSynthesis
       active=undefined
       // cancel() empties the entire queue. Leave any queued third-party speech alone.
       if(!synth.pending)synth.cancel()
     }
+  }
+
+  function silence(){
+    clearTimeout(next)
+    clearTimeout(poll)
+    claim?.abort()
+    claim=undefined
+    hideCaption()
+    cancelSpeech()
   }
 
   function attach(){
@@ -214,7 +325,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     const done=demoDone
     demoDone=undefined
     silence()
-    if(enabled)schedule()
+    if(enabled){schedule();scheduleQueue()}
     else detach()
     done()
   }
@@ -224,7 +335,8 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       if(demoDone)stopDemo()
       else silence()
       clearTimeout(next)
-    }else if(enabled && !demoDone)schedule()
+      clearTimeout(poll)
+    }else if(enabled && !demoDone){schedule();scheduleQueue()}
   }
 
   return {
@@ -234,6 +346,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       enabled=true
       attach()
       announce()
+      scheduleQueue()
     },
     demo(done:()=>void){
       if(document.hidden || demoDone)return done()

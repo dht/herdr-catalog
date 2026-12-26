@@ -8,7 +8,8 @@ import {sceneControl} from './control.mjs'
 import {ticketApi} from './tickets.mjs'
 import {openCompanyStore} from './company-store.mjs'
 import {readSettings, updateSettings} from './settings.mjs'
-import {renderSpeech} from './pa-voice.mjs'
+import {queueRequest} from './pa-queue.mjs'
+import {renderSpeech,streamSpeech} from './pa-voice.mjs'
 import {readSites} from './sites.mjs'
 import {engines} from './engines.mjs'
 import {parseCatalog} from '../../../shared/mods/clay-library/library.js'
@@ -25,7 +26,8 @@ const templates = readTemplates()
 const names = 'Ada Kit Sol Mira Leo Rue Tai Nyx Jay Noa Pax Iris Lux Tess Kai June Ash Mae Bo Lin'.split(' ')
 const eventPath = '/api/company/events'
 const overviewPath='/api/company/overview', speechPath='/api/company/pa'
-const companyPath = url => ['/api/company',eventPath,overviewPath,speechPath].includes(url)
+const queuePath=speechPath+'/queue'
+const companyPath = url => [queuePath,'/api/company',eventPath,overviewPath,speechPath].includes(url)
 const refresh = 'data: refresh\n\n'
 function replayStart(at) {
   // Last night's 22:00 can be more than 24 hours ago. Use calendar time
@@ -62,7 +64,7 @@ function publicSettings(root) {
 }
 
 // SQLite owns the durable roster. Process handles and request tokens stay in memory.
-export function createCompany({root, port=5173, speech=renderSpeech, start=launch, signal=signalGroup, now=Date.now,
+export function createCompany({root, port=5173, speech=renderSpeech, stream=streamSpeech, start=launch, signal=signalGroup, now=Date.now,
     file=join(root,'private','company','company.sqlite'), legacy=join(root,'private','company','history.local.json')}) {
   const token = randomUUID(), jobs = new Map()
   const assets = engines(root)
@@ -263,6 +265,7 @@ export function createCompany({root, port=5173, speech=renderSpeech, start=launc
           .map(({id,name,role,status,project,ticket})=>({id,name,role,status,goal:ids[project],ticket}))
         return respond(res,200,{board,assignments,revision})
       }
+      if(req.url===queuePath)return await queueRequest(root,req,res,stream,now)
       if(req.url===speechPath){
         if(req.method!=='POST')fail('Unsupported method.',405)
         const body=await parse(req)
