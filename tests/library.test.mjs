@@ -110,3 +110,28 @@ test('the native library previews text, saves only IDs and copies on explicit re
   assert.ok(list().includes(expected))
   assert.deepEqual(copied,[expected])
 })
+
+test('Copy brief uses a thin themed outline and keeps feedback until the latest copy expires', () => {
+  const theme = {accent:'#dfb3ff', done:'#59dfad', foreground:'#f4edf8', hover:'#50245b'}
+  const view = makeLibrary({localStorage:{setItem(){}}})
+  const button = () => flatten(view.preview(theme, catalog[0])).find(n => n.bindings?.id?.[0] === 'library-copy')
+  const timers = []
+  const cx = {notify(){}, write_to_clipboard(){}, timer:{after:(_ms, fn) => timers.push(fn)}}
+  const initial = button().bindings
+  assert.deepEqual(initial.h, [30])
+  assert.deepEqual(initial.border, [1])
+  assert.deepEqual(initial.border_color, [theme.accent])
+  assert.deepEqual(initial.text_color, [theme.foreground])
+  assert.equal(initial.bg, undefined)
+  const hover = initial.hover[0](element()).bindings
+  assert.deepEqual(hover.bg, [theme.hover])
+  assert.deepEqual(hover.text_color, [theme.foreground])
+  initial.on_click[0]({},cx)
+  button().bindings.on_click[0]({},cx)
+  timers[0](cx)
+  assert.deepEqual(button().children, ['Copied ✓'])
+  assert.deepEqual(button().bindings.border_color, [theme.done])
+  timers[1](cx)
+  assert.deepEqual(button().children, ['Copy brief'])
+  assert.deepEqual(button().bindings.border_color, [theme.accent])
+})

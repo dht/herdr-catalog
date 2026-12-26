@@ -44,6 +44,7 @@ export default class Library extends View {
   filter = "all";
   selected = "";
   copied = "";
+  copySequence = 0;
   loading = false;
   failed = false;
 
@@ -107,20 +108,27 @@ export default class Library extends View {
 
   /** @param {Palette} t @param {Template} item */
   preview(t, item) {
+    const copied = this.copied === item.id;
     return v_flex().h(194).flex_none().p(10).gap(6).rounded(10).bg(t.surface)
       .child(div().text_size(11).font_medium().text_color(t.accent).child("Brief template"))
       .child(div().font_semibold().truncate().child(item.name))
       .child(v_flex().id("library-brief-" + item.id).flex_1().min_h(0).overflow_y_scrollbar().mode("hover")
         .child(div().text_color(t.muted).text_size(12).whitespace_normal().child(item.brief)))
-      .child(action(t, "copy", "Copy brief").h(30).font_semibold().bg(t.accent).text_color(t.accent_foreground)
+      .child(action(t, "copy", copied ? "Brief copied" : "Copy brief").h(30).font_semibold()
+        .border(1).border_color(copied ? t.done : t.accent).text_color(t.foreground)
         .tooltip("Copy the template to your clipboard. No agent will start.")
-        .child(this.copied === item.id ? "Copied ✓" : "Copy brief")
+        .child(copied ? "Copied ✓" : "Copy brief")
         .on_click((_e, cx) => {
           cx.write_to_clipboard(item.brief);
           this.selected = this.copied = item.id;
           this.recent = save("recent", [item.id, ...this.recent.filter(id => id !== item.id)].slice(0, 12));
           cx.notify();
-          cx.timer.after(1600, ctx => { this.copied = ""; ctx.notify(); });
+          const sequence = ++this.copySequence;
+          cx.timer.after(1600, ctx => {
+            if (sequence !== this.copySequence) return;
+            this.copied = "";
+            ctx.notify();
+          });
         }));
   }
 
