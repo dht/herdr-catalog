@@ -54,7 +54,7 @@ export function WorkerBot({
     </group>
     {(hover || active) && <SceneLabel layer={5} position={[0,1.53,0]}>
       <span style={{pointerEvents:'none',display:'block',padding:'4px 8px',borderRadius:6,color:'white',
-        background:'#0b152aee',font:'600 11px system-ui',border:'1px solid '+color}}>{worker.name}</span>
+        background:'#0b152aee',font:'600 11px system-ui',border:'1px solid '+color}}>{worker.name}{worker.template && ' · ' + worker.role}</span>
     </SceneLabel>}
   </group>
 }

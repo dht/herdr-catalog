@@ -4,6 +4,7 @@ export type CompanyWorker = {
   id: string
   name: string
   role: string
+  template?: string
   project: number
   status: string
 }
@@ -26,6 +27,7 @@ export type CompanySelection = {
 }
 
 export type CompanyDrops = {
+  onDropTemplate?: (template: string, project: number) => void
   onDropWorker?: (workerId: string, project: number) => void
   onDropTicket?: (ticketId: string, workerId: string) => void
 }

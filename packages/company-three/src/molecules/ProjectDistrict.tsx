@@ -19,7 +19,7 @@ export function ProjectDistrict({
   index, site, title, workers, selected, onWorker, onProject, target, paused,
 }: ProjectDistrictProps) {
   const team = workers.filter(w => w.project === index)
-  const active = target?.project === index || team.some(w => w.id === selected)
+  const active = target ? target.project === index : team.some(w => w.id === selected)
   const parts = useMemo(() => buildDistrictModel(site, index % 3), [site, index])
   // A change in roster size only changes placement. All bots of a role share one mesh pair.
   const models = useMemo(() => workerRoles.map(role => buildWorkerModel(role, site.color)), [site.color])

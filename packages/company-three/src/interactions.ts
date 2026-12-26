@@ -38,9 +38,26 @@ type DropOptions = CompanyDrops & {
 
 /** Report intent only. Authorization and ticket lookup remain with the host. */
 export function bindCompanyDrops(container: HTMLElement, options: DropOptions) {
-  const {onDropWorker, onDropTicket, onTarget, workers, pick} = options
+  const {onDropWorker, onDropTicket, onDropTemplate, onTarget, workers, pick} = options
   const owner = container.ownerDocument.defaultView
   const leave = () => onTarget(null)
+  // WebKit sends viewport fractions. Resolve the visible sign first, then raycast the deck.
+  function libraryDrag(event: Event) {
+    const data = (event as CustomEvent).detail
+    if (!owner || !onDropTemplate || !data || (data.phase !== 'move' && data.phase !== 'drop') ||
+        typeof data.template !== 'string' || !/^[a-z][a-z0-9-]{0,47}$/.test(data.template) ||
+        !Number.isFinite(data.x) || !Number.isFinite(data.y) ||
+        data.x < 0 || data.x > 1 || data.y < 0 || data.y > 1) return leave()
+    const clientX = data.x * owner.innerWidth, clientY = data.y * owner.innerHeight
+    const el = container.ownerDocument.elementFromPoint(clientX, clientY)
+    if (!el || !container.contains(el)) return leave()
+    const sign = el.closest<HTMLElement>('[data-clay-project]')
+    const project = sign ? Number(sign.dataset.clayProject) : pick({clientX, clientY})?.project
+    if (project === undefined || !Number.isInteger(project) || project < 0) return leave()
+    if (data.phase === 'move') return onTarget({project})
+    leave()
+    onDropTemplate(data.template, project)
+  }
   function handle(event: DragEvent) {
     const data = event.dataTransfer
     if (!data) return
@@ -67,10 +84,12 @@ export function bindCompanyDrops(container: HTMLElement, options: DropOptions) {
   container.addEventListener('dragleave', leave)
   container.addEventListener('drop', handle)
   owner?.addEventListener('dragend', leave)
+  if (onDropTemplate) owner?.addEventListener('clay-library-drag', libraryDrag)
   return () => {
     container.removeEventListener('dragover', handle)
     container.removeEventListener('dragleave', leave)
     container.removeEventListener('drop', handle)
     owner?.removeEventListener('dragend', leave)
+    owner?.removeEventListener('clay-library-drag', libraryDrag)
   }
 }

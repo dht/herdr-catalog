@@ -43,7 +43,7 @@ export function ProjectSign({site, title, index, active, onSelect}: {
   onSelect: () => void
 }) {
   return <SceneLabel layer={3} position={[0,site.roof,-.9]}>
-      <button title={title} aria-label={'Select project '+title} onClick={onSelect}
+      <button data-clay-project={index} title={title} aria-label={'Select project '+title} onClick={onSelect}
         style={{display:'flex',alignItems:'center',gap:7,padding:'6px 9px',borderRadius:8,cursor:'pointer',
           font:'600 12px system-ui',lineHeight:'16px',background:'#0c192df5',color:'#f2f7ff',
           boxShadow:'0 4px 14px #050d1b80',border:'1px solid '+site.color+(active?'':'77')}}>

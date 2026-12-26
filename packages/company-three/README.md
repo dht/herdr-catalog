@@ -32,6 +32,7 @@ A worker needs a unique string `id`, `name`, `role`, `status` and a zero-based `
 
 - The city reports `onFps` roughly once a second. `paused` freezes movement while allowing inspection and orbit controls.
 - To move a worker, write its ID to `text/plain` during drag start. A valid district drop calls `onDropWorker(workerId, projectIndex)`.
+- The native Agent Library dispatches a window `clay-library-drag` custom event with `detail` containing a `phase` of `move`, `drop` or `cancel`, the `template` ID, and viewport fractions `x` and `y` from the top left. A project sign, bot or deck can receive the drop. The scene highlights the district and emits `onDropTemplate(template, projectIndex)` on release. The host should verify the template and confirm the assignment.
 - A ticket uses `ticketMime` and must land on a worker. The ticket type takes precedence over a text fallback. Omit either callback to disable that gesture. Validate incoming IDs, job state and permissions again in the host before making changes. Provide equivalent keyboard controls there.
 
 ## Compose a different view

@@ -9,7 +9,7 @@ import type { CompanyCityProps } from './types'
 
 /** Use inside an existing orthographic R3F canvas. This includes camera controls. */
 export function CompanyWorld({
-  workers, projects, sites = companySites, selected, paused, onWorker, onProject, onDropWorker, onDropTicket, onFps,
+  workers, projects, sites = companySites, selected, paused, onWorker, onProject, onDropWorker, onDropTicket, onDropTemplate, onFps,
 }: CompanyCityProps) {
   const {camera, size, gl} = useThree()
   const districts = useRef<Group>(null)
@@ -31,15 +31,19 @@ export function CompanyWorld({
   }, [camera, zoom])
   useEffect(() => {
     const container = gl.domElement.parentElement
-    if (!container || !districts.current || (!onDropWorker && !onDropTicket)) {
+    if (!container || !districts.current || (!onDropWorker && !onDropTicket && !onDropTemplate)) {
       setTarget(null)
       return
     }
     return bindCompanyDrops(container, {
       pick: createCompanyPicker(camera, districts.current, gl.domElement),
-      workers, onDropWorker, onDropTicket, onTarget: setTarget,
+      workers, onDropWorker, onDropTicket, onDropTemplate,
+      onTarget: next => setTarget(prev => prev?.project === next?.project && prev?.worker === next?.worker ? prev : next),
     })
-  }, [gl, camera, onDropWorker, onDropTicket, workers])
+  }, [gl, camera, onDropWorker, onDropTicket, onDropTemplate, workers])
+  useEffect(() => {
+    if (!onDropTemplate) setTarget(null)
+  }, [!!onDropTemplate])
 
   return <>
     <hemisphereLight intensity={1.72} color="#e6f1ff" groundColor="#7481ba"/>

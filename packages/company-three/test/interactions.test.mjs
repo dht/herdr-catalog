@@ -89,3 +89,64 @@ test('drag cancellation and teardown clear hover and detach event handlers', () 
   drag(worker)
   assert.deepEqual(targets, [{project: 0, worker: 'w1'}, null])
 })
+
+function librarySurface({pick, enabled = true}) {
+  const targets = [], drops = []
+  const owner = Object.assign(new EventTarget(), {innerWidth: 800, innerHeight: 500})
+  const deck = {closest: () => null}
+  const sign = {closest: () => ({dataset: {clayProject: '0'}})}
+  let visible = deck
+  const container = Object.assign(new EventTarget(), {
+    ownerDocument: {defaultView: owner, elementFromPoint: () => visible},
+    contains: el => el === deck || el === sign,
+  })
+  const dispose = bindCompanyDrops(container, {
+    pick, workers: [], onTarget: t => targets.push(t),
+    onDropTemplate: enabled ? (...args) => drops.push(args) : undefined,
+  })
+  function send(phase, options = {}, element = deck) {
+    visible = element
+    const detail = {phase, template: 'pr-reviewer', x: .25, y: .75, ...options}
+    owner.dispatchEvent(new CustomEvent('clay-library-drag', {detail}))
+  }
+  return {send, sign, dispose, targets, drops}
+}
+
+test('native library drag maps web coordinates, highlights the whole district and repicks on release', () => {
+  const points = []
+  const {send, sign, dispose, targets, drops} = librarySurface({
+    pick: point => { points.push(point); return {project: 2, worker: 'w2'} },
+  })
+  send('move')
+  assert.deepEqual(targets, [{project: 2}])
+  assert.deepEqual(drops, [])
+  send('drop', {}, sign)
+  send('drop', {x: .75, y: .5})
+  assert.deepEqual(points, [{clientX: 200, clientY: 375}, {clientX: 600, clientY: 250}])
+  assert.deepEqual(drops, [['pr-reviewer', 0], ['pr-reviewer', 2]])
+  assert.equal(targets.at(-1), null)
+  dispose()
+  send('drop')
+  assert.equal(drops.length, 2)
+})
+
+test('library drag leaves on cancel, miss, overlay, or invalid input and respects disabled controls', () => {
+  const pick = ({clientX}) => clientX === 0 ? null : {project: 1}
+  const {send, targets, drops} = librarySurface({pick})
+  send('move')
+  send('cancel')
+  send('move', {x: 0})
+  send('drop', {x: 0})
+  send('drop', {}, {})
+  send('drop', {x: NaN})
+  send('drop', {y: -1})
+  send('drop', {template: 'unknown id'})
+  send('bogus')
+  assert.deepEqual(targets, [{project: 1}, ...Array(8).fill(null)])
+  assert.deepEqual(drops, [])
+  const disabled = librarySurface({pick, enabled: false})
+  disabled.send('move')
+  disabled.send('drop')
+  assert.deepEqual(disabled.targets, [])
+  assert.deepEqual(disabled.drops, [])
+})
