@@ -8,6 +8,8 @@ The **Agent library** on the right filters [brief templates](../../shared/mods/c
 
 Open **New Markdown tab** from the command palette with **⌘⇧P**. The tab bar keeps the Web shortcut. Project work is available through **Gantt**. The layout has no permanent project sidebar.
 
+The footer shows available Mac startup disk space beside the agent counts. Hover for total capacity or click to refresh. It updates once a minute while the window is visible. The meter turns amber at 10% free or less. Smaller windows keep the free amount and hide the meter. Codex limits and credits stay in the left sidebar.
+
 Select a subagent in the left tree to open a horizontal timeline below the main workspace. The left sidebar keeps its full height. Read events from left to right and scroll up for earlier events or down for later events. A fading edge indicates more events in that direction. Close the timeline to reclaim the full workspace height. The [activity guide](../../shared/mods/clay-agents/README.md) describes visibility and reporting.
 
 The previous [native Inbox UI](../../archive/clay-inbox/native/README.md) is archived. Neither layout polls private decision counts.

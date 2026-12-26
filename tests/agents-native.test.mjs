@@ -307,43 +307,87 @@ test('completed filter keeps parent tabs, active descendants, idle children and 
   assert.ok(find('focus','dot-codex:t1:a'))
 })
 
-test('Mac free space adapts to sidebar width and refreshes independently of credits', async () => {
-  const source = readFileSync(new URL('../shared/mods/clay-usage/main.js', import.meta.url), 'utf8')
+test('footer refreshes Mac free space independently of credits and keeps status navigation at narrow widths', async () => {
+  const source = readFileSync(new URL('../shared/mods/clay-status/main.js', import.meta.url), 'utf8')
     .replace(/^import .*$/gm, '').replace('export default class', 'return class')
-  let width = 536, pending, tick, result = {free: 80e9, total: 250e9}
-  const readers = []
+  let pending, tick, result = {free:80e9,total:250e9}, visible=true, checking=false
+  const readers = [], commands=[]
   const host = {
-    View: class {}, div: element, v_flex: element, h_flex: element,
-    props: () => ({part: 'disk'}), checking: () => false, appHome: () => '/test', window: () => ({}),
-    layout: () => ({children: [{id: 'sidebar', size: {px: width}}]}),
+    View: class {}, div: element, h_flex: element, settings:()=>({zoom:1.5}),
+    checking: () => checking, appHome: () => '/test', window: () => ({visible}),
+    spaces:()=>[{id:'work',name:'Work',active:true}],shared:()=>null,
+    agents:()=>[{space:'work',status:'working',address:'test'},{space:'other',status:'working'}],
+    run:(...args)=>commands.push(args),
     theme: () => ({done: 'green', blocked: 'amber'}),
-    exec: async (_, [path]) => {
-      readers.push(path)
+    exec: async (file, args) => {
+      readers.push([file,...args])
       return {code: result ? 0 : 1, stdout: JSON.stringify(result)}
     }
   }
-  const Usage = Function(...Object.keys(host), source)(...Object.values(host))
-  const panel = new Usage()
+  const Status = Function(...Object.keys(host), source)(...Object.values(host))
+  const panel = new Status()
   const cx = {spawn(fn) { pending = fn(cx) }, notify() {},
     timer: {every(ms, fn) { assert.equal(ms, 60000); tick = fn }}}
-  panel.init({}, cx)
+  const render=()=>items(panel.render())
+  const get=id=>render().find(n=>n.bindings?.id?.[0]===id)
+  const resize=width=>get('clay-status').bindings.on_size_change[0]({width:width*1.5},cx)
+  checking=true
+  panel.init({},cx)
+  assert.equal(readers.length,0)
+  checking=false
+  panel.init({},cx)
   await pending
-  const wide = items(panel.render())
-  assert.ok(wide.includes('Mac free space') && wide.includes('80.0 GB of 250.0 GB'))
+  const wide=render()
+  assert.deepEqual(wide.filter(v=>typeof v==='string'),
+    ['Clay','Work','Mac 80.0 GB free','1 working','0 blocked','0 done','Library'])
   assert.ok(wide.some(n => n.bindings?.w?.[0] === '32%' && n.bindings.bg[0] === 'green'))
+  assert.match(get('mac-free-space').bindings.tooltip[0],/80.0 GB free of 250.0 GB/)
 
-  width = 44
-  result = {free: 10e9, total: 250e9}
-  wide[0].bindings.on_click[0]({}, cx)
-  await pending
-  const narrow = items(panel.render())
-  assert.ok(narrow.includes('Mac') && narrow.includes('4%'))
-  assert.ok(narrow.some(n => n.bindings?.bg?.[0] === 'amber'))
-
-  width = 536
-  result = null
+  resize(420)
+  result = {free:25e9,total:250e9}
+  get('mac-free-space').bindings.on_click[0]({}, cx)
   tick(cx)
   await pending
-  assert.ok(items(panel.render()).includes('Disk unavailable'))
-  assert.deepEqual(readers, Array(3).fill('/test/mods/clay-usage/disk.py'))
+  const narrow=render()
+  assert.ok(narrow.includes('25.0 GB free') && narrow.includes('1 working'))
+  assert.deepEqual(get('mac-free-space').bindings.text_color,['amber'])
+  assert.ok(!narrow.some(n=>n.bindings?.w?.[0]==='10%'))
+
+  resize(320)
+  assert.ok(render().includes('25.0 GB free'))
+  assert.deepEqual(get('working').bindings.tooltip,['1 working'])
+  for(const id of ['commands','working','toggle-library'])get(id).bindings.on_click[0]({},cx)
+  assert.deepEqual(commands,[['app.palette'],['agent.focus',{terminal:'test'}],['layout.toggle',{id:'clay-library'}]])
+
+  visible=false
+  tick(cx)
+  assert.equal(readers.length,2)
+  visible=true
+  for(const bad of [null,{total:0,free:1},{free:-1,total:2},{free:5,total:2}]){
+    result=bad
+    tick(cx)
+    await pending
+    assert.ok(render().includes('Mac —'))
+    assert.match(get('mac-free-space').bindings.tooltip[0],/Disk unavailable/)
+  }
+  assert.deepEqual(readers,Array(6).fill(['/usr/bin/python3','-I','-B','/test/mods/clay-usage/disk.py']))
+})
+
+test('sidebar usage card reads only the local Codex usage helper',async()=>{
+  const source = readFileSync(new URL('../shared/mods/clay-usage/main.js', import.meta.url), 'utf8')
+    .replace(/^import .*$/gm, '').replace('export default class', 'return class')
+  let pending
+  const paths=[]
+  const host={View:class {},div:element,h_flex:element,v_flex:element,appHome:()=>'/test',
+    checking:()=>false,theme:()=>({}),layout:()=>({}),
+    exec:async(_,args)=>{paths.push(...args);return {code:0,stdout:'{"credits":"3.50"}'}}}
+  const Usage=Function(...Object.keys(host),source)(...Object.values(host))
+  const card=new Usage()
+  const cx={spawn(fn){pending=fn(cx)},notify(){},timer:{every(){}}}
+  card.init({},cx)
+  await pending
+  const text=items(card.render())
+  assert.deepEqual(paths,['/test/mods/clay-usage/usage.py'])
+  assert.ok(text.includes('Credits') && text.includes('3.50'))
+  assert.ok(!text.some(n=>n.bindings?.id?.[0]==='mac-free-space'))
 })

@@ -83,14 +83,22 @@ test('Activity spans only the work column and preserves the full-height sidebar'
   const activity = work.children.at(-1)
   assert.equal(activity.hidden, true)
   assert.deepEqual(activity.content, {mod: 'clay-board', props: {part: 'activity'}})
-  const left = workspace.children.find(item => item.id === 'sidebar').children
-  const usage = left.findIndex(item => item.id === 'codex-usage')
-  assert.deepEqual(left.slice(usage - 3, usage + 1).map(item => item.content), [
-    { mod: 'clay-agents', props: { part: 'tree' } },
-    { mod: 'clay-agents', props: { part: 'focus' } },
-    { mod: 'clay-usage', props: { part: 'disk' } },
-    { mod: 'clay-usage' }
-  ])
+  for(const variant of [layout,JSON.parse(readFileSync(new URL('../layouts/clay/webkit.json', import.meta.url)))]) {
+    const columns = variant.children[0].children
+    const footer = columns.find(c=>c.id==='work').children.find(c=>c.id==='work-bottom')
+    assert.deepEqual(footer.content,{mod:'clay-status'})
+    assert.equal(footer.size.px,30)
+    const left = columns.find(item => item.id === 'sidebar').children
+    assert.ok(!left.some(item=>item.id==='mac-free-space' || item.content?.props?.part==='disk'))
+    const usage = left.findIndex(item => item.id === 'codex-usage')
+    assert.deepEqual(left.slice(usage - 2, usage + 1).map(item => item.content), [
+      { mod: 'clay-agents', props: { part: 'tree' } },
+      { mod: 'clay-agents', props: { part: 'focus' } },
+      { mod: 'clay-usage' }
+    ])
+    assert.equal(left[usage-2].size.weight,1)
+    assert.equal(left[usage].size.px,106)
+  }
 })
 
 test('the current space owns the tree, including unassigned descendants only', () => {

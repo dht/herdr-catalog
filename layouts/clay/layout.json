@@ -291,19 +291,6 @@
               }
             },
             {
-              "id": "mac-free-space",
-              "type": "block",
-              "size": {
-                "px": 56
-              },
-              "content": {
-                "mod": "clay-usage",
-                "props": {
-                  "part": "disk"
-                }
-              }
-            },
-            {
               "id": "codex-usage",
               "type": "block",
               "size": {

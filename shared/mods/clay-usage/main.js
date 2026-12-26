@@ -1,13 +1,6 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, checking, exec, layout, props, theme, window } from "herdr";
-
-/** @param {number} bytes */
-function storage(bytes) {
-  if (bytes >= 1e12) return (bytes / 1e12).toFixed(2) + " TB";
-  if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + " GB";
-  return Math.floor(bytes / 1e6) + " MB";
-}
+import { appHome, checking, exec, layout, theme, window } from "herdr";
 
 /** @param {number} value */
 function balance(value) {
@@ -26,7 +19,6 @@ function duration(seconds) {
 export default class Usage extends View {
   /** @param {unknown} _props @param {import("gpui-kit").AsyncContext} cx */
   init(_props, cx) {
-    this.disk = props()?.part === "disk";
     if (checking()) return;
     this.refresh(cx);
     cx.timer.every(60000, cx => {
@@ -40,7 +32,7 @@ export default class Usage extends View {
     this.loading = true;
     cx.spawn(async cx => {
       try {
-        const file = appHome() + "/mods/clay-usage/" + (this.disk ? "disk.py" : "usage.py");
+        const file = appHome() + "/mods/clay-usage/usage.py";
         const result = await exec("/usr/bin/python3", [file], { timeout: 5000 });
         if (result.code !== 0) throw new Error("Usage reader unavailable");
         this.data = JSON.parse(result.stdout);
@@ -61,7 +53,7 @@ export default class Usage extends View {
     const root = /** @type {{children?: {id: string, children?: {id: string, size?: {px?: number}}[], size?: {px?: number}}[]}} */ (layout());
     const workspace = root?.children?.find(c => c.id === "clay-workspace") ?? root;
     const width = workspace?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
-    const card = v_flex().id(this.disk ? "mac-free-space" : "clay-usage").size_full().justify_center().gap(7)
+    const card = v_flex().id("clay-usage").size_full().justify_center().gap(7)
       .border_t(1).border_color(t.border).text_size(12).text_color(t.muted)
       .cursor_pointer().on_click((_event, cx) => this.refresh(cx));
     /** @param {string} left @param {string} right */
@@ -70,20 +62,6 @@ export default class Usage extends View {
     /** @param {number} value @param {`#${string}`} color */
     const meter = (value, color) => div().w_full().h(5).rounded(3).bg(t.border).overflow_hidden()
       .child(div().h(5).rounded(3).bg(color).w(`${value ?? 0}%`));
-
-    if (this.disk) {
-      const free = data?.total > 0 ? 100 * data.free / data.total : null;
-      const amount = free == null ? "—" : storage(data.free);
-      const detail = free == null ? (this.loading ? "Reading disk…" : "Disk unavailable") :
-        amount + " free of " + storage(data.total);
-      const bar = meter(free, free != null && free <= 10 ? t.blocked : t.done);
-      card.tooltip("Startup disk · " + detail + " · Click to refresh");
-      if (width < 160) return card.px(6).gap(3).items_center().text_size(11)
-        .child("Mac").child(free == null ? "—" : Math.round(free) + "%").child(bar);
-      return card.px(16)
-        .child(width < 280 ? row("Mac free", amount) : row("Mac free space", free == null ? detail : amount + " of " + storage(data.total)))
-        .child(bar);
-    }
 
     const now = Math.floor(Date.now() / 1000);
     const used = data?.reset > now ? data.used : null;
