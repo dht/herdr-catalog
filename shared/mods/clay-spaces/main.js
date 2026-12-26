@@ -1,4 +1,4 @@
-import { View, div, svg } from "gpui-kit";
+import { Background, PathBuilder, View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, home, layout, machines, notify, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
 import { choices, destination, localWork } from "./spaces.js";
@@ -6,6 +6,25 @@ import { choices, destination, localWork } from "./spaces.js";
 const completedKey = "clay.showCompleted";
 const leadKey = "clay.orchestrator";
 const launchKey = "clay.companyLaunch";
+
+/** @type {Record<"dark" | "light", Record<"ink" | "start" | "end" | "hover" | "pressed", `#${string}`>>} */
+const leadColors = {
+  dark:  { ink:"#281239", start:"#b3adff", end:"#ffaace", hover:"#ffcee2", pressed:"#ed96c2" },
+  light: { ink:"#ffffff", start:"#5834b9", end:"#a02272", hover:"#80165f", pressed:"#64164e" },
+};
+
+// GPUI's bg() accepts a solid color. Fade the path into that fill before
+// the right corners so it follows the button width and native hover state.
+/** @param {`#${string}`} color @param {number} height @param {number} radius */
+function leadGradient(color, height, radius) {
+  const path = PathBuilder.fill().move_to(radius, 0).line_to("100%", 0)
+    .line_to("100%", height).line_to(radius, height)
+    .arc_to(radius, radius, 0, false, true, 0, height - radius)
+    .line_to(0, radius).arc_to(radius, radius, 0, false, true, radius, 0).close().build();
+  const wash = Background.linear_gradient(90, color, Background.stop(`${color}00`, .78));
+  return window.paint_path(path, wash).absolute().top(0).left(0).size_full();
+}
+
 function showCompleted() {
   const value = shared(completedKey);
   if (typeof value === "boolean") return value;
@@ -145,7 +164,8 @@ export default class ClaySpaces extends View {
     run("tab.new", local ? { name, mod } : { name, mod, props: { part } });
   }
 
-  render() {
+  /** @param {import("gpui-kit").Context} cx */
+  render(cx) {
     const t = /** @type {Record<string, `#${string}`>} */ (theme());
     const all = spaces();
     if (this.launch) this.openOnLaunch(all.find(s => s.active));
@@ -189,6 +209,7 @@ export default class ClaySpaces extends View {
     const views = native ? [["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
       : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
     const lead = native ? this.lead().target : null;
+    const colors = native ? leadColors[cx.theme().appearance] : null;
     const stack = width < 96;
     const compact = width < (native ? 260 : 220);
     const gap = narrow ? 3 : 7;
@@ -199,24 +220,26 @@ export default class ClaySpaces extends View {
       const key = name.toLowerCase();
       const icon = name === "Epics" ? "company" : key;
       const primary = mod === "lead";
-      const selected = primary ? lead?.agent.focused : all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
+      const selected = !primary && all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
         && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
       const tip = primary ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
         " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + name;
       const vertical = width < (primary ? 320 : 440);
       const labelSize = !vertical ? 14 : native && !primary && width < 340 ? 10.5 : 12;
+      const radius = stack ? 5 : 9;
       const action = (vertical ? v_flex() : h_flex()).id("open-" + key).role("button")
-        .accessibility_label(name).aria_selected(!!selected).tooltip(tip)
-        .cursor_pointer().h(actionHeight).min_w(0).rounded(stack ? 5 : 9).items_center().justify_center()
+        .accessibility_label(name).when(!primary, el => el.aria_selected(!!selected)).tooltip(tip)
+        .cursor_pointer().h(actionHeight).min_w(0).rounded(radius).items_center().justify_center()
         .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
         .when(primary && !stack, el => el.flex_grow(2))
-        .gap(vertical ? 2 : 8).bg(primary ? t.accent : selected ? t.selected : t.surface)
-        .text_color(primary ? t.accent_foreground : t.foreground)
-        .when(primary && !!selected, el => el.border(1).border_color(t.foreground))
-        .hover(s => primary ? s.opacity(.9) : s.bg(t.hover))
+        .gap(vertical ? 2 : 8).bg(primary ? colors.end : selected ? t.selected : t.surface)
+        .text_color(primary ? colors.ink : t.foreground)
+        .hover(s => s.bg(primary ? colors.hover : t.hover))
+        .when(primary, el => el.relative().active(s => s.bg(colors.pressed))
+          .child(leadGradient(colors.start, actionHeight, radius)))
         .on_click((event, cx) => primary ? this.orchestrate(event, cx) : this.openView(name, mod))
         .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : primary ? 23 : 19)
-          .text_color(primary ? t.accent_foreground : t.accent))
+          .text_color(primary ? colors.ink : t.accent))
         .when(!compact, el => el.child(div().text_size(labelSize).font_semibold().child(name)));
       navigation.child(action);
     }

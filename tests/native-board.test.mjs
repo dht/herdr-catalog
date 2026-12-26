@@ -36,7 +36,13 @@ function element() {
 }
 const Scrollbar={vertical:target=>element().vertical(target)}
 const walk = node => [node,...(node.nodes??[]).flatMap(walk)]
-const find = (view,id) => walk(view.render()).find(n=>n.props?.id?.[0]===id)
+const paints={
+  PathBuilder:{fill:element},
+  Background:{linear_gradient:(angle,from,to)=>({angle,from,to}),stop:(color,at)=>({color,at})},
+  window:{paint_path:(path,paint)=>element().gradient(paint)}
+}
+const dark={theme:()=>({appearance:'dark'})}
+const find = (view,id) => walk(view.render(dark)).find(n=>n.props?.id?.[0]===id)
 
 test('native launchers, WebKit tab reuse, project actions, palette and week navigation', async () => {
   const calls=[], tasks=[], tabs=[], panes=[]
@@ -45,7 +51,7 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
   const preferences=new Map(), sharedState=new Map()
   let part='sidebar'
   const cx={notify(){},open_url:url=>calls.push(url),timer:{every(){}},spawn(fn){tasks.push(fn(this))}}
-  const host={...board,...schedule,Scrollbar,...spaces,View:class {},div:element,h_flex:element,v_flex:element,
+  const host={...board,...schedule,Scrollbar,...spaces,...paints,View:class {},div:element,h_flex:element,v_flex:element,
     svg:path=>element().path(path),checking:()=>false,props:()=>({part,nativePreview}),theme:()=>({}),layout:()=>({children:[{id:'sidebar',size:{px:width}}]}),notify:msg=>calls.push(msg),
     agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',machine,folder:'/tmp/projects',named:true,active:true,tabs}],
     home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:key=>sharedState.get(key),setShared:(key,value)=>sharedState.set(key,value),
@@ -84,7 +90,7 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
   }
   nativePreview=true
   for(width of [44,95,96,144,259,260,280,340,440,536,720]) {
-    const actions=walk(launcher.render()).filter(n=>n.props?.id?.[0]?.startsWith('open-'))
+    const actions=walk(launcher.render(dark)).filter(n=>n.props?.id?.[0]?.startsWith('open-'))
     assert.deepEqual(actions.map(n=>n.props.id[0]),['open-orchestrator','open-scenes','open-gantt'])
     for(const [i,name] of ['Orchestrator','Scenes','Gantt'].entries()) {
       const action=actions[i]
@@ -93,6 +99,8 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
       assert.equal(action.props.h[0],width<96?18:60)
     }
     if(width>=96)assert.deepEqual(actions[0].props.flex_grow,[2])
+    assert.ok(actions[0].nodes[0].props.gradient)
+    assert.ok(actions.slice(1).every(action=>!action.nodes[0].props.gradient))
   }
   click(launcher,'open-orchestrator')
   assert.match(calls.pop().title,/Select a local Codex session/)
@@ -187,11 +195,11 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
         click(view,'view-Scenes')
         assert.equal(calls.pop(),'http://localhost:5173/?view=scenes')
         click(view,'scene-list')
-        assert.ok(find(view,'view-Orbit'))
+        for (const name of ['City','Orbit','Decision Flow','Solstice']) assert.equal(find(view,'view-'+name),undefined)
         click(view,'view-Agent Studio')
         assert.equal(calls.pop(),'http://localhost:5173/?view=studio')
-        click(view,'view-Decision Flow')
-        assert.equal(calls.pop(),'http://localhost:5173/?view=flow')
+        click(view,'view-Company')
+        assert.equal(calls.pop(),'http://localhost:5173/?view=company')
         assert.equal(find(view,'view-Gantt'),undefined)
       }
     } else if(part==='Gantt'){
@@ -337,7 +345,7 @@ test('WebKit opens Company once per launch after local restoration, including wi
   space.tabs.push({name:'Company',id:'split',panes:2})
   const panes=[{tab:'split',mod:'local-company'}]
   let tag='101.22.33', state='loading', nativePreview=true, checking=false
-  const host={...spaces, View:class {}, div:element, h_flex:element, v_flex:element, svg:element,
+  const host={...spaces, ...paints, View:class {}, div:element, h_flex:element, v_flex:element, svg:element,
     checking:()=>checking,props:()=>({nativePreview}),theme:()=>({}),layout:()=>({}),home:()=>'/tmp',
     shared:k=>data.get(k),setShared:(k,v)=>data.set(k,v),
     localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
@@ -355,18 +363,18 @@ test('WebKit opens Company once per launch after local restoration, including wi
     const instance=new Launcher()
     instance.init({},{spawn(fn){tasks.push(fn(this))},timer:{every(){}},notify(){}})
     await Promise.all(tasks)
-    instance.render()
+    instance.render(dark)
     return instance
   }
   const view=await mount()
   assert.deepEqual(calls,[])
   space.active=false
   state='ready'
-  view.render()
+  view.render(dark)
   assert.deepEqual(calls,[])
   space.active=true
-  view.render()
-  view.render()
+  view.render(dark)
+  view.render(dark)
   await mount()
   assert.deepEqual(calls.splice(0),[['tab.new',{name:'Company',mod:'local-company'}]])
   space.tabs.push({name:'Renamed',id:'city',panes:1})
@@ -379,7 +387,7 @@ test('WebKit opens Company once per launch after local restoration, including wi
   space.machine='remote'
   const remote=await mount()
   space.machine=null
-  remote.render()
+  remote.render(dark)
   await mount()
   tag='104.22.33'
   checking=true
@@ -396,6 +404,40 @@ test('WebKit opens Company once per launch after local restoration, including wi
   tag=''
   await mount()
   assert.deepEqual(calls,[])
+})
+
+test('Orchestrator remains a high contrast action in both themes even when the pinned session is focused', () => {
+  const host={...spaces,...paints,View:class {},div:element,h_flex:element,v_flex:element,svg:element,
+    props:()=>({nativePreview:true}),theme:()=>({}),layout:()=>({}),home:()=>'/tmp',
+    shared:()=>null,checking:()=>true,localStorage:{getItem:()=>null},
+    agents:()=>[{address:'t1',space:'s',pane:'p',app:'codex',focused:true}],
+    terminals:()=>[{address:'t1',state:'live',created_ms:10}],
+    spaces:()=>[{id:'s',name:'Home',folder:'/tmp/projects',active:true,tabs:[]}]}
+  const Launcher=Function(...Object.keys(host),read('mods/clay-spaces/main.js')
+    .replace(/^import .*$/gm,'').replace('export default class ','return class '))(...Object.values(host))
+  const view=new Launcher()
+  view.config={orchestrator:{address:'t1',created_ms:10}}
+  function luminance(hex){
+    const [r,g,b]=hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255)
+      .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    return .2126*r+.7152*g+.0722*b
+  }
+  for(const appearance of ['dark','light']){
+    const action=walk(view.render({theme:()=>({appearance})})).find(n=>n.props?.id?.[0]==='open-orchestrator')
+    assert.match(action.props.tooltip[0],/^Focus Orchestrator/)
+    assert.equal(action.props.aria_selected,undefined)
+    assert.equal(action.props.border,undefined)
+    const [wash,icon]=action.nodes
+    const [gradient]=wash.props.gradient
+    const [ink]=action.props.text_color
+    assert.equal(icon.props.text_color[0],ink)
+    const fills=[action.props.bg[0],...['hover','active'].map(key=>action.props[key][0](element()).props.bg[0])]
+    assert.equal(new Set(fills).size,3)
+    for(const color of [gradient.from,...fills]){
+      const [a,b]=[luminance(color),luminance(ink)]
+      assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,appearance+' '+color)
+    }
+  }
 })
 
 test('Orchestrator focuses the pinned local session and can rebind or clear without changing history', () => {

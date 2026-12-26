@@ -63,8 +63,9 @@
        const key = shared("clay.agent.preview");
 --- a/shared/mods/clay-spaces/main.js
 +++ b/shared/mods/clay-spaces/main.js
-@@ -1,11 +1,9 @@
- import { View, div, svg } from "gpui-kit";
+@@ -1,30 +1,9 @@
+-import { Background, PathBuilder, View, div, svg } from "gpui-kit";
++import { View, div, svg } from "gpui-kit";
  import { h_flex, v_flex } from "gpui-base";
 -import { agents, appHome, checking, exec, home, layout, machines, notify, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
 +import { agents, appHome, checking, exec, home, layout, panes, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
@@ -73,10 +74,29 @@
  const completedKey = "clay.showCompleted";
 -const leadKey = "clay.orchestrator";
 -const launchKey = "clay.companyLaunch";
+-
+-/** @type {Record<"dark" | "light", Record<"ink" | "start" | "end" | "hover" | "pressed", `#${string}`>>} */
+-const leadColors = {
+-  dark:  { ink:"#281239", start:"#b3adff", end:"#ffaace", hover:"#ffcee2", pressed:"#ed96c2" },
+-  light: { ink:"#ffffff", start:"#5834b9", end:"#a02272", hover:"#80165f", pressed:"#64164e" },
+-};
+-
+-// GPUI's bg() accepts a solid color. Fade the path into that fill before
+-// the right corners so it follows the button width and native hover state.
+-/** @param {`#${string}`} color @param {number} height @param {number} radius */
+-function leadGradient(color, height, radius) {
+-  const path = PathBuilder.fill().move_to(radius, 0).line_to("100%", 0)
+-    .line_to("100%", height).line_to(radius, height)
+-    .arc_to(radius, radius, 0, false, true, 0, height - radius)
+-    .line_to(0, radius).arc_to(radius, radius, 0, false, true, radius, 0).close().build();
+-  const wash = Background.linear_gradient(90, color, Background.stop(`${color}00`, .78));
+-  return window.paint_path(path, wash).absolute().top(0).left(0).size_full();
+-}
+-
  function showCompleted() {
    const value = shared(completedKey);
    if (typeof value === "boolean") return value;
-@@ -16,24 +14,31 @@
+@@ -35,24 +14,31 @@
  export default class ClaySpaces extends View {
    config = {};
    reading = false;
@@ -121,7 +141,7 @@
        if (this.reading) return;
        this.reading = true;
        tick.spawn(async ctx => {
-@@ -55,21 +60,6 @@
+@@ -74,21 +60,6 @@
    pending = "";
    until = 0;
 
@@ -143,7 +163,7 @@
    /** @param {string} name @param {string} folder */
    open(name, folder) {
      const action = destination(spaces(), name, folder);
-@@ -84,71 +74,18 @@
+@@ -103,72 +74,18 @@
      run(command, args);
    }
 
@@ -163,8 +183,15 @@
 -    } catch { /* Use the profile default if local storage is unavailable. */ }
 -    return {current:candidates.find(c => c.agent.focused), target:candidates.find(c =>
 -      c.agent.address === pin?.address && c.created === pin?.created_ms)};
--  }
--
++  /** @param {"Inbox" | "Gantt"} part */
++  openBoard(part) {
++    const current = spaces().find(s => s.active);
++    const existing = current?.tabs.find(tab => (tab.name === part || (part === "Inbox" && tab.name === "Attention"))
++      && tab.panes === 1 && panes().some(p => p.tab === tab.id && p.mod === "clay-board"));
++    if (existing) run("tab.select", { id: existing.id });
++    else run("tab.new", { name: part, mod: "clay-board", props: { part } });
+   }
+
 -  /** @param {import("gpui-kit").ClickEvent} event @param {import("gpui-kit").Context} cx */
 -  orchestrate(event, cx) {
 -    const {current, target} = this.lead();
@@ -188,9 +215,7 @@
 -
 -  /** @param {string} name @param {string} mod */
 -  openView(name, mod) {
-+  /** @param {"Inbox" | "Gantt"} part */
-+  openBoard(part) {
-     const current = spaces().find(s => s.active);
+-    const current = spaces().find(s => s.active);
 -    const local = mod !== "clay-board";
 -    if (local && current?.machine) {
 -      notify({ title: "Select a local space to open " + name });
@@ -208,20 +233,18 @@
 -    this.until = Date.now() + 1000;
 -    const part = name === "Epics" ? "Goals" : name;
 -    run("tab.new", local ? { name, mod } : { name, mod, props: { part } });
-+    const existing = current?.tabs.find(tab => (tab.name === part || (part === "Inbox" && tab.name === "Attention"))
-+      && tab.panes === 1 && panes().some(p => p.tab === tab.id && p.mod === "clay-board"));
-+    if (existing) run("tab.select", { id: existing.id });
-+    else run("tab.new", { name: part, mod: "clay-board", props: { part } });
-   }
-
-   render() {
+-  }
+-
+-  /** @param {import("gpui-kit").Context} cx */
+-  render(cx) {
++  render() {
      const t = /** @type {Record<string, `#${string}`>} */ (theme());
      const all = spaces();
 -    if (this.launch) this.openOnLaunch(all.find(s => s.active));
      const root = /** @type {{children?: {id: string, children?: {id: string, size?: {px?: number}}[], size?: {px?: number}}[]}} */ (layout());
      const workspace = root?.children?.find(c => c.id === "clay-workspace") ?? root;
      const width = workspace?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
-@@ -185,44 +122,42 @@
+@@ -205,47 +122,42 @@
        .child(h_flex().size(15).items_center().justify_center().rounded(4).border(1)
          .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
          .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
@@ -229,6 +252,7 @@
 -    const views = native ? [["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
 -      : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
 -    const lead = native ? this.lead().target : null;
+-    const colors = native ? leadColors[cx.theme().appearance] : null;
 -    const stack = width < 96;
 -    const compact = width < (native ? 260 : 220);
 -    const gap = narrow ? 3 : 7;
@@ -243,24 +267,26 @@
 -      const key = name.toLowerCase();
 -      const icon = name === "Epics" ? "company" : key;
 -      const primary = mod === "lead";
--      const selected = primary ? lead?.agent.focused : all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
+-      const selected = !primary && all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
 -        && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
 -      const tip = primary ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
 -        " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + name;
 -      const vertical = width < (primary ? 320 : 440);
 -      const labelSize = !vertical ? 14 : native && !primary && width < 340 ? 10.5 : 12;
+-      const radius = stack ? 5 : 9;
 -      const action = (vertical ? v_flex() : h_flex()).id("open-" + key).role("button")
--        .accessibility_label(name).aria_selected(!!selected).tooltip(tip)
--        .cursor_pointer().h(actionHeight).min_w(0).rounded(stack ? 5 : 9).items_center().justify_center()
+-        .accessibility_label(name).when(!primary, el => el.aria_selected(!!selected)).tooltip(tip)
+-        .cursor_pointer().h(actionHeight).min_w(0).rounded(radius).items_center().justify_center()
 -        .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
 -        .when(primary && !stack, el => el.flex_grow(2))
--        .gap(vertical ? 2 : 8).bg(primary ? t.accent : selected ? t.selected : t.surface)
--        .text_color(primary ? t.accent_foreground : t.foreground)
--        .when(primary && !!selected, el => el.border(1).border_color(t.foreground))
--        .hover(s => primary ? s.opacity(.9) : s.bg(t.hover))
+-        .gap(vertical ? 2 : 8).bg(primary ? colors.end : selected ? t.selected : t.surface)
+-        .text_color(primary ? colors.ink : t.foreground)
+-        .hover(s => s.bg(primary ? colors.hover : t.hover))
+-        .when(primary, el => el.relative().active(s => s.bg(colors.pressed))
+-          .child(leadGradient(colors.start, actionHeight, radius)))
 -        .on_click((event, cx) => primary ? this.orchestrate(event, cx) : this.openView(name, mod))
 -        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : primary ? 23 : 19)
--          .text_color(primary ? t.accent_foreground : t.accent))
+-          .text_color(primary ? colors.ink : t.accent))
 -        .when(!compact, el => el.child(div().text_size(labelSize).font_semibold().child(name)));
 -      navigation.child(action);
 -    }

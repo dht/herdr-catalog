@@ -326,10 +326,8 @@ export default class ClayBoard extends View {
       root.child(div().h(46).flex_none().child(actions(t, this)));
       if (this.showScenes) {
         root.child(v_flex().px(12).gap(2).flex_none().text_size(12)
-          .child(h_flex().child(launch(t, "Agent Studio", "?view=studio").flex_1()))
-          .child(h_flex().child(launch(t, "City", "").flex_1()).child(launch(t, "Work graph", "?view=graph").flex_1()))
-          .child(h_flex().child(launch(t, "Orbit", "?view=orbit").flex_1()).child(launch(t, "Decision Flow", "?view=flow").flex_1()))
-          .child(h_flex().child(launch(t, "Solstice", "?view=effects").flex_1()).child(launch(t, "Spatial graph", "?view=spatial").flex_1())));
+          .child(h_flex().child(launch(t, "Company", "?view=company").flex_1()).child(launch(t, "Agent Studio", "?view=studio").flex_1()))
+          .child(h_flex().child(launch(t, "Work graph", "?view=graph").flex_1()).child(launch(t, "Spatial graph", "?view=spatial").flex_1())));
       }
     }
     const board = this.board;
