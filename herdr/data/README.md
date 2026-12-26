@@ -36,7 +36,7 @@ The update command patches one existing record. It validates the whole document,
 
 A ticket holds its acceptance check and next move even when a session ends. The progress fraction counts completed tickets equally. It estimates neither costs nor the likelihood of achieving the epic’s outcome. Attention is independent of terminal status. A finished command cannot resolve a decision.
 
-Tickets can list ordered `phases` and the number of `completedPhases`. The next phase inherits an active or blocked ticket status. A done ticket completes all its phases. Manhattan uses Plan, Build and Review for tickets without a phase list.
+Tickets can list ordered `phases` and the number of `completedPhases`. The next phase inherits an active or blocked ticket status. A done ticket completes all its phases.
 
 ## Group Home agents under Meta
 
@@ -61,6 +61,6 @@ An explicit `clay.ticket` label takes precedence over a file link. For a tempora
 
 ## Refresh behavior
 
-Herdr reads the board every two seconds while visible and retains the last readable version when parsing or linking fails. The CLI performs full schema validation. The graph imports the same JSON through Vite in development. A production build contains the JSON as it existed at build time. Keep the example safe to publish. The history slider shows when nodes appeared, using current statuses. Manhattan uses those same efforts and tickets. Its sample crew and assignments stay in the browser and never launch, stop or move a live agent.
+Herdr reads the board every two seconds while visible and retains the last readable version when parsing or linking fails. The CLI performs full schema validation. The graph imports the same JSON through Vite in development. A production build contains the JSON as it existed at build time. Keep the example safe to publish. The history slider shows when nodes appeared, using current statuses.
 
 The installer links this directory to `~/.config/herdr-app/clay-data`. Herdr's own live terminal registry, credentials, transcripts and Codex database stay in their original locations. Refresh reads local data only. It does not pull Git, contact external providers or approve requests.

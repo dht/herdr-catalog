@@ -33,7 +33,7 @@ In Herdr press **⌘⇧P**, search for **Clay** and select **Layout: Clay**. Pic
 
 - Review [Clay keybindings](layouts/clay/shortcuts.json) first. With an existing Herdr keys.json, run `node scripts/shortcuts.mjs` to back it up and merge the Clay bindings. Codex and OMP need their respective CLIs. Codex shortcuts include the voice-only ElevenLabs settings.
 - On macOS, clear any conflicting double-Control shortcut before running `shared/toggle/install.sh`.
-- Run `pnpm dev` for the [gallery](http://localhost:5173/?view=scenes) and [Agent Studio](http://localhost:5173/?view=studio). Use one server at a time on localhost port 5173. Keep the server local. Orbit can start real read-only Codex jobs when requested.
+- Run `pnpm dev` for the [gallery](http://localhost:5173/?view=scenes) and [Agent Studio](http://localhost:5173/?view=studio). Use one server at a time on localhost port 5173. Keep the server local. The optional Company dashboard can start read-only Codex jobs after confirmation.
 - Agent Studio saves graphs in this browser. **Ask OpenAI** sends the current step and candidate labels for a suggested handoff. To enable it, put OPENAI_API_KEY in a private root `.env` with permissions 600. Keep the key server-side and omit any VITE_ prefix. Local graph editing works without a key.
 - See the [board guide](herdr/data/README.md) and [Inbox guide](herdr/data/inbox/README.md). The model is provisional. Keep real data, local links, inbox records, built bundles and credentials private. Use separate checkouts for independent work and personal contexts.
 

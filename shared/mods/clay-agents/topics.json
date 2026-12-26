@@ -12,6 +12,5 @@
   "todo": ["Todo+ work overview", ""],
   "whatsapp": ["WhatsApp Business setup", "whatsapp-check.mjs"],
   "swarm": ["Standalone Slack swarm", "slack.mjs"],
-  "manhattan": ["Manhattan construction scene", "Manhattan.tsx"],
   "workspace": ["Clay workspace navigation", ""]
 }

@@ -20,11 +20,11 @@ Resumed terminals are discovered through Herdr’s local mapping. For a fresh in
 
 ## Publishing a public work update
 
-From the repository root, a named child can announce its current task and a verified result. For example, a child named `scene` working on Manhattan could run
+From the repository root, a named child can announce its current task and a verified result. For example, a child named `scene` working on Company could run
 
 ```sh
-python3 -B shared/mods/clay-agents/report.py scene building manhattan
-python3 -B shared/mods/clay-agents/report.py scene checking manhattan
+python3 -B shared/mods/clay-agents/report.py scene building company-render
+python3 -B shared/mods/clay-agents/report.py scene checking company-render
 ```
 
 Choose `started`, `building`, `checking`, `done` or `blocked`. Add `--tests N` only for the actual number of passing tests verified for this work. The child name must match a unique live local mapping. The panel shows up to three recent reports, including reports from earlier runs in the same child thread. Any local user process with the same account can publish updates. Treat reports as self-reported progress.
