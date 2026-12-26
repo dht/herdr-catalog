@@ -187,7 +187,8 @@ test('the local panel hides all service and provider actions in remote or inacti
 test('only a click can open a sign-in tab, copy client commands or open official setup pages',async()=>{
   const {get,click,cx,actions,commands,render}=await mount()
   const slack=get('service-codex-slack')
-  assert.deepEqual(slack.children[0].props.bg,[theme.blocked])
+  assert.equal(slack.children[0].props.bg,undefined)
+  assert.deepEqual(slack.children[0].props.border_color,['#90949f'])
   assert.match(slack.props.tooltip[0],/Codex · Slack · Sign in/)
   assert.deepEqual(actions,[])
   click('service-codex-slack')
@@ -233,7 +234,8 @@ test('verification is opt-in, checks only enabled providers and expires to local
   await flush()
   assert.deepEqual(commands.at(-1),local)
   assert.equal(commands.length,3)
-  assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.working])
+  assert.equal(get('service-codex-gmail').children[0].props.bg,undefined)
+  assert.deepEqual(get('service-codex-gmail').children[0].props.border_color,['#90949f'])
   assert.ok(get('verify').props.tooltip[0].includes('Refresh to verify access'))
 })
 

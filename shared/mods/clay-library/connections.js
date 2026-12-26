@@ -309,9 +309,8 @@ export class Connections {
           this.note=name+" · "+(action.copy?"Copied "+action.copy:action.hint || action.label);
           cx.notify();
         });
-      const color=!client?.available ? t.border : connected ? t.done : s.status==="needs_auth" ? t.blocked
-        : s.status==="configured" ? t.working : s.status==="unknown" ? t.muted : t.border;
-      row.child(column(t,cell).child(div().size(square).rounded(4).bg(color)));
+      const indicator=div().size(square).rounded(4);
+      row.child(column(t,cell).child(connected ? indicator.bg(t.done) : indicator.border(1.5).border_color("#90949f")));
     }
     placeholders(t,row,this.extraColumns,name);
     return row;

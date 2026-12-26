@@ -5,7 +5,7 @@ import type { Group } from 'three'
 import { bindCompanyDrops, createCompanyPicker, type CityTarget } from './interactions'
 import { cityLayout, companySites } from './layout'
 import { milestoneRoof } from './geometry'
-import { ProjectDistrict, TransitBridge } from './molecules'
+import { ProjectDistrict } from './molecules'
 import type { CompanyCityProps } from './types'
 
 /** Use inside an existing orthographic R3F canvas. This includes camera controls. */
@@ -16,7 +16,7 @@ export function CompanyWorld({
   const districts = useRef<Group>(null)
   const [target, setTarget] = useState<CityTarget | null>(null)
   const stats = useRef({frames: 0, time: 0})
-  const {sites, bridges, width, height, radius} = useMemo(() => cityLayout(projects.length, custom), [projects.length, custom])
+  const {sites, width, height, radius} = useMemo(() => cityLayout(projects.length, custom), [projects.length, custom])
   // Keep the outer roof signs clear of the overlay controls in the top corners.
   const availableHeight = radius ? Math.max(size.height * .75, size.height - 110) : size.height
   const rearLift = sites === companySites && progress?.[1]?.length
@@ -68,8 +68,6 @@ export function CompanyWorld({
     <Grid args={[Math.max(52,radius*2),Math.max(52,radius*2)]} position-y={-.85} cellSize={.66} sectionSize={3.3}
       cellColor="#243d5c" sectionColor="#315273" cellThickness={.51} sectionThickness={.84}
       fadeFrom={0} fadeDistance={Math.max(12, radius*1.35)} fadeStrength={1.6}/>
-    {bridges.map(([from, to], i) =>
-      <TransitBridge key={from + '-' + to} from={sites[from]} to={sites[to]} phase={i * .32} paused={paused}/>)}
     <group ref={districts}>
       {sites.map((site, i) => <ProjectDistrict key={i} site={site} index={i}
         progress={progress?.[i]} grid={radius > 0}

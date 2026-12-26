@@ -88,13 +88,15 @@ export default class Library extends View {
   row(t, item, current) {
     const marked = this.favorites.includes(item.id);
     const label = (marked ? "Unstar " : "Star ") + item.name;
+    const hint = beginLibraryDrag ? "Drag onto a site in Command Center · " :
+      appHome?.().includes("herdr-webkit-lab") ? "Reopen Herdr WebKit to enable dragging · " : "";
     const color = item.kind === "role" ? t.working : item.kind === "workflow" ? t.done : t.accent;
     return h_flex().h(50).flex_none().items_center().pr(6).rounded(8).bg(current ? t.selected : t.surface)
       .child(action(t, "item-" + item.id, item.name).aria_selected(current)
         .flex_1().min_w(0).h_full().px(9).gap(9)
-        .tooltip(beginLibraryDrag ? "Drag onto a project in Company · " + item.tags.join(" · ") : item.tags.join(" · "))
+        .tooltip(hint + item.tags.join(" · "))
         .when(!!beginLibraryDrag, el => el.on_mouse_down("left", () => beginLibraryDrag?.(item.id)))
-        .child(div().w(3).h(25).rounded(2).bg(color))
+        .child(beginLibraryDrag ? div().text_color(color).text_size(16).child("⠿") : div().w(3).h(25).rounded(2).bg(color))
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().text_color(t.foreground).font_semibold().truncate().child(item.name))
           .child(div().text_size(11).truncate().child(item.kind + "  ·  " + item.tags.join(" · "))))

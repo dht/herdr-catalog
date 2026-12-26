@@ -63,7 +63,7 @@ test('only a WebKit template press arms a drag, and regular selection works in e
     const button = id => row.find(n => n.bindings?.id?.[0] === 'library-' + id + '-' + item.id).bindings
     const template = button('item')
     assert.equal(button('star').on_mouse_down, undefined)
-    assert.equal(template.tooltip[0].includes('Drag onto a project in Company'), supported)
+    assert.equal(template.tooltip[0].includes('Drag onto a site in Command Center'), supported)
     if (supported) {
       assert.equal(template.on_mouse_down[0], 'left')
       template.on_mouse_down[1]()
