@@ -64,6 +64,9 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     for(const [key,value] of Object.entries({clientHeight:820,offsetWidth:1440,offsetHeight:820}))
       Object.defineProperty(dom.window.HTMLElement.prototype,key,{get(){return value}})
   }
+  if(view==='graph'||view==='spatial'){
+    dom.window.ResizeObserver=class {observe(){} unobserve(){} disconnect(){}}
+  }
   if(savedTheme) dom.window.localStorage.setItem('scratchpad.color-scheme',savedTheme)
   const context=dom.getInternalVMContext()
   const {document}=dom.window
@@ -228,6 +231,15 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       assert.equal(dom.window.city.workers[0].template,'pr-reviewer')
       assert.ok(!failed,failed?.message)
       console.log('company assignment OK')
+      return
+    }
+    if(view==='graph'||view==='spatial'){
+      await expect('main canvas')
+      const pane=document.querySelector('#root > main')
+      assert.equal(dom.window.getComputedStyle(pane).position,'fixed')
+      assert.equal(pane.querySelector('header,aside,footer,nav,.legend,.tools,.timeline'),null)
+      assert.ok(!failed,failed?.message)
+      console.log(view+' canvas OK')
       return
     }
     if(view==='scenes'){
@@ -519,6 +531,8 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
 
 try {
   await run('scenes')
+  await run('graph')
+  await run('spatial')
   await run('company',undefined,false,{query:'root'})
   await run('company',undefined,false,{speech:true})
   await run('company',undefined,false,{query:'&controls=1'})

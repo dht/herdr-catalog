@@ -75,6 +75,8 @@ test('Vite clients render Company and Gantt themes, weekly navigation, charts an
   assert.match(stdout, /company announcement toggle OK/)
   assert.match(stdout, /openui client OK/)
   assert.match(stdout, /gallery client OK/)
+  assert.match(stdout, /graph canvas OK/)
+  assert.match(stdout, /spatial canvas OK/)
   assert.match(stdout, /flow client OK/)
   assert.match(stdout, /studio client OK/)
   assert.match(stdout, /inbox client OK/)

@@ -1,12 +1,10 @@
-# Clay scene studies
+# Clay scenes
 
-The [gallery](http://localhost:5173/?view=scenes) links to seven independently loaded experiments. After installing dependencies, use **Start** beside **Scenes ↗** in Clay, then click the link or its chevron. The local server stays up when you close a browser tab. **Stop** disconnects all views and clears Orbit results. Finish any active Orbit and Company jobs first. If startup fails, run `pnpm dev` in a terminal for diagnostics. Clay leaves unrelated servers on port 5173 alone.
+Open **Scenes** in Herdr WebKit for [Work graph and Spatial graph](http://127.0.0.1:5186/?view=scenes). The gallery also links to Agent studio and [Balance v1](src/versions/balance-v1/). Company opens by default. Gantt has a dedicated sidebar button.
 
-In Herdr WebKit, open the gallery in a Scenes tab. The toolbar shows **Render FPS** for Manhattan, Solstice, Orbit, Work graph and Spatial graph. It counts frames drawn by the main Three.js scene in the last second. Paused or settled scenes can reach zero until you interact with them. On the gallery and other pages without a 3D scene, **Web FPS** measures browser animation callbacks.
+For standalone development with Node.js 22.13+ and pnpm 10, run `pnpm install --frozen-lockfile`, `pnpm prepare:clay` and `pnpm dev` in the catalog root. Open the printed local address in a WebGL 2 browser. Run `pnpm build` to typecheck and bundle.
 
-## Scene versions
-
-The [gallery](http://localhost:5173/?view=scenes) keeps Manhattan, Work graph, Solstice, Spatial graph, Gantt, Orbit and Decision Flow available together. [Balance v1](http://localhost:5173/?view=balance) preserves the [original sculpture](src/versions/balance-v1/) from Scratchpad revision `4a02580`.
+## Company
 
 The [Company view](http://127.0.0.1:5186/?view=company) opens a full-window Three.js scene with a small FPS counter. The [optional dashboard](http://127.0.0.1:5186/?view=company&controls=1) also provides roster controls, replay and the renderer selector.
 
@@ -33,31 +31,12 @@ Open the [dashboard](http://127.0.0.1:5186/?view=company&controls=1) for the fol
 - **Live sync** means the authenticated event stream is connected. An event prompts the page to fetch the new SQLite revisions. Polling covers disconnects and board changes.
 - **Last night** uses the previous local 22:00 through 07:00. Playback shows recorded assignments and job transitions, compresses long idle gaps and locks commands. **Live** returns to the latest state. Herdr’s Codex subagent tree is a separate live source. These children are not replayed by Company.
 
-## Manhattan
+## Archived scenes
 
-[Manhattan](http://localhost:5173/) turns each effort into a construction site. Every ticket adds one circular floor. Its wedges show the ordered phases. Green means done, blue means active, orange means blocked and gray means open. The schedule shows that same sequence from left to right. Cell positions represent steps. No dates or durations are inferred.
+[Solstice](../../archive/scenes/solstice/README.md) documents the post-processing pipeline. [Orbit](../../archive/scenes/orbit/) is stored outside the application. Neither has a live route or a gallery entry. Company owns its worker runner.
 
-From the catalog root with Node.js 22.13+ and pnpm 10, run the following.
+The [React Flow scenes skill](../../skills/react-flow-scenes/SKILL.md) includes a reusable example. Decision Flow remains an isolated regression fixture alongside the other archived decision views.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm prepare:clay
-pnpm dev
-```
-
-Open the printed local URL in a WebGL 2 browser. Drag to orbit and scroll or pinch to zoom. Select a floor or its schedule row to inspect the phases and definition of done. Select a site label to see its latest floor. **Reset view** restores the camera and clears the selection. **Pause** stops the animation. Use the moon or sun button to switch between the daytime model and a night view with illuminated windows. Manhattan follows the system color scheme until you choose a theme. It shares that preference with Gantt across tabs.
-
-Select **Codex** on the ground pad at bottom right or use **Codex overview**. The orchestrator shows the teams and swarms across all sites. Open a site’s inspection link to see its first blocked floor, active work or remaining work. **Schedule →** restores the floor list.
-
-The branch and terminal icons count simulated subagents and background processes. Crew cards show individual counts, and site markers sum those counts across assigned workers. Select a crew card to inspect the names. These are fictional preview assignments and have no connection to live Codex processes.
-
-Drag a bot from the crew onto a site or its schedule section. For keyboard or touch, activate a bot and choose a site or **Move to idle**. Assignments are a local preview. **Reset crew** or reloading restores the initial assignments. This does not start agents or change the underlying tickets.
-
-[Data](src/data.ts) maps [Clay state](../../herdr/data/state.json) to sites and defines the illustrative crew. [City](src/City.tsx) renders the scene with Three.js, React Three Fiber and Drei. [Builder](src/Builder.tsx) defines the bots. [Manhattan](src/Manhattan.tsx) manages the schedule and controls.
-
-Run `pnpm build` for a TypeScript check and production bundle.
-
-## Archived decision views
 
 The [Inbox and OpenUI demo](src/archive/README.md) remain available as source and isolated browser fixtures. Old URLs lead to Scenes. The local decision CLI, records and API remain separate from the archived interface.
 
@@ -88,43 +67,15 @@ await fetch('/api/clay/tickets?status=blocked', {
 
 Unknown ticket IDs return 404 and invalid filters return 400. The API omits sessions, attention requests and local links. For edits, use `pnpm clay:data update <id> '<JSON patch>'` in the repository root and compare the local board with state.example.json. Run `node --test projects/scene/test/tickets-api.test.mjs` to test with temporary records.
 
-## Orbit
+## Work graph and Spatial graph
 
-Run `pnpm dev` and open [Orbit](http://localhost:5173/?view=orbit) on a trusted local Mac with a signed-in Codex CLI. Drag an idle worker to an epic planet or select either one. Enter a task and choose **Start task** to run a real Codex job using your account. Task text and any context Codex reads may go to the model. Use a trusted checkout and keep private data out of tasks.
+Both views show the same [Clay records](../../herdr/data/state.json) across the entire pane. Select a node to highlight a branch. In [Work graph](http://127.0.0.1:5186/?view=graph), drag to pan and scroll to zoom. In [Spatial graph](http://127.0.0.1:5186/?view=spatial), drag to rotate and scroll to zoom. Reduced motion starts the 3D graph at rest.
 
-Each worker has one fresh, ephemeral `codex exec` process at a time, started in the Scratchpad root. The server requests the read-only sandbox with on-request approvals, ignores user configuration and disables MCP servers, apps, plugins, hooks, web search and subagents. A checkout with `.codex/config.toml` disables launching. Read-only mode can still permit reads beyond the checkout. There is no interactive approval prompt here. Existing Herdr and Codex sessions remain separate.
-
-Return a worker to **Idle room** or use **Stop task and return to idle** to cancel its process group. Closing the page leaves the task running. Reopen the page to recover the latest job per worker and up to 6,000 characters of its answer. Starting the next task replaces that worker’s previous result. Normal Vite shutdown stops active jobs and clears this in-memory list. Static builds and preview have no job API.
-
-The development API requires a loopback connection on port 5173 and same-origin browser requests. Use it only on a trusted single-user machine without port forwarding. Other local processes can imitate browser requests. Run `node --test projects/scene/test/orbit-api.test.mjs` from the repository root to verify the Vite integration and exercise start, stop, refresh and error handling with simulated CLI processes.
-
-## Work graph
-
-Open [Work graph](http://localhost:5173/?view=graph) or open it from the gallery. Drag to pan, zoom with the scroll wheel and use **Fit graph** to recenter. Select a node or follow the links in the sidebar to inspect ticket progress, acceptance checks, sessions and open decisions.
-
-**Replay** animates the additions in [state.json](../../herdr/data/state.json). Pause, scrub or choose a date to inspect one step. The force layout recalculates for each step. Only node arrivals are historical. Every visible ticket and request shows its current sample status. Vite imports the JSON at build time and watches it during development. Use sample data only when sharing the build.
-
-## Solstice
-
-Open [Solstice](http://localhost:5173/?view=effects) and choose **Split**. Drag the divider across the sun and the surrounding fins to compare the original and processed views of the same frame. Try Solar, Analog and Print. Toggle bloom, RGB shift, film grain, halftone and vignette independently or adjust their intensity. Pause to inspect a still frame. Orbit and zoom remain available.
-
-## Spatial graph
-
-Open [Spatial graph](http://localhost:5173/?view=spatial) to inspect the same records as Work graph in three dimensions. Drag to orbit, zoom and select a node. Repulsion spreads nodes apart, springs pull linked nodes together and damping slows motion. **Replay** starts from the same initial positions. **Reheat** nudges the current arrangement. Reduced motion starts with the graph at rest.
-
-Run `pnpm test` from Scratchpad to exercise Vite requests and check deterministic settling at the extremes of the physics controls. These tests do not require a GPU.
-
-## Decision Flow
-
-Open [Decision Flow](http://localhost:5173/?view=flow) in the gallery or from Herdr’s **Scenes** menu. Explore the evidence for a fictional Atlas checkout release, then try **Hold**, **Pilot** or **Launch**. Review the selected rollout, edit it or confirm to see its effect. Reset to try a different branch.
-
-[The local decision adapter](src/flowModel.ts) presents the same choice and evidence as the [archived OpenUI example](src/archive/OpenUIDemo.tsx). Each view has its own in-memory copy. The adapter checks the sample’s identifier, revision and permitted answers. It follows the Inbox record shape and never fetches private requests or sends a decision to a server. Refreshing the page clears the simulation.
-
-Run `node --experimental-strip-types --test projects/scene/test/flow-model.test.mjs projects/scene/test/routes.test.mjs` from the repository root for the model, schema and client checks.
+Vite imports the records into the production bundle. Keep the sample safe to publish. Run `pnpm test` from Herdr Catalog for the route, interaction and simulation checks.
 
 ## Agent studio
 
-Open [Agent studio](http://localhost:5173/?view=studio) from the gallery or Decision Flow. Start with **Release team** or click **New flow** and edit its name above the canvas. Drafts stay in this browser’s local storage. Use one editing tab at a time. Keep private data and credentials out of drafts.
+Open [Agent studio](http://localhost:5173/?view=studio) from the gallery. Start with **Release team** or click **New flow** and edit its name above the canvas. Drafts stay in this browser’s local storage. Use one editing tab at a time. Keep private data and credentials out of drafts.
 
 - Select a card, then add an agent, task or decision to connect it automatically. Click the canvas first for a separate path. Move cards by dragging. Connect existing steps by dragging between ports or using the inspector.
 - Edit instructions and handoff conditions in the inspector. Follow a destination to center it, use **Back** to retrace a handoff, or jump to any step from the menu. These actions only navigate the diagram.

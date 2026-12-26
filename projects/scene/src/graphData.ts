@@ -25,7 +25,6 @@ const state: {
   tickets: (Base & {effort: string})[]
   sessions: (Base & {ticket: string})[]
   attention: (Base & {target: string})[]
-  history: {at:string; added:string[]}[]
 } = source
 export const sample = source.sample
 export const items: Item[] = [
@@ -35,14 +34,6 @@ export const items: Item[] = [
   ...state.sessions.map(n => ({...n, type: 'Session' as const, parent: n.ticket})),
   ...state.attention.map(n => ({...n, type: 'Attention' as const, parent: n.target})),
 ]
-export const history = state.history
-export const last = history.length - 1
-
-export function atFrame(frame: number) {
-  if (frame >= last) return items
-  const visible = new Set(history.slice(0, frame + 1).flatMap(day => day.added))
-  return items.filter(n => visible.has(n.id))
-}
 
 export function branch(nodes: Item[], id?: string) {
   if (!id) return nodes
@@ -54,7 +45,7 @@ export function branch(nodes: Item[], id?: string) {
 export const radii = { Goal: 20, Effort: 15, Ticket: 10, Attention: 9, Session: 7 }
 
 // Seed each family in its own sector, then settle springs and repulsion.
-// Running this on timeline changes keeps the graph still while reading.
+// The graph stays fixed between viewport changes.
 export function layout(nodes: Item[], width: number, height: number) {
   const roots = nodes.filter(n => !nodes.some(p => p.id === n.parent))
   const points = new Map<string, {x:number; y:number; angle:number}>()
@@ -111,9 +102,11 @@ export function layout(nodes: Item[], width: number, height: number) {
   const xs = bodies.map(b => b.point.x), ys = bodies.map(b => b.point.y)
   const left = Math.min(...xs), bottom = Math.min(...ys)
   const w = Math.max(...xs) - left, h = Math.max(...ys) - bottom
-  const scale = Math.max(0.1, Math.min(1.6, (width - 80) / w, (height - 94) / h))
+  // Fit each axis to the available canvas, retaining room for rings at the edges.
+  const scale = (span:number, extent:number) => Math.max(0,Math.min(3,span/Math.max(1,extent)))
+  const sx = scale(width-80,w), sy = scale(height-94,h)
   const targets = bodies.map(({id, point}) => ({
-    id, x: (point.x - left - w / 2) * scale, y: (point.y - bottom - h / 2) * scale,
+    id, x: (point.x - left - w / 2) * sx, y: (point.y - bottom - h / 2) * sy,
   }))
 
   // Reserve labels for hubs where they fit without obscuring another node.
@@ -122,9 +115,16 @@ export function layout(nodes: Item[], width: number, height: number) {
     const {type,title} = nodes[i]
     if (type !== 'Goal' && type !== 'Effort') return {...p, label: undefined}
     const w = Math.min(width <= 540 ? 58 : 93, title.length * 3.6 + 10)
-    const h = type === 'Goal' ? 23 : 14
-    const offset = radii[type] + 7
-    const label = [[0,-offset-h],[0,offset+h],[offset+w,0],[-offset-w,0]].find(([dx,dy])=>{
+    const h = 14
+    const offset = radii[type]+7
+    const dx = Math.max(w+4-width/2,Math.min(width/2-w-4,p.x))-p.x
+    const candidates = [[dx,-offset-h],[dx,offset+h],[offset+w,0],[-offset-w,0]]
+    // Try diagonal anchors before omitting an epic label on narrow screens.
+    if (type==='Goal') for (const row of [-1,1]) {
+      const dy = row*(offset+h)
+      candidates.push([-w*.75,dy],[w*.75,dy],[dx,dy+18*row])
+    }
+    const label = candidates.find(([dx,dy])=>{
       const x=p.x+dx, y=p.y+dy
       if (Math.abs(x)+w > width/2 || Math.abs(y)+h > height/2) return false
       if (targets.some((n,j) => i!==j && Math.abs(n.x-x)<w+radii[nodes[j].type]+4 && Math.abs(n.y-y)<h+radii[nodes[j].type]+4)) return false
