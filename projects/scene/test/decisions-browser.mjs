@@ -52,8 +52,8 @@ function fetchModule(path){
   })
 }
 
-async function run(view,savedTheme,empty=false){
-  const url='http://localhost:5173/?view='+view
+async function run(view,savedTheme,empty=false,query=''){
+  const url='http://localhost:5173/?view='+view+query
   const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
   dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
   if(view==='flow' || view==='studio'){
@@ -85,11 +85,35 @@ async function run(view,savedTheme,empty=false){
     id:'alpha',revision:'r1',title:'Use this layout?',asker:'worker',context:'Test only',
     kind:'approval',createdAt:'2026-01-01T00:00:00Z',status:'pending',
   }]}
+  // jsdom has neither WebGL nor native dialogs. Exercise the actual page and
+  // command lifecycle, replacing only the 3D canvas and the local API.
+  if(view==='company'){
+    dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+    const agent={id:'w2',name:'Sol',project:0,status:'idle',role:'Builder',team:'Blue'}
+    const template={id:'pr-reviewer',name:'PR reviewer'}
+    Object.assign(snapshot,{revision:1,first:1,templates:[template],projects:['Blue','Orange','Purple'],
+      tickets:[],engines:{},maxActive:3,results:{},storageError:false,
+      history:[{at:Date.now(),revision:1,workers:[agent],label:'Opened'}]})
+  }
   const suggestion='Try a short pilot.\nשלום 🎨'
   snapshot.records.push({...snapshot.records[0],id:'beta',kind:'text',title:'Recommend a plan',suggestion},
     {...snapshot.records[0],id:'gamma',kind:'text',title:'Plain reply'})
   Object.assign(dom.window,{TextDecoder,TextEncoder,structuredClone,
     fetch:async(path,options)=>{
+      if(view==='company'){
+        if(path==='/api/company/events')return new Response(new ReadableStream(),{headers:{'content-type':'text/event-stream'}})
+        assert.equal(path,'/api/company')
+        if(options.method==='POST'){
+          const {commandId,...body}=JSON.parse(options.body)
+          assert.match(commandId,/^[a-f0-9-]{36}$/)
+          assert.equal(options.headers['x-clay-token'],'fixture')
+          seen.push(body)
+          snapshot.revision++
+          const worker={...snapshot.history[0].workers[0],project:body.project,template:body.template,role:'PR reviewer'}
+          snapshot.history.push({revision:snapshot.revision,workers:[worker],label:'Sol · PR reviewer → Orange',at:Date.now()})
+        }
+        return Response.json({...snapshot,history:snapshot.history.filter(h=>h.revision>Number(options.headers['x-clay-after']||0))})
+      }
       if(view==='studio'){
         assert.equal(path,'/api/flow/route')
         assert.equal(options.headers['X-Clay-Route'],'1')
@@ -112,7 +136,9 @@ async function run(view,savedTheme,empty=false){
     assert.equal(href.origin,new URL(url).origin)
     if(!cache.has(href.href)){
       cache.set(href.href,(async()=>{
-        const source=empty&&href.pathname.endsWith('/herdr/data/state.json')
+        const source=view==='company'&&href.pathname.endsWith('/src/CompanyCity.tsx')
+          ? 'export const ticketMime="test"; export function CompanyCity(props){window.city=props;return null}'
+          : empty&&href.pathname.endsWith('/herdr/data/state.json')
           ? 'export default {sample:true,goals:[],efforts:[],tickets:[],history:[]}'
           : await fetchModule(href.pathname+href.search)
         return new SourceTextModule(source,{context,identifier:href.href,importModuleDynamically:load,
@@ -138,6 +164,41 @@ async function run(view,savedTheme,empty=false){
   }
   try {
     await load(view==='inbox'?'/src/archive/Inbox.tsx':view==='openui'?'/src/archive/OpenUIDemo.tsx':'/src/entry.tsx')
+    if(view==='company'){
+      await expect('.co-fps')
+      if(query){
+        await expect('.co-list')
+        await expect('[aria-label="History window"]')
+        await expect('[aria-label="3D renderer"]')
+        console.log('company controls OK')
+        return
+      }
+      const page=await expect('.company.co-full')
+      assert.equal(page.querySelector('header, aside, .co-time, .co-projects, select, button'),null)
+      assert.equal(dom.window.getComputedStyle(page).position,'fixed')
+      const overlay=await expect('.co-overlay')
+      assert.match(dom.window.getComputedStyle(overlay).left,/px$/)
+      assert.equal(overlay.children.length,1)
+      dom.window.city.onDropTemplate('unknown',1)
+      await expect('[role="alert"]')
+      assert.equal(document.querySelector('dialog'),null)
+      const drop=()=>dom.window.city.onDropTemplate('pr-reviewer',1)
+      drop()
+      assert.equal((await expect('dialog[open] h2')).textContent,'Assign PR reviewer to Orange?')
+      assert.equal(dom.window.city.onDropTemplate,undefined)
+      document.querySelector('dialog button').click()
+      await expect('.company:not(:has(dialog))')
+      assert.deepEqual(seen,[])
+      drop()
+      const confirm=await expect('dialog .primary')
+      confirm.click()
+      assert.match((await expect('.co-receipt')).textContent,/PR reviewer → Orange/)
+      assert.deepEqual(seen,[{action:'assign',template:'pr-reviewer',project:1,revision:1}])
+      assert.equal(dom.window.city.workers[0].template,'pr-reviewer')
+      assert.ok(!failed,failed?.message)
+      console.log('company assignment OK')
+      return
+    }
     if(view==='scenes'){
       const link=await expect('a[href="?view=flow"]')
       assert.ok(link.querySelector('svg'))
@@ -444,6 +505,8 @@ try {
   await run('manhattan')
   await run('manhattan','light')
   await run('scenes')
+  await run('company')
+  await run('company',undefined,false,'&controls=1')
   await run('flow')
   await run('studio')
   await run('openui')

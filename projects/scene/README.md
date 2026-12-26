@@ -8,19 +8,21 @@ In Herdr WebKit, open the gallery in a Scenes tab. The toolbar shows **Render FP
 
 The [gallery](http://localhost:5173/?view=scenes) keeps Manhattan, Work graph, Solstice, Spatial graph, Gantt, Orbit and Decision Flow available together. [Balance v1](http://localhost:5173/?view=balance) preserves the [original sculpture](src/versions/balance-v1/) from Scratchpad revision `4a02580`.
 
-The [Company view](http://localhost:5173/?view=company) switches among three renderers in the same tab. WebKit hosts this page in Herdr. A regular browser can open it too.
+The [Company view](http://127.0.0.1:5186/?view=company) opens a full-window Three.js scene with a small FPS counter. The [optional dashboard](http://127.0.0.1:5186/?view=company&controls=1) also provides roster controls, replay and the renderer selector.
 
 | Renderer | What runs | Setup |
 | --- | --- | --- |
-| [Three.js](http://localhost:5173/?view=company&engine=three) | [CompanyCity](src/CompanyCity.tsx) draws the interactive team view directly | Included with the web workspace |
-| [Godot](http://localhost:5173/?view=company&engine=godot) | Isometric office with selectable workers | [Export the Godot project](../company-godot/README.md) |
-| [Unity Web](http://localhost:5173/?view=company&engine=unity) | Unity scene using the roster bridge | [Export the Unity project](../company-unity/README.md). If only the FPS sample is available, it runs independently of the roster. |
+| [Three.js](http://127.0.0.1:5186/?view=company&engine=three) | [CompanyCity](src/CompanyCity.tsx) draws the interactive team view directly | Included with the web workspace |
+| [Godot](http://127.0.0.1:5186/?view=company&engine=godot) | Isometric office with selectable workers | [Export the Godot project](../company-godot/README.md) |
+| [Unity Web](http://127.0.0.1:5186/?view=company&engine=unity) | Unity scene using the roster bridge | [Export the Unity project](../company-unity/README.md). If only the FPS sample is available, it runs independently of the roster. |
 
 The local server reads exported players from each engine’s ignored `web/` directory. The [Company SQLite guide](COMPANY-SQLITE.md) covers local storage, schema updates, recovery and the API boundary. Roster history, jobs and current answers stay in the private folder. Starting a real worker requires confirmation and uses the local Codex account.
 
 ### Live control and replay
 
-Open **Company** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Use the renderer selector for Godot or Unity. All three display the same assignments. Use Three.js for direct manipulation.
+Open **Company** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Drag a template by its name from **Agent Library** onto a project sign, platform or bot. Check the highlighted district and release to preview the assignment. Press Escape during the drag or cancel the confirmation to leave the roster unchanged. Confirming reserves one free seat and records the assignment in SQLite. It starts no agent process. Workflow and experiment templates are labels only. The native drag gesture requires the Herdr WebKit Company tab.
+
+Open the [dashboard](http://127.0.0.1:5186/?view=company&controls=1) for the following controls.
 
 - Drag a roster member onto a district, or select the worker and choose the destination. **Move team** previews a group reassignment. Stop active jobs before moving them.
 - Select a ticket and drag its handle onto a worker in that project to prepare the job. Check the selected worker and ticket. The reviewer also needs two local commit IDs. Only confirmation launches a job.

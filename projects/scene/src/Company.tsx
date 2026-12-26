@@ -1,25 +1,27 @@
 import {Component, useEffect, useRef, useState, type ReactNode} from 'react'
 import {mount} from './mount'
-import {CompanyCity, ticketMime} from './CompanyCity'
+import {CompanyCity, ticketMime, type CompanyWorker} from './CompanyCity'
 import {followCompany, replayWindow} from './companyLive'
 import './company.css'
 
-type Worker={id:string;name:string;team:string;role:string;status:string;project:number;ticket?:string;ref?:string}
+type Worker=CompanyWorker & {team:string;ticket?:string;ref?:string}
 type Frame={revision:number;at:number;label:string;workers:Worker[]}
 type Engine='three'|'godot'|'unity'
 type Ticket={id:string;title:string;doneWhen:string;project:number;status:string}
-type State={token:string;revision:number;first:number;projects:string[];tickets:Ticket[];history:Frame[]
+type Command={action:string;[key:string]:unknown}
+type State={templates:{id:string;name:string}[];token:string;revision:number;first:number;projects:string[];tickets:Ticket[];history:Frame[]
   engines:Record<'godot'|'unity',string|null>;results:Record<string,string>;storageError:boolean;maxActive:number}
 const accents=['#54e6c0','#ffc375','#c5a6ff']
 const busy=(w:Worker)=>['working','stopping'].includes(w.status)
 const time=(at:number)=>new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})
 const query=new URLSearchParams(location.search)
+const controls=query.get('controls')==='1'||['godot','unity'].includes(query.get('engine')??'')
 
 function useCompany(){
   const [state,setState]=useState<State>(),[online,connect]=useState(false),[pending,wait]=useState(false),[error,report]=useState('')
   const [streaming,stream]=useState(false)
   const active=useRef(true),sending=useRef(false),current=useRef<State|undefined>(undefined)
-  async function request(command?:object) {
+  async function request(command?:Command): Promise<Frame|undefined> {
     const prev=current.current
     const headers:Record<string,string>={'x-clay-company':'1'}
     if(prev) {
@@ -32,16 +34,21 @@ function useCompany(){
     if(!res.headers.get('content-type')?.includes('application/json')) throw Error('Start the catalog development server to use Company.')
     const data=await res.json()
     if(!res.ok) throw Error(data.error)
-    if(!active.current || prev!==current.current) return
+    if(!active.current)return
+    // A concurrent poll may already have installed this change. Still return its receipt.
+    const receipt=command?data.history[0]:undefined
+    if(prev!==current.current)return receipt
     if(!prev) report('')
     connect(true)
     if(prev && data.token===prev.token) {
       data.history=[...prev.history.filter(h=>h.revision>=data.first),...data.history]
       if(data.first===prev.first && data.storageError===prev.storageError && data.revision===prev.revision && JSON.stringify(data.engines)===JSON.stringify(prev.engines)
+        && JSON.stringify(data.templates)===JSON.stringify(prev.templates)
         && JSON.stringify(data.tickets)===JSON.stringify(prev.tickets) && JSON.stringify(data.projects)===JSON.stringify(prev.projects)) return
     }
     current.current=data
     setState(data)
+    return receipt
   }
   const wake=useRef(()=>{})
   useEffect(()=>{
@@ -80,10 +87,11 @@ function useCompany(){
     void listen()
     return ()=>{controller.abort();clearTimeout(timer)}
   },[state?.token])
-  async function send(command:object){
+  async function send(command:Command){
     if(!online || sending.current)return
+    if(current.current!==state){report('The team changed. Check the current assignment first.');return}
     wait(true);sending.current=true;report('')
-    try{await request(command)}catch(e){report((e as Error).message)}
+    try{return await request(command)}catch(e){report((e as Error).message)}
     finally{sending.current=false;wait(false);wake.current()}
   }
   return {state,online,streaming,pending,error,send,report}
@@ -92,7 +100,7 @@ function useCompany(){
 class SceneBoundary extends Component<{children:ReactNode}> {
   state={failed:false}
   static getDerivedStateFromError(){return {failed:true}}
-  render(){return this.state.failed?<p className="notice">3D unavailable. Use the roster controls or another renderer.</p>:this.props.children}
+  render(){return this.state.failed?<p className="notice">3D unavailable. <a href="?view=company&controls=1">Open Company controls</a>.</p>:this.props.children}
 }
 
 function App(){
@@ -103,7 +111,13 @@ function App(){
   const [replay,seek]=useState<number|null>(null),[playing,play]=useState(false),[night,setNight]=useState(false)
   const [ticket,setTicket]=useState(''),[base,setBase]=useState(''),[head,setHead]=useState('')
   const iframe=useRef<HTMLIFrameElement>(null)
-  const [confirm,setConfirm]=useState<{title:string;detail:string;command:object;revision:number;token:string}|null>(null)
+  const [confirm,setConfirm]=useState<{title:string;detail:string;command:Command;revision:number;token:string}|null>(null)
+  const [receipt,showReceipt]=useState('')
+  useEffect(()=>{
+    if(!receipt)return
+    const timer=setTimeout(()=>showReceipt(''),3500)
+    return ()=>clearTimeout(timer)
+  },[receipt])
   const last=state?.history.at(-1)
   const [clock,tick]=useState(Date.now)
   useEffect(()=>{const t=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(t)},[])
@@ -145,8 +159,28 @@ function App(){
   useEffect(()=>{Reflect.set(window,'__herdrGameFPS',fps||undefined)},[fps])
   if(!state || !last)return <main className="company"><p role="status">{error||'Connecting to Clay…'}</p></main>
   const {projects,revision,token}=state
-  function ask(title:string,detail:string,command:object){
+  function ask(title:string,detail:string,command:Command){
     if(can)setConfirm({title,detail,command,revision,token})
+  }
+  function assign(template:string,project:number){
+    const item=state?.templates?.find(t=>t.id===template)
+    showReceipt('')
+    if(!item || !Number.isInteger(project) || !projects[project])return report('This template or project is unavailable. Refresh Company and try again.')
+    report('')
+    ask('Assign '+item.name+' to '+projects[project]+'?', 'Uses one idle roster seat. No job will start.',{action:'assign',template,project})
+  }
+  async function submit(){
+    if(!confirm)return
+    setConfirm(null)
+    if(confirm.revision!==revision || confirm.token!==token)return report('The team changed. Check the current assignment first.')
+    const result=await send(confirm.command)
+    if(result && confirm.command.action==='assign'){
+      const assigned=result.workers.find(w=>w.template && !workers.find(old=>old.id===w.id)?.template)
+      if(assigned){
+        select(assigned.id)
+        showReceipt(assigned.name+' · '+assigned.role+' → '+projects[assigned.project])
+      } else showReceipt(result.label)
+    }
   }
   function move(id:string,project:number){
     if(!can)return
@@ -182,8 +216,8 @@ function App(){
   }
   function replayAt(i:number){play(false);seek(history[i]?.revision??null)}
   const reviewer=worker?.role==='PR reviewer'
-  return <main className="company">
-    <header className="co-head">
+  return <main className={controls?'company':'company co-full'}>
+    {controls&&<header className="co-head">
       <div className="co-brand"><b>Clay <span>/</span> Company</b></div>
       <div className="co-summary">
         <strong>{running} running</strong><span>{completed} done</span>
@@ -193,7 +227,7 @@ function App(){
         <select aria-label="3D renderer" value={engine} onChange={e=>{
           const next=e.target.value as Engine
           const url=new URL(location.href)
-          if(next==='three')url.searchParams.delete('engine')
+          if(next==='three'){url.searchParams.delete('engine');url.searchParams.set('controls','1')}
           else url.searchParams.set('engine',next)
           window.history.replaceState(null,'',url)
           setEngine(next)
@@ -201,29 +235,33 @@ function App(){
         <select aria-label="Roster size" value={workers.length||last.workers.length} disabled={!can||!!running}
           onChange={e=>ask('Reset the roster?','Clear current assignments and results. The history stays available.',{action:'size',size:Number(e.target.value)})}>
           {[10,20,50].map(n=><option key={n} value={n}>{n} agents</option>)}</select></div>
-    </header>
+    </header>}
     {(error || state.storageError || !online) && <section className="co-error" role="alert">
       {!online?'Disconnected · controls locked':state.storageError?'Storage unavailable · only stopping jobs is allowed. Check disk space and restart.':error}
       {error&&<button onClick={()=>report('')}>Dismiss</button>}</section>}
+    {receipt&&<div className="co-receipt" role="status">{receipt}</div>}
     <div className="co-layout">
       <section className="co-stage">
         <div className="co-viewport">
-          <div className="co-overlay"><span>{live?'LIVE':'REPLAY'} · {running} / {state.maxActive} jobs</span>
-            <span>{fps||'—'} FPS</span>
-            {engine==='three'&&<button onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button>}</div>
+          <div className="co-overlay">
+            <span className="co-fps">{fps||'—'} FPS</span>
+            {controls&&<span>{live?'LIVE':'REPLAY'} · {running} / {state.maxActive} jobs</span>}
+            {controls&&engine==='three'&&<button onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button>}
+          </div>
           {engine==='three'? <SceneBoundary><CompanyCity workers={workers} projects={projects} selected={worker?.id??''}
             onWorker={select} onProject={i=>{const w=workers.find(w=>w.project===i);if(w)select(w.id)}}
-            onFps={meter} paused={paused||(!live&&!playing)} onDropWorker={can?move:undefined} onDropTicket={can?prepare:undefined}/></SceneBoundary>
+            onFps={meter} paused={paused||(!live&&!playing)} onDropTemplate={can?assign:undefined}
+            onDropWorker={controls&&can?move:undefined} onDropTicket={controls&&can?prepare:undefined}/></SceneBoundary>
             : state.engines[engine]?<iframe ref={iframe} key={engine+state.engines[engine]} title={engine+' Web example'} src={'/engines/'+engine+'/index.html'}/>
             : <p className="notice">No {engine} Web build found. See projects/company-{engine}/README.md.</p>}
           {engine==='unity'&&state.engines.unity==='smoke'&&<span className="co-sample">Unity FPS sample · independent of roster</span>}
         </div>
-        <div className="co-projects">{projects.map((p,i)=><button key={i} style={{borderTopColor:accents[i]}}
+        {controls&&<div className="co-projects">{projects.map((p,i)=><button key={i} style={{borderTopColor:accents[i]}}
           disabled={!can||!worker} title={can?'Move '+(teamMode?worker?.team:worker?.name)+' to '+p:undefined} onClick={()=>move(worker.id,i)} onDragOver={e=>e.preventDefault()}
           onDrop={e=>{e.preventDefault();move(e.dataTransfer.getData('text/plain'),i)}}>
           <strong><i style={{background:accents[i]}}/>{p}</strong><span>{workers.filter(w=>w.project===i).length} assigned · {workers.filter(w=>w.project===i&&busy(w)).length} active{can&&worker?.project!==i?' · Move here':''}</span>
-        </button>)}</div>
-        <div className="co-time">
+        </button>)}</div>}
+        {controls&&<div className="co-time">
           <div><b>{!history.length?'No changes in this window':frame?time(frame.at)+' · '+frame.label:'No frame selected'}</b>
           <select aria-label="History window" value={night?'night':'day'} onChange={e=>{
             const overnight=e.target.value==='night'
@@ -236,9 +274,9 @@ function App(){
             <input type="range" aria-label="Event timeline" min={0} max={Math.max(0,history.length-1)} value={Math.max(0,live?history.length-1:index)}
               disabled={!history.length} onChange={e=>replayAt(Number(e.target.value))}/>
             <small>{history.length} events</small><button aria-pressed={live} onClick={()=>{seek(null);play(false);setNight(false)}}>Live</button></div>
-        </div>
+        </div>}
       </section>
-      <aside>
+      {controls&&<aside>
         <div className="co-title"><h2>Roster</h2><label><input type="checkbox" checked={teamMode} disabled={!can} onChange={e=>setTeam(e.target.checked)}/> Move team</label></div>
         <div className="co-list">{workers.map(w=><button key={w.id} draggable={!!can} aria-pressed={w.id===worker.id}
           onClick={()=>{select(w.id);setTicket('')}} onDragStart={e=>{select(w.id);e.dataTransfer.setData('text/plain',w.id)}}>
@@ -261,16 +299,13 @@ function App(){
               {reviewer?'Review local PR diff':'Run read-only subagent'} ↗</button>)}
           {live&&state.results[worker.id]&&<details open><summary>Last result · {worker.ticket}</summary><pre>{state.results[worker.id]}</pre></details>}
         </section>}
-      </aside>
+      </aside>}
     </div>
-    {confirm&&<dialog ref={d=>{if(d&&!d.open)d.showModal()}} onCancel={()=>setConfirm(null)}>
-      <h2>{confirm.title}</h2><p>{confirm.detail}</p>
+    {confirm&&<dialog aria-labelledby="co-confirm" ref={d=>{if(d&&!d.open)d.showModal()}} onCancel={()=>setConfirm(null)}>
+      <h2 id="co-confirm">{confirm.title}</h2><p>{confirm.detail}</p>
       <button onClick={()=>setConfirm(null)}>Cancel</button>
-      <button className="primary" disabled={!online||!live||state.storageError} onClick={()=>{
-        if(confirm.revision===revision&&confirm.token===token)void send(confirm.command)
-        else report('The team changed. Check the current assignment first.')
-        setConfirm(null)
-      }}>Confirm</button></dialog>}
+      <button className="primary" disabled={!online||!live||state.storageError} onClick={()=>void submit()}>
+        {confirm.command.action==='assign'?'Assign':'Confirm'}</button></dialog>}
   </main>
 }
 mount(<App/>)
