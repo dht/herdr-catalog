@@ -17,7 +17,7 @@ function element(){
   return node
 }
 const walk=node=>[node,...(node.children??[]).flatMap(walk)]
-const theme={working:'#09f',muted:'#aaa',done:'#0f0',blocked:'#ff0',border:'#888'}
+const theme={surface:'#222',raised:'#333',foreground:'#eee',working:'#09f',muted:'#aaa',done:'#0f0',blocked:'#ff0',border:'#888'}
 const fixture=(verified=false)=>({providers:['codex','claude','omp'].map(id=>({
   id,available:true,services:[
     {id:'gmail',name:'Gmail',status:verified?'connected':'configured'},
@@ -29,12 +29,12 @@ const fixture=(verified=false)=>({providers:['codex','claude','omp'].map(id=>({
 }))})
 
 // Run the real panel with a simulated GPUI tree. No child process, URL or clipboard access.
-async function mount({prefs=new Map(),checking=false,inventory=fixture,catalog}={}){
+async function mount({prefs=new Map(),checking=false,inventory=fixture,catalog,zoom=1}={}){
   const commands=[],actions=[],tasks=[],timers=[],settings=[]
   const space={id:'work',name:'Work',active:true}
   const host={
     setupAction,div:element,h_flex:element,v_flex:element,svg:path=>element().path(path),
-    spaces:()=>[space],appHome:()=>'/profile',home:()=>'/home',checking:()=>checking,
+    spaces:()=>[space],settings:()=>({zoom}),appHome:()=>'/profile',home:()=>'/home',checking:()=>checking,
     localStorage:{getItem:key=>prefs.get(key)??null,setItem:(key,value)=>prefs.set(key,value),removeItem:key=>prefs.delete(key)},
     exec:async (binary,args)=>{
       if(args[0]==='/profile/clay-data/settings.mjs'){
@@ -71,46 +71,82 @@ async function mount({prefs=new Map(),checking=false,inventory=fixture,catalog}=
   return {render,get,click,space,prefs,commands,actions,flush,cx,timers,settings}
 }
 
-test('service icons appear once above a compact fixed-size matrix with actions to its right',async()=>{
+test('full-width MCP matrix aligns service columns with provider rows under the toolbar',async()=>{
   const {get,click,render}=await mount({inventory:()=>{
     const data=fixture()
     data.providers[2].services=data.providers[2].services.filter(s=>s.id!=='slack').reverse()
     return data
   }})
-  assert.ok(!render().includes('MCP connections'))
-  assert.equal(get('provider-codex'),undefined)
-  assert.equal(get('row-claude'),undefined)
-  const header=get('columns').children.slice(1)
-  assert.deepEqual(header.map(c=>c.children[0].props.path[0]),
-    ['whatsapp','google-calendar','gmail','slack','atlassian'].map(key=>'mods/clay-library/'+key+'.svg'))
-  assert.deepEqual(get('matrix').children.map(r=>r.children.length),[6,6,6])
-  assert.ok(get('matrix').children.every(r=>r.props.gap[0]===3 && r.children.every(c=>c.props.size[0]===22 && !c.props.flex_1)))
-  assert.ok(header.every(c=>c.children[0].props.size[0]===16))
-  assert.deepEqual(header.map(c=>c.props.accessibility_label[0]),['WhatsApp','Google Calendar','Gmail','Slack','Atlassian'])
-  assert.ok(header.every(c=>c.props.accessibility_label[0]===c.props.tooltip[0]))
-  for(const id of ['codex','omp']){
-    const cells=get('row-'+id).children
-    assert.equal(cells[0].children[0].props.path[0],'mods/clay-library/'+id+'.svg')
-    assert.equal(cells.length,6)
-    assert.ok(cells.slice(1).every(c=>c.children.length===1 && c.children[0].props.size[0]===16))
-    assert.ok(cells.slice(1).every(c=>!c.children[0].props.path))
-    assert.equal(cells[0].props.on_click,undefined)
-    assert.ok(cells.every(c=>c.props.flex_none))
-  }
-  assert.match(get('service-omp-slack').props.tooltip[0],/Oh My Pi · Slack · Not set up/)
-  const body=get('connections').children[0]
-  assert.deepEqual(body.children.map(n=>n.props.id[0]),['mcp-matrix','mcp-actions'])
+  assert.deepEqual(render().filter(n=>n==='MCP'),['MCP'])
+  assert.deepEqual(get('connections').children.map(n=>n.props.id[0]),['mcp-header','mcp-matrix'])
+  assert.ok(get('header').children[0].props.flex_1)
+  assert.deepEqual(get('header').children[1].props.id,['mcp-actions'])
   assert.deepEqual(get('actions').children.map(n=>n.props.id[0]),['mcp-verify','mcp-settings'])
   assert.deepEqual(get('verify').children[0].props.path,['mods/clay-library/refresh.svg'])
   assert.deepEqual(get('settings').children[0].props.path,['mods/clay-library/settings.svg'])
+  assert.equal(get('provider-codex'),undefined)
+  assert.equal(get('row-claude'),undefined)
+  const grid=get('matrix')
+  assert.ok(get('connections').props.w_full && grid.props.w_full)
+  assert.deepEqual(grid.props.bg,[theme.surface])
+  assert.deepEqual(grid.props.border,[1])
+  assert.deepEqual(grid.props.border_color,[theme.border])
+  assert.deepEqual(grid.children.map(r=>r.children.length),[8,8,8])
+  for (const row of grid.children) {
+    assert.ok(row.props.w_full)
+    assert.deepEqual(row.props.h,[28])
+    assert.ok(row.children.every(c=>c.props.flex_1 && c.props.min_w[0]===0))
+    assert.ok(row.children.slice(1).every(c=>c.props.border_l[0]===1))
+  }
+  const header=get('columns').children.slice(1,6)
+  assert.deepEqual(get('columns').props.bg,[theme.raised])
+  assert.deepEqual(header.map(c=>c.children[0].props.path[0]),
+    ['whatsapp','google-calendar','gmail','slack','atlassian'].map(key=>'mods/clay-library/'+key+'.svg'))
+  assert.ok(header.every(c=>c.children[0].props.size[0]===16 && c.children[0].props.text_color[0]===theme.foreground))
+  assert.deepEqual(header.map(c=>c.props.accessibility_label[0]),['WhatsApp','Google Calendar','Gmail','Slack','Atlassian'])
+  assert.ok(header.every(c=>c.props.accessibility_label[0]===c.props.tooltip[0]))
+  for(const id of ['codex','omp']){
+    const row=get('row-'+id)
+    assert.deepEqual(row.props.border_t,[1])
+    const cells=row.children
+    assert.equal(cells[0].children[0].props.path[0],'mods/clay-library/'+id+'.svg')
+    assert.deepEqual(cells[0].props.bg,[theme.raised])
+    assert.ok(cells.slice(1).every(c=>c.children.length===1 && c.children[0].props.size[0]===14))
+    assert.ok(cells.slice(1).every(c=>!c.children[0].props.path))
+    assert.equal(cells[0].props.on_click,undefined)
+  }
+  assert.match(get('service-omp-slack').props.tooltip[0],/Oh My Pi · Slack · Not set up/)
   click('settings')
   assert.equal(get('row-codex'),undefined)
-  assert.equal(get('verify'),undefined)
+  assert.ok(get('verify'))
   assert.deepEqual(get('provider-claude').props.aria_selected,[false])
   click('provider-claude')
   click('settings')
   assert.ok(get('row-codex') && get('row-omp') && get('row-claude'))
   assert.deepEqual(get('client-claude').children[0].props.path,['mods/clay-library/claude.svg'])
+})
+
+test('vacant MCP columns adapt to panel width and zoom without taking actions or counting as connections',async()=>{
+  const {get,click,flush,cx,actions}=await mount({zoom:1.5})
+  click('verify')
+  await flush()
+  for (const [width,extra] of [[280,2],[440,3],[258,1],[210,0],[280,2]]) {
+    get('connections').props.on_size_change[0]({width:width*1.5},cx)
+    for (const row of get('matrix').children) {
+      assert.equal(row.children.length,6+extra)
+      for (const slot of row.children.slice(6)) {
+        assert.ok(slot.children[0].props.border_dashed)
+        assert.deepEqual(slot.children[0].props.border_color,[theme.muted])
+        assert.match(slot.props.tooltip[0],/No service assigned/)
+        assert.deepEqual(slot.props.tooltip,slot.props.accessibility_label)
+        assert.equal(slot.props.on_click,undefined)
+        assert.equal(slot.props.cursor_pointer,undefined)
+      }
+    }
+    assert.ok(get('service-codex-atlassian'))
+    assert.match(get('verify').props.tooltip[0],/2 of 10 verified/)
+  }
+  assert.deepEqual(actions,[])
 })
 
 test('workspace settings keep one client enabled and preserve previous preferences',async()=>{

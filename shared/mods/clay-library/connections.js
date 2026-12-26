@@ -1,6 +1,6 @@
 import {div, svg} from "gpui-kit";
 import {h_flex, v_flex} from "gpui-base";
-import {appHome, checking, exec, home, run, spaces} from "herdr";
+import {appHome, checking, exec, home, run, settings, spaces} from "herdr";
 import {setupAction} from "./setup.js";
 
 /** @typedef {Record<string, `#${string}`>} Palette */
@@ -20,7 +20,7 @@ const services = [
 ];
 /** @type {Record<string,string>} */
 const states = {connected:"Connected", needs_auth:"Sign in", missing:"Not set up", configured:"Configured · unverified", unknown:"Unverified"};
-const size=22, gap=3, mark=16;
+const rowHeight=28, mark=16, square=14;
 const prefix = "clay.connections.v1.";
 const base = "mods/clay-library/";
 
@@ -41,7 +41,23 @@ function button(t,id,label) {
     .hover(s=>s.bg(t.hover).text_color(t.foreground));
 }
 
+/** A column always takes one share of the width, even for an unavailable service.
+ * @param {Palette} t @param {ReturnType<typeof h_flex>} [item] */
+function column(t,item=h_flex()) {
+  return item.flex_1().min_w(0).h_full().items_center().justify_center().border_l(1).border_color(t.border);
+}
+
+/** @param {Palette} t @param {ReturnType<typeof h_flex>} row @param {number} count @param {string} [provider] */
+function placeholders(t,row,count,provider) {
+  for (let i=1;i<=count;i++) {
+    const label=(provider?provider+" · ":"")+"Reserved MCP slot "+i+" · No service assigned";
+    row.child(column(t).role(provider?"cell":"column_header").accessibility_label(label).tooltip(label)
+      .child(div().size(square).rounded(4).border(1).border_dashed().border_color(t.muted).opacity(.5)));
+  }
+}
+
 export class Connections {
+  extraColumns = 2;
   /** @type {Provider[]} */
   rows = [];
   /** @type {ReturnType<typeof preference>} */
@@ -203,7 +219,13 @@ export class Connections {
   /** @param {Palette} t */
   render(t) {
     const space=spaces().find(s=>s.active);
-    const panel=v_flex().id("mcp-connections").flex_none().gap(2).pt(7).border_t(1).border_color(t.border);
+    const panel=v_flex().id("mcp-connections").w_full().flex_none().gap(5).pt(6).border_t(1).border_color(t.border)
+      .on_size_change(({width},cx)=>{
+        // Keep all live columns. Only vacant slots disappear as the sidebar narrows.
+        const room=Math.floor((width/(Number(settings().zoom)||1)-2)/34);
+        const extra=Math.min(3,Math.max(0,room-services.length-1));
+        if (extra!==this.extraColumns) {this.extraColumns=extra;cx.notify();}
+      });
     if (!space || space.machine) return panel.child(div().text_color(t.muted).child("Connections require a local space"));
     if (this.workspace!==space.id) {
       this.workspace=space.id;
@@ -216,43 +238,43 @@ export class Connections {
       const client=this.rows.find(row=>row.id===p.id);
       return n+(client?.available?client.services.filter(s=>s.status==="connected").length:0);
     },0);
-    const body=h_flex().flex_none().items_center().gap(12).justify_center();
-    const table=v_flex().id("mcp-matrix").role("table").accessibility_label("MCP connections")
-      .gap(gap).flex_none();
+    const info=this.loading?"Checking connections…":
+      !this.rows.length?"Status unavailable · refresh to retry":
+      this.verifiedAt?verified+" of "+visible.length*services.length+" verified":"Refresh to verify access";
+    const actions=h_flex().id("mcp-actions").gap(3).items_center().flex_none()
+      .child(button(t,"verify",info+"\nCheck selected providers · contacts Google integrations and WhatsApp when configured")
+        .size(24).flex_none().on_click((_e,cx)=>this.refresh(cx,true))
+        .child(svg(base+"refresh.svg").size(mark).when(this.loading,icon=>icon.spin(900))))
+      .child(button(t,"settings",this.settings?"Finish provider selection":"Choose providers for this workspace")
+        .aria_selected(this.settings).size(24).flex_none().on_click((_e,cx)=>{
+          this.settings=!this.settings; this.note=""; cx.notify();
+        }).child(this.settings?"✓":svg(base+"settings.svg").size(mark)));
+    panel.child(h_flex().id("mcp-header").w_full().h(24).items_center().flex_none()
+      .child(div().flex_1().font_semibold().text_size(13).child("MCP")).child(actions));
     if (this.settings) {
-      const choices=h_flex().gap(4).h(26).flex_none();
+      const choices=h_flex().gap(4).h(26).w_full().flex_none();
       for (const p of providers) {
         const enabled=this.prefs.enabled.includes(p.id);
         choices.child(button(t,"provider-"+p.id,p.name).aria_selected(enabled).h(26).flex_1().min_w(0)
           .bg(enabled?t.selected:t.surface).text_color(enabled?t.foreground:t.muted).text_size(11)
           .on_click((_e,cx)=>this.choose(p.id,cx)).child((enabled?"✓ ":"")+p.name));
       }
-      body.child(choices.flex_1().min_w(0));
+      panel.child(choices);
     } else {
-      const header=h_flex().id("mcp-columns").role("row").h(size).gap(gap).items_center().flex_none()
-        .child(div().size(size).flex_none());
+      const table=v_flex().id("mcp-matrix").role("table").accessibility_label("MCP connections")
+        .w_full().flex_none().bg(t.surface).rounded(7).border(1).border_color(t.border).overflow_hidden();
+      const header=h_flex().id("mcp-columns").role("row").w_full().h(rowHeight).bg(t.raised).flex_none()
+        .child(div().flex_1().min_w(0));
       for (const service of services) {
-        header.child(h_flex().id("mcp-column-"+service.id).role("column_header")
+        header.child(column(t).id("mcp-column-"+service.id).role("column_header")
           .accessibility_label(service.name).tooltip(service.name)
-          .size(size).flex_none().items_center().justify_center()
           .child(svg(base+service.id+".svg").size(mark).text_color(t.foreground)));
       }
+      placeholders(t,header,this.extraColumns);
       table.child(header);
       for (const provider of visible) table.child(this.providerRow(t,provider));
-      body.child(table);
+      panel.child(table);
     }
-    const info=this.settings?space.name:this.loading?"Checking connections…":
-      !this.rows.length?"Status unavailable · refresh to retry":
-      this.verifiedAt?verified+" of "+visible.length*services.length+" verified":"Refresh to verify access";
-    const actions=v_flex().id("mcp-actions").gap(gap).items_center().flex_none();
-    if (!this.settings) actions.child(button(t,"verify",info+"\nCheck selected providers · contacts Google integrations and WhatsApp when configured")
-      .size(size).flex_none().on_click((_e,cx)=>this.refresh(cx,true))
-      .child(svg(base+"refresh.svg").size(mark).when(this.loading,icon=>icon.spin(900))));
-    actions.child(button(t,"settings",this.settings?"Finish provider selection":"Choose providers for this workspace")
-      .aria_selected(this.settings).size(size).flex_none().on_click((_e,cx)=>{
-        this.settings=!this.settings; this.note=""; cx.notify();
-      }).child(this.settings?"✓":svg(base+"settings.svg").size(16)));
-    panel.child(body.child(actions));
     if (this.note) panel.child(div().text_size(11).text_color(t.muted).truncate().tooltip(this.note).child(this.note));
     return panel;
   }
@@ -264,8 +286,10 @@ export class Connections {
     const subtitle=!client?"Status unavailable":client.available?"":"CLI unavailable";
     const label=subtitle?name+" · "+subtitle:name;
     const icon=base+provider.id+".svg";
-    const row=h_flex().id("mcp-row-"+provider.id).role("row").h(size).gap(gap).flex_none().items_center()
-      .child(h_flex().id("mcp-client-"+provider.id).role("row_header").size(size).flex_none().items_center().justify_center()
+    const row=h_flex().id("mcp-row-"+provider.id).role("row").w_full().h(rowHeight).flex_none()
+      .border_t(1).border_color(t.border)
+      .child(h_flex().id("mcp-client-"+provider.id).role("row_header").flex_1().min_w(0).h_full()
+        .items_center().justify_center().bg(t.raised)
         .accessibility_label(label).tooltip(label)
         .child(svg(icon).size(mark).text_color(client?.available?t.foreground:t.muted)));
     for (const service of services) {
@@ -276,7 +300,7 @@ export class Connections {
       const status=name+" · "+s.name+" · "+(subtitle || states[s.status]);
       const action=client?setupAction(provider.id,s,client.available):null;
       const tip=connected || !action?status:[status,action.label,action.hint].filter(Boolean).join("\n");
-      const cell=action?button(t,id,tip):h_flex().id("mcp-"+id).role("cell").accessibility_label(tip).items_center().justify_center().tooltip(tip);
+      const cell=action?button(t,id,tip).rounded(0):h_flex().id("mcp-"+id).role("cell").accessibility_label(tip).tooltip(tip);
       if(action)cell.on_click((_event,cx)=>{
           if(connected){this.note=status;cx.notify();return;}
           if(action.url) cx.open_url(action.url);
@@ -287,8 +311,9 @@ export class Connections {
         });
       const color=!client?.available ? t.border : connected ? t.done : s.status==="needs_auth" ? t.blocked
         : s.status==="configured" ? t.working : s.status==="unknown" ? t.muted : t.border;
-      row.child(cell.size(size).flex_none().child(div().size(mark).rounded(4).bg(color)));
+      row.child(column(t,cell).child(div().size(square).rounded(4).bg(color)));
     }
+    placeholders(t,row,this.extraColumns,name);
     return row;
   }
 }
