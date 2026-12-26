@@ -1,0 +1,76 @@
+import { Mesh, Raycaster, Vector2, type Camera, type Object3D } from 'three'
+import type { CompanyDrops, CompanyWorker } from './types'
+
+export const ticketMime = 'application/x-clay-ticket'
+export type CityTarget = { project: number; worker?: string }
+type Coordinates = Pick<MouseEvent, 'clientX' | 'clientY'>
+
+/** Resolve the nearest solid district surface. Worker meshes also identify their parent project. */
+export function createCompanyPicker(
+  camera: Camera, root: Object3D, canvas: Pick<HTMLElement, 'getBoundingClientRect'>,
+) {
+  const ray = new Raycaster()
+  const point = new Vector2()
+  return ({clientX, clientY}: Coordinates): CityTarget | null => {
+    const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return null
+    point.set(2 * (clientX - rect.left) / rect.width - 1, 1 - 2 * (clientY - rect.top) / rect.height)
+    if (Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return null
+    ray.setFromCamera(point, camera)
+    for (const {object} of ray.intersectObjects(root.children, true)) {
+      if (object instanceof Mesh && object.material.transparent) continue
+      let worker: string | undefined
+      for (let node: Object3D | null = object; node; node = node.parent) {
+        if (typeof node.userData.worker === 'string') worker = node.userData.worker
+        const project = node.userData.district
+        if (Number.isInteger(project) && project >= 0) return {project, worker}
+      }
+    }
+    return null
+  }
+}
+
+type DropOptions = CompanyDrops & {
+  workers: readonly CompanyWorker[]
+  onTarget: (target: CityTarget | null) => void
+  pick: (event: Coordinates) => CityTarget | null
+}
+
+/** Report intent only. Authorization and ticket lookup remain with the host. */
+export function bindCompanyDrops(container: HTMLElement, options: DropOptions) {
+  const {onDropWorker, onDropTicket, onTarget, workers, pick} = options
+  const owner = container.ownerDocument.defaultView
+  const leave = () => onTarget(null)
+  function handle(event: DragEvent) {
+    const data = event.dataTransfer
+    if (!data) return
+    const ticket = data.types.includes(ticketMime)
+    // Never treat the plain text fallback of a ticket drag as a worker move.
+    if (ticket ? !onDropTicket : !onDropWorker || !data.types.includes('text/plain')) return
+    const hit = pick(event)
+    const target = ticket && !hit?.worker ? null : hit
+    if (event.type === 'dragover') onTarget(target)
+    else leave()
+    if (!target) return
+    event.preventDefault()
+    if (event.type !== 'drop') return
+    if (ticket) {
+      const id = data.getData(ticketMime)
+      const recipient = workers.find(w => w.id === target.worker && w.project === target.project)
+      if (id && recipient) onDropTicket?.(id, recipient.id)
+    } else {
+      const id = data.getData('text/plain')
+      if (workers.some(w => w.id === id)) onDropWorker?.(id, target.project)
+    }
+  }
+  container.addEventListener('dragover', handle)
+  container.addEventListener('dragleave', leave)
+  container.addEventListener('drop', handle)
+  owner?.addEventListener('dragend', leave)
+  return () => {
+    container.removeEventListener('dragover', handle)
+    container.removeEventListener('dragleave', leave)
+    container.removeEventListener('drop', handle)
+    owner?.removeEventListener('dragend', leave)
+  }
+}

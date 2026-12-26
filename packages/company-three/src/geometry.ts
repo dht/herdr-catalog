@@ -1,0 +1,140 @@
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { CompanySite, ModelParts } from './types'
+
+const ink = '#101d36'
+const trim = '#527195'
+const tau = Math.PI * 2
+
+// Bake the many small architectural details into one draw per material.
+export function createGeometryBatch() {
+  const parts: BufferGeometry[] = []
+  function add(shape: BufferGeometry, color: string, x: number, y: number, z: number, yaw = 0) {
+    const g = shape.index ? shape.toNonIndexed() : shape
+    g.rotateY(yaw).translate(x, y, z)
+    const rgb = new Color(color)
+    const colors = new Float32Array(g.getAttribute('position').count * 3)
+    for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i)
+    g.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    parts.push(g)
+  }
+  return {
+    box(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, round = 0) {
+      add(round ? new RoundedBoxGeometry(w,h,d,1,round) : new BoxGeometry(w,h,d), color,x,y,z,yaw)
+    },
+    disc(color: string, x: number, y: number, z: number, r: number, h: number, sides = 36) {
+      add(new CylinderGeometry(r,r,h,sides),color,x,y,z,Math.PI/sides)
+    },
+    ball(color: string, x: number, y: number, z: number, r: number) {
+      add(new SphereGeometry(r,12,8),color,x,y,z)
+    },
+    finish() {
+      if (!parts.length) throw new Error('Add a shape before finishing a geometry batch')
+      return mergeGeometries(parts)
+    },
+  }
+}
+
+export function buildDistrictModel({color, glass}: CompanySite, index: number): ModelParts {
+  const base = createGeometryBatch(), light = createGeometryBatch()
+  base.disc('#121e33',0,-.47,0,2.4,.28,12)
+  light.disc(color,0,-.36,0,2.57,.055,12)
+  base.disc('#293c5a',0,-.205,0,2.66,.26,12)
+  base.disc('#415575',0,-.055,0,2.59,.1,12)
+  base.disc('#243851',0,-.01,0,2.51,.026,12)
+  for (let i = 0; i < 48; i++) {
+    const a = tau * i/48, x = Math.sin(a), z = Math.cos(a)
+    light.box(i%4 === 0 ? color : trim,2.36*x,.009,2.36*z,.18,.012,.036,a)
+    if (i%4 === 0) light.box(color,2.58*x,-.2,2.58*z,.34,.05,.025,a)
+  }
+  // The back half of each deck holds the skyline. The front stays clear for the crew.
+  function tower(x: number, z: number, w: number, d: number, floors: number, angle: number) {
+    const h = floors * .345
+    base.box(ink,x,h/2+.05,z,w,h+.1,d,angle,.05)
+    base.box(glass,x,h/2+.09,z,w+.025,h-.07,d+.025,angle,.035)
+    for (let f = 0; f < floors; f++) {
+      const y = .25+f*.345
+      base.box('#314462',x,y-.15,z,w+.09,.076,d+.09,angle,.022)
+      for (let side = 0; side < 4; side++) {
+        const a = angle + side*Math.PI/2, length = side%2 ? d : w
+        const depth = (side%2 ? w : d)/2+.018
+        const n = Math.max(2,Math.round(length/.24))
+        for (let j=0; j<n; j++) {
+          const u = length*((j+.5)/n-.5)
+          const lit = (j*7+f*5+side*2+index)%9
+          light.box(lit<3 ? color : lit<4 ? '#d0e9ff' : ink,
+            x+u*Math.cos(a)+depth*Math.sin(a),y,z-u*Math.sin(a)+depth*Math.cos(a),
+            length/n*.63,.13,.018,a)
+        }
+      }
+    }
+    light.box(color,x,h+.095,z,w+.09,.045,d+.09,angle)
+    base.box(trim,x,h+.18,z,w+.13,.13,d+.13,angle,.04)
+    base.box(ink,x,h+.26,z,w*.63,.085,d*.65,angle,.02)
+    for (const s of [-1,0,1]) base.box(trim,x+s*.12,h+.31,z,.052,.017,d*.36,angle)
+    return h+.31
+  }
+  if (index === 1) {
+    for (let i=0; i<4; i++) {
+      const y = .25 + i*.4, r = .88-i*.055
+      base.disc(glass,0,y,-.76,r,.4)
+      base.disc(ink,0,y-.14,-.76,r+.08,.12)
+      base.disc(trim,0,y+.16,-.76,r+.08,.09)
+      for(let j=0; j<24; j++) {
+        const a = tau*j/24
+        light.box((j+i)%4 === 0 ? ink : color,Math.sin(a)*r,y+.01,-.76+Math.cos(a)*r,.148,.132,.018,a)
+      }
+    }
+    base.disc(ink,0,1.73,-.76,.55,.18)
+    light.disc(color,0,1.82,-.76,.5,.035)
+    base.disc(trim,0,1.89,-.76,.36,.11)
+    base.disc(ink,0,2.05,-.76,.047,.36)
+    light.ball(color,0,2.24,-.76,.096)
+    for(const sign of [-1,1]) tower(1.42*sign,-.62,.61,.77,2,.32*sign)
+  } else {
+    const left = index === 0
+    const apex = tower(left ? -.18 : .49,-1.04,left ? 1.22 : .98,1,left ? 6 : 5,left ? -.32 : .32)
+    tower(left ? 1.05 : -.65,-.75,.83,.94,left ? 3 : 4,.29)
+    tower(left ? -1.4 : 1.47,-.48,.56,.65,2,-.25)
+    const mast = left ? -.18 : .49
+    base.disc(trim,mast,apex+.21,-1.04,.031,.43,8)
+    light.ball(color,mast,apex+.43,-1.04,.073)
+  }
+  return [base.finish(),light.finish()]
+}
+
+export function buildWorkerModel(role: string, color: string): ModelParts {
+  const shell = createGeometryBatch(), lights = createGeometryBatch(), ivory = '#eef7ff'
+  shell.box(color,0,.32,0,.38,.34,.32,0,.09)
+  shell.box(ink,0,.17,0,.29,.13,.25,0,.05)
+  shell.box(ivory,0,.67,0,.73,.51,.52,0,.145)
+  shell.box('#071322',0,.66,.208,.61,.32,.17,0,.083)
+  for (const s of [-1,1]) {
+    lights.box('#80fffc',s*.128,.68,.299,.064,.146,.028,0,.014)
+    shell.box(color,s*.36,.65,0,.097,.216,.211,0,.046)
+    shell.box(ivory,s*.274,.31,.01,.135,.235,.15,0,.065)
+    shell.ball(ink,s*.27,.19,.017,.075)
+  }
+  if (role === 'Tester') {
+    shell.disc(ink,0,.996,0,.024,.216,8)
+    lights.ball(color,0,1.12,0,.083)
+  } else if (role === 'Explorer') {
+    for (const s of [-1,1]) shell.box(color,s*.26,.965,-.03,.115,.254,.15,0,.05)
+  } else if (role === 'Lead') {
+    shell.box(color,0,.946,0,.145,.186,.39,0,.065)
+    lights.box('#ffb95e',0,.98,.2,.08,.095,.04)
+  } else if (role === 'Owner') {
+    shell.disc('#ffb438',0,.95,0,.234,.11,8)
+    for (const s of [-1,0,1]) lights.box('#ffd562',s*.175,1.04,0,.087,s ? .19 : .29,.13)
+  } else if (role === 'PR reviewer') {
+    shell.disc(ink,0,1.03,0,.052,.24,8)
+    shell.box(color,0,1.117,0,.86,.068,.105,0,.032)
+    lights.ball('#ff9d85',0,1.14,0,.076)
+  } else {
+    shell.box(color,0,.904,0,.72,.135,.54,0,.065)
+    shell.box(color,0,.849,.27,.78,.052,.21,0,.024)
+  }
+  lights.disc(color,0,.102,0,.117,.045,14)
+  return [shell.finish(),lights.finish()]
+}

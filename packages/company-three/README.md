@@ -1,0 +1,51 @@
+# @scratchpad/company-three
+
+This pnpm workspace package renders a project city with Three.js and React Three Fiber. It accepts a snapshot of workers and emits selection and drop events. The host owns history, permissions, persistence and execution. Rendering the city or selecting a bot never starts a job.
+
+## Use in a React scene
+
+Add `"@scratchpad/company-three": "workspace:*"` to the consumer's dependencies. Use the same React, React DOM, Three, Fiber and Drei peer versions as the scene app. This private package exports TypeScript source for bundlers such as Vite. Give the host an explicit height.
+
+```tsx
+import { useState } from 'react'
+import { CompanyCity, ticketMime, type CompanyWorker } from '@scratchpad/company-three'
+
+export function Preview({workers}: {workers: CompanyWorker[]}) {
+  const [selected, select] = useState('')
+  const [draft, prepare] = useState('')
+  return <>
+    <button draggable onDragStart={e => e.dataTransfer.setData(ticketMime, 'T-42')}>
+      T-42 · Review the release
+    </button>
+    <div style={{height: 480}}>
+      <CompanyCity workers={workers} projects={['Build', 'Test', 'Review']}
+        selected={selected} onWorker={select}
+        onProject={project => select(workers.find(w => w.project === project)?.id ?? '')}
+        onDropTicket={(ticket, id) => prepare(ticket + ' → ' + id)}/>
+    </div>
+    <output>{draft}</output>
+  </>
+}
+```
+
+A worker needs a unique string `id`, `name`, `role`, `status` and a zero-based `project`. By default the three project names correspond to the mint, amber and lavender decks. Set `sites` to replace their positions, colors and sign heights. The camera frames the original layout. Keep replacements within that area or compose a custom scene.
+
+- The city reports `onFps` roughly once a second. `paused` freezes movement while allowing inspection and orbit controls.
+- To move a worker, write its ID to `text/plain` during drag start. A valid district drop calls `onDropWorker(workerId, projectIndex)`.
+- A ticket uses `ticketMime` and must land on a worker. The ticket type takes precedence over a text fallback. Omit either callback to disable that gesture. Validate incoming IDs, job state and permissions again in the host before making changes. Provide equivalent keyboard controls there.
+
+## Compose a different view
+
+| Import under `@scratchpad/company-three` | Reusable pieces |
+| --- | --- |
+| Package root | `CompanyCity` includes the canvas. `CompanyWorld` adds lighting, a grid, camera controls and districts inside an existing orthographic canvas. |
+| `/atoms` | `SceneLabel` anchors a DOM element in 3D. `Model`, `WorkerRing`, `ProjectSign` and `DistrictGlow` render individual parts. |
+| `/molecules` | `WorkerBot` renders one animated worker. `ProjectDistrict` filters a roster by project and shares role meshes. `TransitBridge` joins two sites. |
+| `/geometry` | `createGeometryBatch`, `buildDistrictModel` and `buildWorkerModel` produce Three.js geometry. Dispose externally created meshes when the final consumer unmounts. |
+| `/layout` | `companySites`, `workerRoles`, `workerSlot` and `workerColor` describe placement and appearance. |
+| `/interactions` | `createCompanyPicker` resolves a ray through nested worker and district meshes. `bindCompanyDrops` attaches drag handlers and returns a cleanup function. |
+| `/types` | Type-only imports for snapshots, sites, model parts and callbacks. |
+
+## Checks
+
+From the catalog root, run `pnpm --filter @scratchpad/company-three test`, `pnpm --filter @scratchpad/company-three typecheck` and `pnpm --filter scratchpad-scene build`. Tests exercise real Three.js geometry and raycasting with simulated drag events. Browser and GPU behavior require a separate visual check.
