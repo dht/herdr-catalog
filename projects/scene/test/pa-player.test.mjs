@@ -10,7 +10,7 @@ function setup(t){
   const {signal}=controller
   const decoded=[],sources=[]
   const context={
-    async decodeAudioData(data){decoded.push([...new Uint8Array(data)]);return {}},
+    async decodeAudioData(data){decoded.push([...new Uint8Array(data)]);return {length:data.byteLength}},
     createGain(){return {gain:{},connect(){},disconnect(){}}},
     createBufferSource(){
       return {
@@ -119,5 +119,22 @@ test('a media failure after playback begins does not replay the buffered copy',a
   await assert.rejects(job,/Unable to stream/)
   assert.equal(player().paused,true)
   assert.equal(revoked(),true)
+  assert.deepEqual(decoded,[])
+})
+
+test('an empty speech stream cannot be reported as completed playback',async t=>{
+  const {signal,context,sources,decoded}=media(t)
+  await assert.rejects(playStream(new Response(new Uint8Array()),context,.3,signal),/Empty announcement/)
+  assert.deepEqual(sources,[])
+  assert.deepEqual(decoded,[])
+})
+
+test('an early end before the final chunk rejects partial playback',async t=>{
+  const {signal,context,player,decoded}=media(t)
+  const response=new Response(new ReadableStream({start(c){c.enqueue(Uint8Array.of(1))}}))
+  const job=playStream(response,context,.2,signal)
+  await tick()
+  player().dispatchEvent(new Event('ended'))
+  await assert.rejects(job,/Unable to stream/)
   assert.deepEqual(decoded,[])
 })

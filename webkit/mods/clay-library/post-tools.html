@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Write a post</title>
+<style>
+:root{color-scheme:dark;--bg:#10141e;--panel:#171e2b;--line:#303b50;--mint:#76dfc4;--text:#f2f5fb;--muted:#a6b2c6;--soft:#8391a8;font:14px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text)}
+#writer,#writer *{box-sizing:border-box}
+#writer{max-width:904px;padding:clamp(20px,6vh,72px) 28px 165px;margin:auto}
+#writer header,#writer nav,#writer .row,#writer .brand,#writer button,#writer a,#writer footer{display:flex;align-items:center;gap:9px}
+#writer header,#writer .row,#writer footer{justify-content:space-between}
+#writer .brand{font-size:12px;font-weight:600;color:var(--muted)}
+#writer svg{display:block;width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#writer .brand svg{width:22px;height:22px;color:var(--mint)}
+#writer h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.04em;line-height:1.15;margin:9px 0 0;font-weight:650}
+#writer nav{align-self:flex-end;padding:4px;border-radius:12px;background:#0b101a;border:1px solid var(--line);gap:3px}
+#writer button,#writer a{font:560 13px/1.4 -apple-system,system-ui,sans-serif;white-space:nowrap;cursor:pointer;justify-content:center;text-decoration:none;background:transparent;color:var(--muted);padding:8px 12px;border:1px solid transparent;border-radius:8px}
+#writer a[aria-current=page]{background:#233a3d;color:var(--mint)}
+#writer button:enabled:hover,#writer a:hover{background:#263348;color:white}
+#writer button:disabled{cursor:default;opacity:.45}
+#writer button:focus-visible,#writer a:focus-visible,#writer input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#writer .paper{margin:26px 0 12px;background:var(--panel);border-radius:18px;border:1px solid var(--line)}
+#writer .tools,#writer footer{padding:14px 19px;flex-wrap:wrap}
+#writer .tools{border-bottom:1px solid var(--line);gap:5px}
+#writer .actions{gap:4px}
+#writer .state,#writer footer,#writer .hint,#writer .index{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#writer .state{margin-left:6px}
+#writer .state::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mint);margin-right:8px;vertical-align:2px}
+#writer .state.warning::before{background:#f3be75}
+#writer #copy-output{background:var(--mint);color:#0b2925;padding-inline:16px}
+#writer #copy-output:enabled:hover{background:#9decda;color:#091e1a}
+#writer #page{padding:28px 20px 10px;min-height:clamp(260px,40vh,535px)}
+#writer .block{display:grid;grid-template-columns:39px minmax(0,1fr) 70px;gap:9px;align-items:start;position:relative;padding:10px 7px;border:1px solid transparent;border-radius:11px;margin:0 0 8px}
+#writer .block:hover,#writer .block:focus-within{background:#1b2535}
+#writer .block.target{background:#192c34;border-color:#385e5e}
+#writer .block:focus-within{border-color:#507a79}
+#writer .index{padding-top:7px;font-size:11px;text-align:center;color:var(--soft)}
+#writer .target .index{color:var(--mint)}
+#writer textarea{background:none;border:0;outline:none;width:100%;padding:0;color:var(--text);font:400 18px/1.7 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.01em;resize:none;overflow:hidden;display:block;min-height:32px;caret-color:var(--mint)}
+#writer textarea::placeholder{color:var(--soft)}
+#writer .headline textarea{font-size:clamp(22px,3.6vw,31px);line-height:1.3;letter-spacing:-.03em;font-weight:650}
+#writer .ask{padding:6px 9px;opacity:0;color:var(--mint);border-color:#345853;background:#213a3c;font-size:12px;gap:4px}
+#writer .block:hover .ask,#writer .block:focus-within .ask,#writer .target .ask{opacity:1}
+#writer .ask svg{width:14px;height:14px}
+#writer .add{margin:9px 0 16px 42px;color:var(--mint);font-size:13px}
+#writer footer{border-top:1px solid var(--line);padding-block:15px}
+#writer .hint{text-align:center;margin:17px auto;line-height:1.7}
+#writer .hint strong{color:var(--mint);font-weight:500}
+#writer label{display:flex;align-items:center;gap:6px}
+#writer input{accent-color:var(--mint)}
+#writer .thread .block{border-color:#2e3d53;padding-block:15px;margin-bottom:15px}
+#writer .thread .block.target{border-color:#426e6b}
+#writer .thread .block:not(:last-child)::after{content:"";position:absolute;left:26px;height:16px;width:1px;background:#445569;bottom:-16px}
+#writer [hidden]{display:none!important}
+@media(hover:none){#writer .block .ask{opacity:1}}
+@media(max-width:650px){
+ #writer{padding:22px 12px 175px}
+ #writer header{align-items:start;flex-direction:column}
+ #writer nav{width:100%;margin-top:12px}
+ #writer a{flex:1;padding:8px 4px}
+ #writer .paper{margin-top:16px}
+ #writer #page{padding:15px 6px 5px}
+ #writer .block{padding-inline:4px;gap:4px;grid-template-columns:24px minmax(0,1fr) 52px}
+ #writer .thread .block:not(:last-child)::after{left:16px}
+ #writer .ask{padding-inline:5px}
+ #writer .ask svg{display:none}
+ #writer .tools,#writer footer{padding:10px}
+ #writer .add{margin-left:23px}
+ #writer textarea{font-size:16px}
+}
+</style>
+</head>
+<body>
+<main id="writer">
+<header>
+<div>
+<div class="brand"><svg viewBox="0 0 24 24"><path d="m3 21 5-1L21 7a2.8 2.8 0 0 0-4-4L4 16zM14 6l4 4M4 16l4 4m5 1h8"/></svg>Clay · App Library</div>
+<h1>Write a post</h1>
+</div>
+<nav aria-label="Draft format">
+<a href="#short-post">Short post</a>
+<a href="#long-form">Long form</a>
+<a href="#thread">Thread</a>
+</nav>
+</header>
+<div class="paper">
+<div class="row tools">
+<span class="state" id="save-state">Local draft</span>
+<div class="row actions">
+<button id="undo-edit" title="Undo last edit" disabled><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2"/></svg>Undo</button>
+<button id="copy-output" disabled><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg><span>Copy post</span></button>
+</div>
+</div>
+<div id="page">
+<div id="blocks"></div>
+<button class="add" id="add-block"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg><span>Add paragraph</span></button>
+</div>
+<footer>
+<span id="count">0 words</span>
+<label id="number-option" hidden><input type="checkbox" id="number-posts">Number posts</label>
+<span id="characters">0 characters</span>
+</footer>
+</div>
+<div class="hint" id="writer-hint"></div>
+<div class="hint" id="writer-status" role="status"></div>
+<template id="block-template">
+<div class="block">
+<span class="index" aria-hidden="true"></span>
+<textarea dir="auto" rows="1"></textarea>
+<button class="ask" title="Ask for a change to this paragraph"><svg viewBox="0 0 24 24"><path d="M12 3c.7 6.2 2.8 8.3 9 9-6.2.7-8.3 2.8-9 9-.7-6.2-2.8-8.3-9-9 6.2-.7 8.3-2.8 9-9z"/></svg>Ask</button>
+</div>
+</template>
+</main>
+<script>
+;(() => {
+'use strict'
+const root=document.getElementById('writer')
+const get=id=>root.querySelector('#'+id)
+const blocks=get('blocks')
+const assistant=window.appAssistant
+const modes={'short-post':'Short post','long-form':'Long form',thread:'Thread'}
+const drafts=new Map()
+let mode,draft,proposal,lastInput,copyTimer
+const key=()=> 'clay.write-post.v1.'+mode
+const label=i=>mode==='long-form'&&i===0?'Title':(mode==='thread'?'Post ':'Paragraph ')+(mode==='long-form'?i:i+1)
+const editor=i=>blocks.children[i].querySelector('textarea')
+const status=text=>get('writer-status').textContent=text
+const state=(text,warning=false)=>{
+  get('save-state').textContent=text
+  get('save-state').classList.toggle('warning',warning)
+}
+function load(){
+  const initial={lines:mode==='long-form'?['','']:[''],numbered:false,index:0,history:[],revision:0,saved:null}
+  try{
+    initial.saved=localStorage.getItem(key())
+    if(initial.saved!==null){
+      const data=JSON.parse(initial.saved)
+      if(!Array.isArray(data.lines)||data.lines.length<(mode==='long-form'?2:1)||data.lines.some(line=>typeof line!=='string')) throw Error()
+      initial.lines=data.lines
+      initial.numbered=data.numbered===true
+    }
+  }catch{initial.unavailable=true}
+  return initial
+}
+function save(){
+  if(draft.unavailable) return state('Session only · Copy before closing',true)
+  try{
+    if(draft.saved!==localStorage.getItem(key())){
+      draft.conflict=true
+      return state('Changed in another tab · Copy this draft',true)
+    }
+    const data=JSON.stringify({lines:draft.lines,numbered:draft.numbered})
+    localStorage.setItem(key(),data)
+    draft.saved=data
+    state('Saved locally')
+  }catch{draft.unavailable=true;state('Session only · Copy before closing',true)}
+}
+function output(){
+  const lines=draft.lines.map(line=>line.trim()).filter(Boolean)
+  if(mode==='thread'&&draft.numbered) return lines.map((line,i)=>(i+1)+'/'+lines.length+' '+line).join('\n\n')
+  return lines.join('\n\n')
+}
+function count(){
+  const text=output()
+  const metric=(n,unit)=>n+' '+unit+(n===1?'':'s')
+  const words=metric(text.match(/\S+/gu)?.length||0,'word')
+  get('count').textContent=mode==='thread'?metric(draft.lines.filter(line=>line.trim()).length,'post')+' · '+words:words
+  get('characters').textContent=metric(Array.from(text).length,'character')
+  get('undo-edit').disabled=!draft.history.length
+  get('copy-output').disabled=!text
+  get('copy-output').querySelector('span').textContent=mode==='thread'?'Copy thread':'Copy post'
+  status('')
+}
+function changed(){
+  draft.revision++
+  save()
+  count()
+}
+function record(inputIndex){
+  const now=Date.now()
+  if(inputIndex===undefined||lastInput?.index!==inputIndex||now-lastInput.time>900){
+    draft.history.push({lines:[...draft.lines],index:draft.index,numbered:draft.numbered})
+    if(draft.history.length>60) draft.history.shift()
+  }
+  lastInput=inputIndex===undefined?null:{index:inputIndex,time:now}
+}
+function resize(el){
+  el.style.height='auto'
+  el.style.height=el.scrollHeight+'px'
+}
+function target(i){
+  blocks.children[draft.index]?.classList.remove('target')
+  draft.index=i
+  blocks.children[i].classList.add('target')
+}
+function focus(i,pos){
+  const el=editor(i)
+  el.focus()
+  el.setSelectionRange(pos,pos)
+}
+function split(i,parts){
+  const el=editor(i)
+  const before=el.value.slice(0,el.selectionStart),after=el.value.slice(el.selectionEnd)
+  parts[0]=before+parts[0]
+  const cursor=parts[parts.length-1].length
+  parts[parts.length-1]+=after
+  record()
+  draft.lines.splice(i,1,...parts)
+  draft.index=i+parts.length-1
+  render()
+  focus(draft.index,cursor)
+  changed()
+}
+function keydown(e,i){
+  if(e.isComposing||e.shiftKey||e.altKey||e.metaKey||e.ctrlKey) return
+  const first=mode==='long-form'?1:0
+  if(e.key==='Enter'){
+    e.preventDefault()
+    if(i<first) focus(first,0)
+    else split(i,['',''])
+  }else if(e.key==='Backspace'&&i>first&&!e.target.selectionEnd){
+    e.preventDefault()
+    const cursor=draft.lines[i-1].length
+    record()
+    draft.lines[i-1]+=draft.lines.splice(i,1)[0]
+    draft.index=i-1
+    render()
+    focus(i-1,cursor)
+    changed()
+  }
+}
+function render(){
+  blocks.replaceChildren()
+  draft.lines.forEach((line,i)=>{
+    const row=get('block-template').content.firstElementChild.cloneNode(true)
+    const el=row.querySelector('textarea'),ask=row.querySelector('.ask')
+    const heading=mode==='long-form'&&i===0
+    row.classList.toggle('headline',heading)
+    row.querySelector('.index').textContent=heading?'T':String(i+(mode==='long-form'?0:1)).padStart(2,'0')
+    el.setAttribute('aria-label',label(i))
+    el.value=line
+    el.placeholder=heading?'Give your piece a title':i===0?(mode==='thread'?'Start your thread…':'What’s on your mind?'):mode==='thread'?'Continue the thread…':mode==='long-form'&&i===1?'Start with your opening paragraph…':'Keep writing…'
+    el.onfocus=()=>target(i)
+    el.onkeydown=e=>keydown(e,i)
+    el.oninput=()=>{
+      record(i)
+      draft.lines[i]=el.value
+      resize(el)
+      changed()
+    }
+    el.onpaste=e=>{
+      const pasted=e.clipboardData?.getData('text/plain')
+      if(!pasted||heading) return
+      const parts=pasted.replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/)
+      if(parts.length>1){
+        e.preventDefault()
+        split(i,parts)
+      }
+    }
+    ask.hidden=!assistant
+    ask.setAttribute('aria-label','Ask about '+label(i).toLowerCase())
+    ask.title='Ask about '+label(i).toLowerCase()
+    ask.onclick=()=>{
+      target(i)
+      assistant?.focus()
+    }
+    blocks.append(row)
+  })
+  blocks.querySelectorAll('textarea').forEach(resize)
+  target(draft.index)
+  get('number-posts').checked=draft.numbered
+  count()
+}
+function route(){
+  const hash=location.hash.slice(1)
+  mode=Object.hasOwn(modes,hash)?hash:'short-post'
+  document.title=modes[mode]+' · Write a post'
+  proposal=lastInput=null
+  if(!drafts.has(mode)) drafts.set(mode,load())
+  draft=drafts.get(mode)
+  root.classList.toggle('thread',mode==='thread')
+  get('number-option').hidden=mode!=='thread'
+  get('add-block').querySelector('span').textContent=mode==='thread'?'Add post':'Add paragraph'
+  for(const link of root.querySelectorAll('nav a')) link.setAttribute('aria-current',link.hash==='#'+mode?'page':'false')
+  get('writer-hint').textContent='Enter starts a new '+(mode==='thread'?'post':'paragraph')+'. Shift + Enter adds a line break.'+(assistant?' Hover and choose Ask to revise one block.':'')
+  if(draft.unavailable) state('Session only · Copy before closing',true)
+  else if(draft.conflict) state('Changed in another tab · Copy this draft',true)
+  else state(draft.saved===null?'Local draft':'Saved locally')
+  render()
+}
+get('add-block').onclick=()=>{
+  record()
+  draft.index=draft.lines.push('')-1
+  render()
+  focus(draft.index,0)
+  changed()
+}
+get('number-posts').onchange=e=>{
+  record()
+  draft.numbered=e.target.checked
+  changed()
+}
+function undo(){
+  if(!draft.history.length)return
+  const previous=draft.history.pop()
+  lastInput=null
+  Object.assign(draft,previous)
+  render()
+  focus(draft.index,draft.lines[draft.index].length)
+  changed()
+}
+get('undo-edit').onclick=undo
+root.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&draft.history.length){
+    e.preventDefault()
+    undo()
+  }
+})
+get('copy-output').onclick=async()=>{
+  const text=output()
+  if(!text)return
+  let copied=false
+  try{
+    await navigator.clipboard.writeText(text)
+    copied=true
+  }catch{
+    const el=document.createElement('textarea')
+    el.value=text
+    el.style.cssText='position:fixed;top:0;left:-100vw'
+    root.append(el)
+    el.select()
+    try{copied=document.execCommand('copy')}catch{}
+    el.remove()
+  }
+  clearTimeout(copyTimer)
+  status(copied?'Copied to clipboard.':'Clipboard unavailable. Select the text and copy it manually.')
+  copyTimer=setTimeout(()=>status(''),3800)
+}
+addEventListener('resize',()=>blocks.querySelectorAll('textarea').forEach(resize))
+addEventListener('hashchange',route)
+route()
+assistant?.register({
+  context(){
+    const index=draft.index
+    proposal={draft,index,revision:draft.revision}
+    return {label:modes[mode]+' · '+label(index),text:draft.lines[index]}
+  },
+  apply(replacement){
+    if(!proposal||proposal.draft!==draft||proposal.revision!==draft.revision||proposal.index!==draft.index){
+      throw new Error('The draft or paragraph changed. Select it and ask again.')
+    }
+    if(typeof replacement!=='string'||!replacement.trim()) throw new Error('No replacement text was provided.')
+    const i=proposal.index
+    proposal=null
+    record()
+    const parts=mode==='long-form'&&i===0?[replacement.trim()]:replacement.trim().split(/\n[ \t]*\n+/)
+    draft.lines.splice(i,1,...parts)
+    render()
+    changed()
+    status('Revision applied. Use Undo to restore your text.')
+  }
+})
+})()
+</script>
+</body>
+</html>

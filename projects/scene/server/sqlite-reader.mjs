@@ -21,7 +21,7 @@ const status=oneOf('open','active','blocked','done')
 const kind=oneOf('import','recover','init','size','assign','move','team','start','stop','finish')
 
 // Both SQL identifiers and available files come exclusively from these lists.
-// Exclude private notes, JSON payloads, command IDs, sessions and the PA queue.
+// Exclude private notes, JSON payloads, command IDs, sessions and PA text and leases.
 const company={id:'company',title:'Company',file:['company','company.sqlite'],tables:{
   events:{revision:integer,at_ms:integer,kind},
   jobs:{start_revision:integer,last_revision:integer,worker,project:slug,ticket:slug,
@@ -39,6 +39,11 @@ const stores=[
     settings:{id:integer,revision:integer},
   }},
 ]
+
+const webkitStores=[...stores,{id:'pa',title:'PA queue',file:['pa-queue.sqlite'],tables:{
+  messages:{number:integer,status:oneOf('queued','claimed','played','dismissed'),
+    created:integer,claimed:integer,played:integer,dismissed:integer,attempts:integer},
+}}]
 
 function describe(db,name,fields){
   // Ignore views, virtual tables, generated columns and unexpected types.
@@ -108,12 +113,12 @@ function read(root,store,query,inspectRoster){
   } finally {db.close()}
 }
 
-function lookup(root,url,inspectRoster){
+function lookup(root,url,inspectRoster,allowed){
   if(!url || url.length>512 || url.includes('#') || (url!==path && !url.startsWith(path+'?')))invalid()
   const params=new URLSearchParams(url.slice(path.length))
   if(!params.size){
     const available=[]
-    for(const store of stores){
+    for(const store of allowed){
       try {
         const metadata=read(root,store,null,inspectRoster)
         if(metadata?.tables.length)available.push(metadata)
@@ -127,7 +132,7 @@ function lookup(root,url,inspectRoster){
   const offset=params.get('offset')??'0',limit=params.get('limit')??'50'
   if(!params.get('store') || !params.get('table') || !/^(0|[1-9]\d{0,6})$/.test(offset) ||
     !/^[1-9]\d{0,2}$/.test(limit))invalid()
-  const store=stores.find(item=>item.id===params.get('store'))
+  const store=allowed.find(item=>item.id===params.get('store'))
   if(!store || !Object.hasOwn(store.tables,params.get('table')))unavailable()
   return read(root,store,{table:params.get('table'),offset:Number(offset),limit:Number(limit)},inspectRoster)??unavailable()
 }
@@ -137,7 +142,7 @@ export function sqliteRequest(root,req,res,port,inspectRoster){
     return respond(res,403,{error:'Use the local Company page.'})
   if(req.method!=='GET')return respond(res,405,{error:'Use GET.'})
   try {
-    return respond(res,200,lookup(root,req.url,inspectRoster))
+    return respond(res,200,lookup(root,req.url,inspectRoster,port===5186?webkitStores:stores))
   } catch(error){
     if(error instanceof RequestError)return respond(res,error.code,{error:error.message})
     return respond(res,503,{error:'Table unavailable.'})

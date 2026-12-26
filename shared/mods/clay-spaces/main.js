@@ -33,7 +33,7 @@ function showCompleted() {
 }
 
 export default class ClaySpaces extends View {
-  config = {};
+  config = /** @type {Record<string,any>} */ ({ toolbox: false });
   reading = false;
   launch = "";
   /** @param {unknown} _props @param {import("gpui-kit").AsyncContext} cx */
@@ -175,11 +175,13 @@ export default class ClaySpaces extends View {
     const narrow = width < 185;
     const folder = home() + "/projects";
     const work = localWork(all, agents(), terminals(), this.config, home());
-    const serialized = JSON.stringify(work);
-    if (!checking() && shared("clay.work") !== serialized) setShared("clay.work", serialized);
     const visible = work.grouped ? all.map(s => ({ ...s, active: s.id === work.target })) : all;
-    const buttons = choices(visible, folder, home(), work.tabs.length ? work.source : undefined).map(({ name, space, fixed, selected: active }) => {
-      const purpose = fixed ? (name === "Life" ? "Personal projects and daily work" : "Tools and workflows")
+    const options = choices(visible, folder, home());
+    const selected = options.find(choice => choice.selected && choice.fixed);
+    const serialized = JSON.stringify({ ...work, selected: selected?.space?.id, label: selected?.name });
+    if (!checking() && shared("clay.work") !== serialized) setShared("clay.work", serialized);
+    const buttons = options.map(({ name, space, fixed, selected: active }) => {
+      const purpose = fixed ? (name === "Main" ? "Current projects and tickets" : "Skills, tools and infrastructure for Main")
         + " · ~/projects" : name + " · " + space.folder;
       return h_flex().id("space-" + (space?.id || name)).role("button").aria_selected(active)
         .accessibility_label(name).tooltip(purpose).cursor_pointer()

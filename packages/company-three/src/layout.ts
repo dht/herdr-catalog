@@ -38,6 +38,11 @@ export function cityLayout(projects: number, custom?: readonly CompanySite[]) {
   return {sites, bridges, width, height, radius}
 }
 
+export function milestonePercent(progress: ProjectProgress) {
+  if (!progress.length) return 0
+  return 100 * progress.filter(m => m.status === 'done').length / progress.length
+}
+
 export function projectLabel(title: string, progress?: ProjectProgress) {
   if (!progress) return {count: '', tooltip: title}
   const count = progress.filter(m => m.status === 'done').length + '/' + progress.length

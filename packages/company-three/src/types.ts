@@ -5,6 +5,7 @@ export type CompanyWorker = {
   name: string
   role: string
   template?: string
+  taskTitle?: string
   project: number
   status: string
 }
@@ -39,6 +40,9 @@ export type CompanyCityProps = CompanySelection & CompanyDrops & {
   projects: readonly string[]
   sites?: readonly CompanySite[]
   progress?: readonly ProjectProgress[]
+  progressBars?: boolean
+  workbenches?: boolean
+  onRobotDrop?: (workerId: string, project: number) => void
   onFps?: (fps: number) => void
   paused?: boolean
 }

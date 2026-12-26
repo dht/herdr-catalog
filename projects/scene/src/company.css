@@ -110,3 +110,14 @@ body,h2,p{margin:0}
 .company{padding:0 12px 12px}.co-summary{display:none}.co-head{gap:8px}.co-layout{grid-template-columns:1fr;height:auto}.co-stage{height:clamp(520px,78vh,810px)}
 .company aside{height:560px}.co-overlay{top:8px;left:8px;font-size:10px}.co-projects button,.co-time{padding:10px}.co-projects button{font-size:12px}.co-projects span{font-size:10px}.co-time small{display:none}.co-meta span{display:none}.co-brand{gap:10px}
 }
+.co-overlay .co-sync{padding:5px 8px;font-size:11px;line-height:16px;color:var(--mint)}
+.co-overlay .co-sync[data-offline=true]{color:#ffb5a9}
+.co-site{position:absolute;z-index:7;left:12px;bottom:12px;width:min(320px,calc(100% - 24px));max-height:36%;overflow:auto;padding:12px 14px;background:#0c192df5;color:#eff6ff;border:1px solid #40516b;border-radius:12px;font:12px/1.55 system-ui;overflow-wrap:anywhere}
+.co-site strong{font-size:14px}
+.co-site button{float:right;padding:0 6px;font-size:16px}
+.co-site ul{padding:0;list-style:none;margin:8px 0}
+.co-site small,.co-site li span{font-size:11px;color:#a5b9d1}
+.co-site li span{display:inline-block;min-width:46px;text-transform:capitalize}
+.co-site [data-status=active]{color:#ffbe61}
+.co-site [data-status=blocked]{color:#ff8295}
+.co-site [data-status=done]{color:#77ffb1}

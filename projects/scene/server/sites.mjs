@@ -1,4 +1,5 @@
 import {DatabaseSync} from 'node:sqlite'
+import {createHash} from 'node:crypto'
 import {closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import config from '../company.json' with {type:'json'}
@@ -126,16 +127,24 @@ function importBoard(root,db){
   snapshot(db)
 }
 
-function snapshot(db) {
+function snapshot(db,webkit=false) {
   const context=JSON.parse(db.prepare('SELECT data FROM site_context').get().data)
   const sites=db.prepare('SELECT * FROM sites ORDER BY slot').all()
   const ids=sites.map(s=>s.id)
   if(sites.some((s,i)=>s.slot!==i)||config.projects.some((id,i)=>ids[i]!==id))
     throw Error('Site order changed. Check the project configuration.')
   const board={...context,
-    goals:sites.map(({id,title,metadata})=>({id,title,...JSON.parse(metadata)})),
-    efforts:db.prepare('SELECT effort AS id,title,site AS goal FROM milestones ORDER BY rowid').all(),
-    tickets:db.prepare('SELECT * FROM site_tickets ORDER BY rowid').all().map(({details,...t})=>({...t,...JSON.parse(details)}))}
+    goals:sites.map(({id,title,metadata})=>{
+      const attributes=JSON.parse(metadata)
+      // Imported aliases mask later SQLite title edits in both the city and Gantt.
+      if(webkit)delete attributes.codename
+      return {...attributes,id,title}
+    }),
+    efforts:db.prepare(webkit
+      ? `SELECT m.effort AS id,m.title,m.site AS goal,m.ordinal,m.status FROM milestones m
+         JOIN sites s ON s.id=m.site ORDER BY s.slot,m.ordinal`
+      : 'SELECT effort AS id,title,site AS goal FROM milestones ORDER BY rowid').all(),
+    tickets:db.prepare('SELECT * FROM site_tickets ORDER BY rowid').all().map(({details,...t})=>({...JSON.parse(details),...t}))}
   assertReferences(board)
   const projects=ids.map(id=>{
     const goal=board.goals.find(g=>g.id===id)
@@ -145,13 +154,22 @@ function snapshot(db) {
   const tickets=board.tickets.map(({id,title,doneWhen,effort,status})=>({
     id,title,doneWhen,status,project:ids.indexOf(board.efforts.find(e=>e.id===effort)?.goal)
   })).filter(t=>t.project>=0)
+  if(webkit){
+    const levels=new Map(ids.map(id=>[id,[]]))
+    for(const {goal,title,status} of board.efforts)levels.get(goal).push({title,status})
+    const progress=ids.map(id=>levels.get(id))
+    // Read connections are short-lived. SQLite data_version only compares reads
+    // on one connection, so identify the displayed snapshot by its content.
+    const boardRevision=createHash('sha256').update(JSON.stringify(board)).digest('hex').slice(0,16)
+    return {board,ids,projects,tickets,progress,boardRevision}
+  }
   const levels=db.prepare('SELECT title,status FROM milestones WHERE site=? ORDER BY ordinal')
   const progress=ids.map(id=>levels.all(id))
   return {board,ids,projects,tickets,progress}
 }
 
-export function readSites(root) {
-  return withSites(root,db=>snapshot(db))
+export function readSites(root,{webkit=false}={}) {
+  return withSites(root,db=>snapshot(db,webkit))
 }
 
 function label(value) {

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Clay for Herdr WebKit</title>
+  <desc id="desc">A terracotta vessel curls into a C around a terminal prompt and a four-point spark.</desc>
+  <defs>
+    <path id="tile" d="M363 100H661Q799 100 861 163T924 363V661Q924 799 861 861T661 924H363Q225 924 163 861T100 661V363Q100 225 163 163T363 100Z"/>
+    <radialGradient id="plum" cx=".32" cy="0" r="1.04">
+      <stop stop-color="#53263f"/>
+      <stop offset=".54" stop-color="#321332"/>
+      <stop offset="1" stop-color="#1c0925"/>
+    </radialGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#ffdcce" stop-opacity=".36"/>
+      <stop offset=".45" stop-color="#edb5a4" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#080110" stop-opacity=".6"/>
+    </linearGradient>
+    <linearGradient id="body" x1=".35" y1=".25" x2=".65" y2="1">
+      <stop stop-color="#ff873c"/>
+      <stop offset=".55" stop-color="#ed5c22"/>
+      <stop offset="1" stop-color="#c03417"/>
+    </linearGradient>
+    <linearGradient id="foot" x1="0" y1=".3" x2="1" y2=".55">
+      <stop stop-color="#a3291a"/>
+      <stop offset=".55" stop-color="#bd3618"/>
+      <stop offset="1" stop-color="#83201c"/>
+    </linearGradient>
+    <linearGradient id="neck" x1=".58" y1=".22" x2=".65" y2="1">
+      <stop stop-color="#8f2017"/>
+      <stop offset="1" stop-color="#e94d1b"/>
+    </linearGradient>
+    <linearGradient id="slip" x1=".1" y1=".55" x2=".92" y2=".15">
+      <stop stop-color="#ff984d"/>
+      <stop offset=".36" stop-color="#ffb86f"/>
+      <stop offset="1" stop-color="#ff8c43"/>
+    </linearGradient>
+    <linearGradient id="lip" x1=".25" y1="0" x2=".65" y2="1">
+      <stop stop-color="#ffce88"/>
+      <stop offset="1" stop-color="#ff8b43"/>
+    </linearGradient>
+    <linearGradient id="inside" x1=".43" y1="0" x2=".58" y2="1">
+      <stop stop-color="#65121b"/>
+      <stop offset="1" stop-color="#b0341c"/>
+    </linearGradient>
+    <filter id="shadow" x="-.25" y="-.25" width="1.5" height="1.6">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <path id="pot" d="M319 278H695C658 318 684 331 724 362C751 383 775 412 788 437C803 469 778 494 746 480C701 460 668 446 602 450C503 456 429 511 429 568C429 634 506 683 601 683C692 683 755 627 790 620C823 613 838 640 822 674C763 798 655 848 514 848C330 848 202 714 202 557C202 472 253 405 311 361C354 328 355 314 319 278Z"/>
+    <clipPath id="vessel"><use href="#pot"/></clipPath>
+  </defs>
+
+  <use href="#tile" transform="translate(0 13)" filter="url(#shadow)" fill="#13041b" opacity=".28"/>
+  <use href="#tile" fill="url(#plum)" stroke="url(#edge)" stroke-width="5"/>
+  <use href="#pot" transform="translate(0 16)" filter="url(#shadow)" fill="#0e001b" opacity=".56"/>
+  <use href="#pot" fill="url(#body)"/>
+  <g clip-path="url(#vessel)">
+    <path fill="url(#neck)" d="M193 253H700C648 367 552 363 465 380L169 563Z"/>
+    <path fill="url(#foot)" d="M281 536C273 640 397 757 562 757C692 757 797 702 839 635V868H171V578Z"/>
+    <path fill="url(#slip)" d="M190 533C254 402 438 364 573 364C676 364 748 411 767 493C605 385 320 506 261 642C238 695 260 748 312 792L155 717Z"/>
+  </g>
+
+  <path fill="url(#lip)" d="M300 254C300 205 394 178 507 178S714 205 714 254C714 294 620 313 507 313S300 294 300 254Z"/>
+  <ellipse cx="507" cy="236" rx="148" ry="27" fill="url(#inside)"/>
+  <path id="prompt" fill="none" stroke="#fff3d9" stroke-width="40" stroke-linejoin="round" stroke-linecap="round" d="M522 510L586 564L522 618"/>
+  <path id="spark" transform="translate(19 0)" fill="#fff3d9" d="M685 501Q690 482 695 501C704 541 714 550 753 559Q772 564 753 569C714 578 704 588 695 627Q690 646 685 627C676 588 666 578 627 569Q608 564 627 559C666 550 676 541 685 501Z"/>
+</svg>

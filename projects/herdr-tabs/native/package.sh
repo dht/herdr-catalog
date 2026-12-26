@@ -27,20 +27,26 @@ bin="$app/Contents/MacOS"
 assets="$app/Contents/Resources"
 mkdir -p "$bin" "$assets"
 cp "$release/herdr-app" "$bin/herdr-app"
-cp "$checkout/assets/icons/Herdr.icns" "$checkout/LICENSE" "$checkout/THIRD-PARTY-NOTICES" "$assets/"
+cp "$base/icon/Clay.icns" "$checkout/LICENSE" "$checkout/THIRD-PARTY-NOTICES" "$assets/"
 for helper in godot.py unity.py; do
   cp "$release/$helper" "$assets/$helper"
   ln -s "../Resources/$helper" "$bin/$helper"
   cmp "$release/$helper" "$bin/$helper"
 done
+# Stamp the process at launch so a pending app replacement cannot change the
+# version shown in the running sidebar when its UI reloads.
+host_build=$(shasum -a 256 "$bin/herdr-app" | cut -c 1-6)
+[[ $host_build =~ ^[0-9a-f]{6}$ ]]
 # A native entry point lets Launch Services and direct invocations use exactly
 # the same isolated session as run.sh, including its socket-variable cleanup.
-sed -e 's|^bin="[$]PWD/target/release/herdr-app"$|bin="$PWD/../MacOS/herdr-app"|' \
+sed -e "s/^export HC_SESSION=/export HERDR_WEBKIT_BUILD=$host_build HC_SESSION=/" \
+  -e 's|^bin="[$]PWD/target/release/herdr-app"$|bin="$PWD/../MacOS/herdr-app"|' \
   -e '/^exec /i\
 cd "$HOME"
 ' "$base/run.sh" > "$assets/run-webkit"
 grep -Fxq 'bin="$PWD/../MacOS/herdr-app"' "$assets/run-webkit"
 grep -Fq 'HERDR_APP_NO_UPDATE=1' "$assets/run-webkit"
+grep -Fq "export HERDR_WEBKIT_BUILD=$host_build " "$assets/run-webkit"
 bash -n "$assets/run-webkit"
 chmod 755 "$assets/run-webkit" "$bin/herdr-app"
 clang -O2 -Wall -Werror -x c - -o "$bin/Herdr WebKit" <<'C'
@@ -75,7 +81,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key><string>$identifier</string>
   <key>CFBundleName</key><string>Herdr WebKit</string>
   <key>CFBundleDisplayName</key><string>Herdr WebKit</string>
-  <key>CFBundleIconFile</key><string>Herdr</string>
+  <key>CFBundleIconFile</key><string>Clay</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>

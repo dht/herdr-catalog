@@ -7,6 +7,7 @@ import test from 'node:test'
 import {openCompanyStore} from '../server/company-store.mjs'
 import {updateSettings} from '../server/settings.mjs'
 import {migrateSites} from '../server/sites.mjs'
+import {enqueue,claim} from '../server/pa-queue.mjs'
 import {sqliteRequest} from '../server/sqlite-reader.mjs'
 import {request} from './local-request.mjs'
 
@@ -156,4 +157,22 @@ test('rejects redirected or shared files and directories without leaking paths',
   renameSync(folder,original)
   symlinkSync(original,folder)
   assert.deepEqual(await get(sites),{code:404,error:'Table unavailable.'})
+})
+
+test('WebKit exposes only PA lifecycle fields and never reads a message or lease into the viewer',async t=>{
+  const {root,get}=fixture(t)
+  const at=1900000000000
+  enqueue(root,'Line one.',at)
+  const {id}=claim(root,at+200)
+  const route='store=pa&table=messages'
+  assert.equal((await get(route)).code,404)
+  const webkit=(q='')=>request((req,res)=>sqliteRequest(root,req,res,5186),{
+    url:endpoint+(q?'?'+q:''),headers:{host:'127.0.0.1:5186','x-clay-company':'1'}})
+  assert.equal((await webkit()).stores.find(s=>s.id==='pa').tables[0].count,1)
+  const page=await webkit(route)
+  assert.deepEqual(page.columns.map(c=>c.name),['number','status','created','claimed','played','dismissed','attempts'])
+  assert.deepEqual(page.rows,[[1,'claimed',at,at+200,null,null,1]])
+  assert.ok(!JSON.stringify(page).includes(id))
+  assert.ok(!JSON.stringify(page).includes('Line one.'))
+  assert.equal((await webkit(route+'&column=text')).code,400)
 })

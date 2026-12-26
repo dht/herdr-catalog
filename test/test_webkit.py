@@ -47,7 +47,10 @@ class WebKit(unittest.TestCase):
             self.assertEqual(profile.read(app / "layouts/clay.json"), profile.read(ROOT / "layouts/clay/webkit.json"))
             self.assertTrue((app / "clay-data/company.py").is_file())
             self.assertNotIn("Gantt", [row["title"] for row in profile.read(app / "mods/clay-board/mod.json")["palette"]])
-            mods = {p.parent.name for p in (ROOT / "shared/mods").glob("*/mod.json")}
+            mods = {p.parent.name for base in ("shared", "webkit") for p in (ROOT / base / "mods").glob("*/mod.json")}
+            self.assertIn(str(ROOT.parent / "scratchpad/TODO"), (app / "mods/local-todo/main.js").read_text())
+            self.assertTrue((app / "mods/clay-library/image-tools.html").is_file())
+            self.assertTrue((app / "mods/clay-library/audio-tools.html").is_file())
             self.assertEqual(mods, {p.name for p in (app / "mods").iterdir()})
             for mod in mods:
                 self.assertTrue((app / "mods" / mod / "main.js").is_file())

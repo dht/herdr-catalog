@@ -73,6 +73,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       if(waiting)synth.removeEventListener('voiceschanged',waiting)
       waiting=undefined
       const line=new window.SpeechSynthesisUtterance(text)
+      let started=false
       line.voice=voice
       line.lang=voice.lang
       line.pitch=.83
@@ -81,7 +82,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       line.onend=()=>{
         if(active!==line)return
         active=undefined
-        ended?.(true)
+        ended?.(started)
         if(demoDone)stopDemo()
       }
       // Keep the caption visible if speech was denied or interrupted.
@@ -91,6 +92,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
         ended?.(false)
       }
       line.onstart=()=>{
+        started=true
         // If the operator muted before synthesis began, stop our delayed line.
         if(active!==line && !synth.pending)synth.cancel()
         if(active===line && demoDone){
@@ -212,7 +214,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       cancelSpeech()
     },80_000)
     signal.addEventListener('abort',()=>clearTimeout(deadline),{once:true})
-    let showing=false
+    let showing=false, outstanding=''
     function caption(text:string){
       clearTimeout(clear)
       showing=true
@@ -222,9 +224,11 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       const response=await request({action:'claim'})
       if(!response.ok || signal.aborted)return
       const {message}=await response.json()
-      if(signal.aborted || !message || !available())return
+      if(signal.aborted || !message)return
       const {id,text}=message
       if(typeof id!=='string' || !id || typeof text!=='string' || !text.trim())return
+      outstanding=id
+      if(!available())return
       if(pa?.voice==='elevenlabs'){
         if(!playStream)return
         const context=audio??=new window.AudioContext()
@@ -237,7 +241,8 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
           const approved=await confirm(text,signal,true)
           if(signal.aborted || document.hidden)return
           if(!approved){
-            await request({action:'ack',id})
+            outstanding=''
+            await request({action:'dismiss',id})
             return
           }
           if(!available())return
@@ -256,10 +261,19 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
         })
         if(!played)return
       }
-      if(!signal.aborted && !document.hidden)await request({action:'ack',id})
+      if(!signal.aborted && !document.hidden){
+        outstanding=''
+        await request({action:'played',id})
+      }
     } catch {
-      // Unplayed messages become available again when the lease expires.
+      // A lost response after playback leaves delivery uncertain. Never report
+      // success on a failed or interrupted clip.
     } finally {
+      // Failed playback can retry immediately. An interrupted tab or failed
+      // request falls back to automatic lease expiry.
+      if(outstanding && !signal.aborted && !document.hidden){
+        try {await request({action:'release',id:outstanding})} catch {}
+      }
       clearTimeout(deadline)
       if(claim===controller){
         claim=undefined

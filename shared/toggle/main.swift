@@ -3,9 +3,9 @@ import CoreGraphics
 
 func toggleHerdr() {
     let workspace = NSWorkspace.shared
-    if let active = workspace.frontmostApplication, active.bundleIdentifier == "dev.herdr.app" {
+    if let active = workspace.frontmostApplication, active.bundleIdentifier == "local.herdr.webkit" {
         active.hide()
-    } else if let url = workspace.urlForApplication(withBundleIdentifier: "dev.herdr.app") {
+    } else if let url = workspace.urlForApplication(withBundleIdentifier: "local.herdr.webkit") {
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         workspace.openApplication(at: url, configuration: config)

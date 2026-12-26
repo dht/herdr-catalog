@@ -77,3 +77,13 @@ test('actual Vite configuration keeps read-only tickets and omits the retired wo
   assert.equal(detail.ticket.id,'clay-ui')
   assert.equal(detail.project.id,'clay')
 })
+
+test('WebKit and the default scene server use independent Vite dependency caches', async () => {
+  const {resolveConfig} = await import('vite')
+  const root = fileURLToPath(new URL('../', import.meta.url))
+  const config = server => resolveConfig({root,server,logLevel:'silent'},'serve')
+  const webkit = await config({host:'127.0.0.1',port:5186})
+  const standard = await config({host:'localhost',port:5173})
+  assert.equal(webkit.cacheDir,join(root,'node_modules/.vite-webkit'))
+  assert.equal(standard.cacheDir,join(root,'node_modules/.vite'))
+})

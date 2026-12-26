@@ -10,7 +10,9 @@ The address field accepts HTTP and HTTPS on localhost, 127.0.0.1 or IPv6 loopbac
 
 Run `./native/build.sh` on a network-connected Mac with the Apple command line tools, Rust 1.95.0, Zig 0.16.0 and Git. The full test suite also uses just and Bun. The script checks out [herdr-app at the pinned revision](https://github.com/herdrdev/herdr-app/tree/3178841720b12451d9a09e21ec2a09a6b5279776) with submodules into the catalog’s ignored `herdr-app-webkit/` directory. Pass an unused absolute path to choose a different destination. It checks the patch, adds the native pane host, then builds and tests a separate release. Upstream Herdr defaults remain bundled. Clay and the seven local pane mods live in Catalog. It skips installation and keeps the existing desktop CLI link.
 
-Open [Herdr WebKit.app](native/dist/Herdr%20WebKit.app) or launch with `~/projects/herdr-catalog/herdr-app-webkit/run-webkit`. The launcher sets a separate app home, config, state and core session and disables updates. Use the same launcher with `status` or `ls` to inspect this instance. Keep the normal Herdr application open. Avoid launching the raw executable without isolation.
+The custom bundle uses [Clay.icns](native/icon/Clay.icns). After editing [Clay.svg](native/icon/Clay.svg), run `node native/icon/render.mjs` from this directory with workspace dependencies installed, then run `./native/package.sh` to refresh the icon in the signed app.
+
+Open [Herdr WebKit.app](native/dist/Herdr%20WebKit.app) or launch with `~/projects/herdr-catalog/herdr-app-webkit/run-webkit`. The launcher sets a separate app home, config, state and core session and disables updates. Use the same launcher with `status` or `ls` to inspect this instance. Use only the custom client for Clay. Avoid launching the raw executable without isolation.
 
 The WebKit launcher opens Active Sites once the local Clay workspace is ready. Use **Orchestrator** to return to the pinned session. Use **Command Center** or the building beside **New Web tab** to focus the city. The top-right controls switch between Active Sites, Gantt and the two graphs inside that tab. The command palette still opens generic WebKit, Markdown, Godot and Unity tabs. The Clay views use the catalog server at `127.0.0.1:5186`. The native host checks its control socket and starts the server in the background on demand. A generic WebKit tab still supports entering a trusted local address.
 
@@ -18,11 +20,13 @@ The palette also offers **New Godot tab**, **New Unity tab** and **New Markdown 
 
 ### Clay in the private profile
 
-On a fresh WebKit profile with the regular Clay installation already configured, launch WebKit once, then run `python3 -B native/clay.py` from this directory. Choose **View → Layout → clay** in WebKit. The installer copies the regular layout, saved panel sizes, Clay shortcuts, seven Clay mods and seven local pane mods. It refuses to replace an existing Clay layout. The two clients share the themes and native board. The catalog views use the catalog board and private SQLite file. Tabs, terminals, agent activity and saved panel sizes remain independent.
+For a new Mac, keep the catalog and Scratchpad side by side. From the catalog root run `./build-webkit.sh --build-only` and launch the new WebKit app once to initialize its settings. Run `python3 -B projects/herdr-tabs/native/clay.py` followed by `./build-webkit.sh --install-only`. Choose **View → Layout → clay**. The installer uses the catalog layout, shortcuts and themes, keeps the native board and Inbox in Scratchpad, and leaves the WebKit registry, activity and panel sizes separate.
+
+For the next release, run `./build-webkit.sh` from the catalog root. To update just the sidebars and other UI files, run `./build-webkit.sh --ui-only`. Existing files with unrecognized local edits need review. The installer prints backup locations and keeps current terminals running.
 
 For a profile created with a previous build, run `python3 -B native/clay.py --panes-only` before first launch of the new build. This installs missing pane files and releases the old bundled entries from Herdr’s default-file tracker. It saves a backup of that tracker and preserves existing mods, layouts, keys and edits. This prevents Herdr from deleting unchanged pane files when retiring old defaults. Run it again after any rollback to a build with embedded pane mods.
 
-The host resolves pane identifiers and draws WebKit or a local engine. The catalog supplies palette entries, placeholder views and the Markdown editor. Edit those files in `shared/mods/`. The private profile uses copies, so refresh the changed files there to test a mod without recompiling the host.
+The host resolves pane identifiers and draws WebKit or a local engine. The catalog supplies palette entries, placeholder views and the Markdown editor. Edit WebKit overrides under `webkit/mods/`. Run `pnpm clay` and then `pnpm clay:check` from the catalog to refresh and verify the private profile.
 
 ### Play a Unity Web build
 

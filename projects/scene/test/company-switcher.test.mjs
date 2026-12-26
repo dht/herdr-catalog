@@ -33,3 +33,19 @@ test('every Company panel exposes four named links in this tab and a canonical c
     }
   } finally {dom.window.close()}
 })
+
+test('Work tree is a WebKit Command Center panel with the city still the default',()=>{
+  const query=new URLSearchParams('view=company&panel=tree')
+  assert.equal(companyPanel(query,'5173'),'company')
+  assert.equal(companyPanel(new URLSearchParams(),'5186'),'company')
+  assert.equal(companyPanel(query,'5186'),'tree')
+  assert.equal(companyPanel(new URLSearchParams('view=tree'),'5186'),undefined)
+  assert.equal(companyPanel(new URLSearchParams('view=company&panel=tree&controls=1'),'5186'),undefined)
+  const dom=new JSDOM('',{url:'http://127.0.0.1:5186/'})
+  try{
+    const nav=companySwitcher(dom.window.document,'tree')
+    assert.deepEqual([...nav.querySelectorAll('a')].map(link=>link.title),['Active Sites','Work tree','Gantt','Work graph','Spatial graph'])
+    assert.equal(nav.querySelector('[aria-current=page]').getAttribute('href'),'?view=company&panel=tree')
+    assert.equal(nav.querySelector('a').getAttribute('href'),'?view=company')
+  }finally{dom.window.close()}
+})

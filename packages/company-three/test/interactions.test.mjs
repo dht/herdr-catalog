@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Mesh, BoxGeometry, MeshBasicMaterial, OrthographicCamera } from 'three'
-import { bindCompanyDrops, createCompanyPicker, ticketMime } from '@scratchpad/company-three/interactions'
+import { bindCompanyDrops, bindRobotDrag, createCompanyPicker, ticketMime } from '@scratchpad/company-three/interactions'
 
 test('a ray resolves the nested worker and its deck, ignoring transparent halos', () => {
   const root = new Group(), district = new Group(), actor = new Group()
@@ -149,4 +149,82 @@ test('library drag leaves on cancel, miss, overlay, or invalid input and respect
   disabled.send('drop')
   assert.deepEqual(disabled.targets, [])
   assert.deepEqual(disabled.drops, [])
+})
+
+function robotSurface() {
+  const owner = new EventTarget(), canvas = new EventTarget()
+  const targets = [], drops = [], selections = []
+  let captured, badge
+  const sign = {closest: () => ({dataset: {clayProject:'2'}})}
+  const overlay = {closest: () => null}
+  Object.assign(canvas, {
+    style:{cursor:'default'}, closest: () => null,
+    setPointerCapture: id => { captured = id }, hasPointerCapture: id => id === captured,
+    releasePointerCapture: () => { captured = undefined },
+    parentElement: {contains: el => el === canvas || el === sign},
+    ownerDocument: {
+      defaultView:owner,
+      elementFromPoint: x => x === 75 ? sign : x > 90 ? overlay : canvas,
+      createElement: () => ({style:{},remove(){ badge = undefined }}),
+      body:{appendChild: el => { badge = el }},
+    },
+  })
+  const dispose = bindRobotDrag(canvas, {
+    workers:[{id:'w1',name:'Robot',project:0}],
+    pick: ({clientX:x}) => x < 15 ? {project:0,worker:'w1'} : x < 35 ? {project:0} : {project:1},
+    onTarget: hit => targets.push(hit), onWorker: id => selections.push(id),
+    onRobotDrop: (...args) => drops.push(args),
+  })
+  let orbits = 0
+  canvas.addEventListener('pointerdown', () => orbits++)
+  function send(type, x, pointerId=1) {
+    canvas.dispatchEvent(Object.assign(new Event(type), {pointerId, isPrimary:true, clientX:x, clientY:0, button:0}))
+  }
+  return {send, owner, targets, drops, selections, dispose, orbits:()=>orbits, badge:()=>badge, captured:()=>captured}
+}
+
+test('bot tap selects once, ordinary deck presses still orbit, and drag repicks sign or deck on release', () => {
+  const r = robotSurface()
+  r.send('pointerdown', 20)
+  r.send('pointerup', 20)
+  r.send('pointerdown', 10)
+  r.send('pointerup', 13)
+  r.send('click', 13)
+  assert.deepEqual(r.selections, ['w1'])
+  assert.equal(r.orbits(), 1)
+  r.send('pointerdown', 10)
+  r.send('pointermove', 60)
+  assert.equal(r.captured(), 1)
+  assert.equal(r.badge().textContent, 'Robot')
+  assert.deepEqual(r.targets.at(-1), {project:1})
+  r.send('pointerup', 75, 2)
+  assert.deepEqual(r.drops, [])
+  r.send('pointerup', 75)
+  assert.deepEqual(r.drops, [['w1',2]])
+  assert.equal(r.badge(), undefined)
+  assert.equal(r.captured(), undefined)
+  assert.equal(r.targets.at(-1), null)
+  r.send('pointerdown', 10)
+  r.send('pointermove', 75)
+  r.send('pointerup', 60)
+  assert.deepEqual(r.drops, [['w1',2],['w1',1]])
+  r.dispose()
+})
+
+test('a bot drag never drops onto its own site, overlay or after cancellation and teardown', () => {
+  for (const cause of ['own','overlay','pointercancel','lostpointercapture','blur','Escape','dispose']) {
+    const r = robotSurface()
+    r.send('pointerdown', 10)
+    r.send('pointermove', 60)
+    if (cause === 'Escape') r.owner.dispatchEvent(Object.assign(new Event('keydown'), {key:'Escape'}))
+    else if (cause === 'blur') r.owner.dispatchEvent(new Event('blur'))
+    else if (cause === 'dispose') r.dispose()
+    else if (cause.includes('pointer')) r.send(cause, 60)
+    r.send('pointerup', cause === 'own' ? 25 : cause === 'overlay' ? 99 : 60)
+    assert.equal(r.badge(), undefined)
+    assert.equal(r.captured(), undefined)
+    assert.deepEqual(r.drops, [], cause)
+    assert.deepEqual(r.selections, [], cause)
+    r.dispose()
+  }
 })

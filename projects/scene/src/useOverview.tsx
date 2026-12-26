@@ -19,7 +19,7 @@ export function useOverview(){
         if(request!==controller)return
         // A board edit need not change the roster revision. Avoid rebuilding a
         // settled physics simulation when the projection has not changed.
-        const next=JSON.stringify([data.board,data.assignments])
+        const next=JSON.stringify([data.boardRevision ?? data.board,data.assignments])
         if(next!==previous){previous=next;setOverview(data)}
         setOffline(false)
       }catch{

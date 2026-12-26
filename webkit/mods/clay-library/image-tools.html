@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>Image studio</title>
+<style>
+:root{color-scheme:dark;--bg:#10141e;--panel:#161c28;--line:#2c3546;--fg:#edf2fa;--muted:#a4afc1;--accent:#76dfc4;--ink:#0b2925;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+*{box-sizing:border-box}
+body{margin:0;display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header,.row,.title,nav,button,a,.pair,footer,.swatch{display:flex;align-items:center}
+header,.row,footer{justify-content:space-between;gap:10px}
+header{padding:14px 22px;border-bottom:1px solid var(--line)}
+.title{font-weight:650;letter-spacing:-.45px;font-size:18px;gap:11px}
+.title svg{color:var(--ink);background:var(--accent);border-radius:10px;padding:6px}
+svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+.title svg{width:34px;height:34px}
+button,a,input,select,textarea{font:inherit;color:inherit}
+button,a{cursor:pointer;justify-content:center;gap:7px;white-space:nowrap;text-decoration:none;font-weight:550;font-size:13px;padding:9px 13px}
+button,select,input:not([type=range],[type=color]),textarea{border:1px solid var(--line);background:#1d2533;border-radius:9px}
+button:hover,a:hover{background:#263143;color:white}
+button:disabled{opacity:.55;cursor:progress}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{padding:3px;border:1px solid var(--line);border-radius:11px;background:#0e131c}
+a{color:var(--muted);padding:8px 15px;border-radius:7px}
+a[aria-current=page]{background:#283d43;color:var(--accent)}
+#export{background:var(--accent);color:var(--ink);border-color:transparent;padding:10px 15px}
+#export:hover{background:#96f2da}
+main{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 316px}
+#workspace{display:grid;min-height:0;grid-template-rows:1fr auto;background:radial-gradient(#2b3344 .75px,transparent .9px) 0 0/18px 18px,radial-gradient(ellipse at center,#20293a,#10141e 82%)}
+#viewport{display:grid;place-items:center;position:relative;min-height:0;min-width:0;overflow:hidden}
+#art{position:absolute;box-shadow:0 16px 44px #02040a65,0 0 0 1px #ffffff14;background:repeating-conic-gradient(#272f40 0 25%,#1b2332 0 50%) 0 0/18px 18px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+footer{padding:12px 21px;color:var(--muted);background:var(--bg);border-top:1px solid var(--line);font-size:12px}
+footer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dimensions{flex:none;font-variant-numeric:tabular-nums;color:#ccd6e6}
+aside{background:var(--panel);padding:22px;border-left:1px solid var(--line);overflow:auto;min-height:0}
+h1{margin:0;font-size:20px;letter-spacing:-.5px}
+#reset{background:none;padding:6px;color:var(--muted);border-color:transparent}
+#reset:hover{color:var(--fg)}
+#revision{margin-top:12px}
+#revision button{color:var(--accent);padding:7px 10px;font-size:12px}
+aside.with-assistant{padding-bottom:145px}
+.setting{position:relative}
+.setting+.setting{margin-top:15px}
+.setting .ask-one{position:absolute;right:0;top:-5px;color:var(--accent);font-size:12px;padding:4px 8px;background:none;border:none;opacity:0}
+.setting:hover .ask-one,.setting:focus-within .ask-one,.ask-one[aria-pressed=true]{opacity:1}
+.setting .row output{margin-right:45px}
+@media(hover:none){.setting .ask-one{opacity:1}}
+section,.source{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+label,legend,.caption{display:block;font-weight:550;font-size:13px;line-height:1.4}
+label+label,.group,.pair+.pair,.pair+label{margin-top:15px}
+input:not([type=range],[type=color]),select,textarea{width:100%;padding:10px 11px;margin-top:7px;font-weight:400;background:#101620;font-size:14px}
+textarea{display:block;resize:vertical;min-height:66px}
+input[type=range]{display:block;width:100%;accent-color:var(--accent);margin:10px 0 0;cursor:pointer}
+output{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:500}
+.pair{gap:12px}
+.pair label{flex:1;min-width:0;margin:0}
+p{line-height:1.5;font-size:12px;color:var(--muted);margin:9px 0 0}
+#palettes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:9px}
+.swatch{border-radius:8px;border:1px solid #394557;overflow:hidden;padding:3px;height:35px;gap:0;background:none}
+.swatch[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.swatch i{height:100%;flex:1}
+.swatch i:first-child{border-radius:4px 0 0 4px}
+.swatch i:last-child{border-radius:0 4px 4px 0}
+#colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+#colors label{margin:0;font-size:11px;color:var(--muted);text-align:center}
+input[type=color]{cursor:pointer;display:block;width:100%;height:30px;padding:0;border:0;border-radius:6px;overflow:hidden;background:none;margin-bottom:5px}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid #ffffff25;border-radius:6px}
+#open,#replace{width:100%}
+#replace{margin-top:9px;color:var(--muted)}
+#filename{overflow-wrap:anywhere}
+#cropbox{position:absolute;box-shadow:0 0 0 300vmax #080d19a8;outline:1px solid white;outline-offset:-1px;cursor:move;touch-action:none;background:linear-gradient(90deg,transparent 33.2%,#ffffff7a 33.2% 33.5%,transparent 33.5% 66.5%,#ffffff7a 66.5% 66.8%,transparent 66.8%),linear-gradient(transparent 33.2%,#ffffff7a 33.2% 33.5%,transparent 33.5% 66.5%,#ffffff7a 66.5% 66.8%,transparent 66.8%)}
+#cropbox b{position:absolute;width:17px;height:17px;border:4px solid white}
+#cropbox [data-edge=nw]{top:0;left:0;border-right:none;border-bottom:none;cursor:nwse-resize}
+#cropbox [data-edge=ne]{top:0;right:0;border-left:none;border-bottom:none;cursor:nesw-resize}
+#cropbox [data-edge=sw]{bottom:0;left:0;border-right:none;border-top:none;cursor:nesw-resize}
+#cropbox [data-edge=se]{bottom:0;right:0;border-left:none;border-top:none;cursor:nwse-resize}
+#notice{position:fixed;bottom:52px;left:20px;padding:10px 15px;background:#263848;border:1px solid #4b6071;border-radius:9px;box-shadow:0 5px 24px #0004;max-width:90vw}
+body.dragging #viewport{outline:2px dashed var(--accent);outline-offset:-9px}
+[hidden]{display:none!important}
+@media(max-width:850px){header{padding:12px 14px}a{padding:8px 10px}nav svg{display:none}main{grid-template-columns:minmax(0,1fr) 274px}aside{padding:17px}}
+@media(max-width:700px){body{height:auto}header{flex-wrap:wrap;gap:12px}.title{font-size:16px}nav{order:3;width:100%}a{flex:1;padding:8px 0}main{display:block}#workspace{height:51dvh;min-height:320px}aside{border:0;border-top:1px solid var(--line);padding:18px 22px 35px}footer{padding:10px 14px}}
+</style>
+</head>
+<body>
+<header>
+<div class="title"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 5"/></svg>Image studio</div>
+<nav aria-label="Image tools">
+<a href="#poster"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6m-3 0v8"/></svg>Poster</a>
+<a href="#pattern"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z"/></svg>Pattern</a>
+<a href="#adjust"><svg viewBox="0 0 24 24"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Adjust</a>
+<a href="#crop"><svg viewBox="0 0 24 24"><path d="M6 3v15h15M3 6h15v15"/></svg>Crop</a>
+</nav>
+<button id="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export PNG</button>
+</header>
+<main>
+<div id="workspace">
+<div id="viewport"><div id="art">
+<canvas id="preview" aria-label="Live image preview"></canvas>
+<div id="cropbox" hidden tabindex="0" aria-label="Crop selection. Use arrows to move, Shift for larger steps."><b data-edge="nw"></b><b data-edge="ne"></b><b data-edge="sw"></b><b data-edge="se"></b></div>
+</div></div>
+<footer><span id="status">Local preview</span><span id="dimensions"></span></footer>
+</div>
+<aside aria-label="Image controls">
+<div class="row"><h1 id="tool"></h1><button id="reset"><svg viewBox="0 0 24 24"><path d="M5 5v6h6M5 11a8 8 0 1 1 2 7"/></svg>Reset</button></div>
+<div id="revision" class="row" hidden><button id="ask-settings">Ask about settings</button><button id="undo-settings" hidden>Undo</button></div>
+<div class="source" id="source" hidden>
+<input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" hidden>
+<button id="open"><svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5m-8 0V3m-5 5 5-5 5 5"/></svg>Open image</button>
+<p id="filename"></p>
+<button id="replace" hidden>Use sample instead</button>
+</div>
+<section id="poster">
+<label>Headline<textarea id="headline" rows="2" maxlength="90">Field
+Notes</textarea></label>
+<label>Caption<input id="caption" maxlength="74" value="STUDIES IN FORM   /   01"></label>
+<label>Artwork<select id="artwork"><option value="eclipse">Eclipse</option><option value="ribbon">Ribbon</option><option value="summit">Summit</option></select></label>
+<label>Format<select id="format"><option value="portrait">Portrait · 1080 × 1350</option><option value="square">Square · 1080 × 1080</option><option value="wide">Landscape · 1600 × 900</option></select></label>
+</section>
+<section id="pattern" hidden>
+<label>Motif<select id="motif"><option value="arcs">Quarter circles</option><option value="petals">Petals</option><option value="steps">Steps</option></select></label>
+<div id="density"></div>
+<button id="shuffle" class="group">Shuffle layout</button>
+</section>
+<section id="palette">
+<div class="caption">Palette</div>
+<div id="palettes"></div><div id="colors"></div>
+</section>
+<section id="adjust" hidden><div id="sliders"></div><p>Adjustments carry over to Crop. Export saves a separate PNG.</p></section>
+<section id="crop" hidden>
+<label>Frame<select id="frame"><option value="free">Freeform</option><option value="1">Square · 1:1</option><option value="0.8">Portrait · 4:5</option><option value="1.77777777778">Landscape · 16:9</option><option value="full">Full image</option></select></label>
+<div class="pair group"><label>Left<input type="number" id="x" min="0"></label><label>Top<input type="number" id="y" min="0"></label></div>
+<div class="pair"><label>Width<input type="number" id="w" min="1"></label><label>Height<input type="number" id="h" min="1"></label></div>
+<p>Drag the frame to move it or pull a corner to resize. Values are in pixels. Crop only applies to exports from this view.</p>
+</section>
+</aside>
+</main>
+<div id="notice" role="status" hidden></div>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
+const TAU=2*Math.PI
+const presets=[
+  ['#f5f1dc','#102d36','#f15d36','#62c8ae'],
+  ['#232141','#faf0d0','#fd9783','#a8a0fb'],
+  ['#e8f0ff','#152247','#4562df','#edaf37'],
+  ['#f6cfde','#541d39','#d93767','#fff4d8']
+]
+const tools={poster:'Poster',pattern:'Pattern',adjust:'Adjust',crop:'Crop'}
+let revision=0,proposal,undoSettings,setting=null
+let mode='poster', colors=[...presets[0]], seed=11, source, sample, crop, selection, noticeTimer
+const preview=$('preview'), box=$('cropbox')
+function notice(message) {
+  $('notice').textContent=message
+  $('notice').hidden=false
+  clearTimeout(noticeTimer)
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,4000)
+}
+function surface(w,h) {
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  return c
+}
+function disk(ctx,x,y,r,ink) {
+  ctx.fillStyle=ink
+  ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()
+}
+function rect(ctx,x,y,w,h,ink) {
+  ctx.fillStyle=ink;ctx.fillRect(x,y,w,h)
+}
+function random(start) {
+  return ()=>{start=(Math.imul(start,1664525)+1013904223)>>>0;return start/4294967296}
+}
+function poster(ctx,w,h) {
+  const [paper,ink,pop,accent]=colors,wide=w>h
+  rect(ctx,0,0,w,h,paper)
+  ctx.save()
+  if(wide) ctx.translate(w*.48,0)
+  const rw=wide?w*.52:w, rh=wide?h:h*.61
+  ctx.beginPath();ctx.rect(0,0,rw,rh);ctx.clip()
+  const r=Math.min(rw,rh)*.385, cx=rw*.52,cy=rh*.51
+  if($('artwork').value==='eclipse') {
+    ctx.translate(cx,cy)
+    disk(ctx,.24*r,-.12*r,r,pop)
+    ctx.rotate(-.38)
+    disk(ctx,-.73*r,.23*r,.6*r,accent)
+    ctx.strokeStyle=ink;ctx.lineWidth=.016*r
+    for(let i=0;i<13;i++) {
+      ctx.beginPath()
+      ctx.ellipse(0,0,r*(1.23+.047*i),r*(.13+.044*i),0,0,TAU)
+      ctx.stroke()
+    }
+    disk(ctx,r*1.18,-.45*r,.15*r,ink)
+    disk(ctx,-r*1.35,-.54*r,.054*r,pop)
+  } else if($('artwork').value==='ribbon') {
+    ctx.translate(cx,cy);ctx.rotate(-.26)
+    for(let i=0;i<14;i++) {
+      ctx.strokeStyle=[ink,accent,pop][Math.floor(i/5)]
+      ctx.lineWidth=r*.076
+      const y=(i-6)*r*.088
+      ctx.beginPath();ctx.moveTo(-1.6*r,y)
+      ctx.bezierCurveTo(-.4*r,y-2.8*r,.4*r,y+2.8*r,1.6*r,y);ctx.stroke()
+    }
+  } else {
+    disk(ctx,cx+r*.42,cy-r*.4,r*.64,pop)
+    for(let i=0;i<3;i++) {
+      ctx.beginPath();ctx.moveTo(rw*.05,rh*.94)
+      ctx.lineTo(rw*(.32+i*.19),rh*(.22+i*.2))
+      ctx.lineTo(rw*.95,rh*.94);ctx.fillStyle=[ink,accent,pop][i];ctx.fill()
+    }
+  }
+  ctx.restore()
+  const x=w*.061, max=wide?w*.42:w-2*x
+  const lines=$('headline').value.split('\n').slice(0,5)
+  function font(px,weight=750) {ctx.font=weight+' '+px+'px -apple-system, Helvetica, Arial, sans-serif'}
+  const size=Math.min((wide ? .56 : .295)*h/lines.length,h*.235)
+  font(size)
+  const scale=Math.min(1,max/Math.max(1,...lines.map(line=>ctx.measureText(line).width)))
+  const step=size*scale
+  ctx.fillStyle=ink;ctx.textBaseline='alphabetic'
+  font(step)
+  lines.forEach((line,i)=>ctx.fillText(line,x,h*(wide ? .77 : .904)-(lines.length-1-i)*step*.96,max))
+  rect(ctx,x,.93*h,max,Math.max(2,h*.002),ink)
+  font(.019*h,600)
+  ctx.fillText($('caption').value,x,h*.968,max)
+}
+function pattern(ctx,w) {
+  const n=Number($('tiles').value),side=w/n,rand=random(seed)
+  rect(ctx,0,0,w,w,colors[0])
+  for(let row=0;row<n;row++) for(let col=0;col<n;col++) {
+    ctx.save();ctx.translate(side*(col+.5),side*(row+.5));ctx.rotate(Math.floor(rand()*4)*TAU/4)
+    const a=Math.floor(rand()*4),b=(a+1+Math.floor(rand()*3))%4
+    ctx.translate(-side/2,-side/2);ctx.scale(side,side)
+    rect(ctx,0,0,1.002,1.002,colors[a])
+    ctx.fillStyle=colors[b];ctx.beginPath()
+    if($('motif').value==='arcs') {
+      ctx.moveTo(0,0);ctx.arc(0,0,1,0,TAU/4);ctx.fill()
+      ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,.5,0,TAU/4);ctx.fillStyle=colors[a];ctx.fill()
+    } else if($('motif').value==='petals') {
+      ctx.arc(0,0,1,0,TAU/4);ctx.arc(1,1,1,TAU/2,TAU*.75);ctx.fill()
+    } else for(let i=0;i<4;i++) ctx.fillRect(i*.25,0,.251,1-i*.25)
+    ctx.restore()
+  }
+}
+function landscape() {
+  const c=surface(1600,1200),g=c.getContext('2d'),rand=random(41)
+  const sky=g.createLinearGradient(0,0,0,840)
+  sky.addColorStop(0,'#183951');sky.addColorStop(.46,'#d87976');sky.addColorStop(1,'#ffce85')
+  rect(g,0,0,1600,840,sky)
+  for(let i=0;i<120;i++) disk(g,rand()*1600,rand()*360,rand()*1.9,'#ffefd999')
+  disk(g,994,530,196,'#ffefaf')
+  for(let i=0;i<4;i++){
+    g.beginPath();g.moveTo(0,850)
+    for(let x=0;x<=1600;x+=8){
+      const y=480+i*89+80*Math.sin(x/290+i*1.3)+50*Math.sin(x/126+i)+15*Math.cos(x/36)+12*rand()
+      g.lineTo(x,y)
+    }
+    g.lineTo(1600,850)
+    g.fillStyle=['#ac586a','#7e4262','#44395e','#242d50'][i];g.fill()
+  }
+  const sea=g.createLinearGradient(0,825,0,1200)
+  sea.addColorStop(0,'#ffa181');sea.addColorStop(1,'#284369')
+  rect(g,0,825,1600,375,sea)
+  for(let i=0;i<1200;i++){
+    const x=rand()*1600,y=825+375*rand()
+    rect(g,x,y,10+rand()*100,1+rand()*4,Math.abs(x-976)<(100+rand()*96)?'#ffecab94':'#ffe6b92d')
+  }
+  g.fillStyle='#182443';g.beginPath();g.moveTo(458,1010);g.lineTo(650,1010)
+  g.lineTo(620,1034);g.lineTo(486,1034);g.fill()
+  g.beginPath();g.moveTo(550,810);g.lineTo(550,1000);g.lineTo(465,1000);g.fill()
+  g.beginPath();g.moveTo(558,856);g.lineTo(630,1000);g.lineTo(558,1000);g.fillStyle='#fff1c2';g.fill()
+  return c
+}
+function slider(parent,id,label,min,max,value) {
+  const l=document.createElement('label')
+  l.className='group'
+  l.innerHTML='<span class="row">'+label+'<output id="'+id+'-value"></output></span><input id="'+id+'" type="range" min="'+min+'" max="'+max+'" value="'+value+'">'
+  $(parent).append(l)
+}
+slider('density','tiles','Tiles per side',2,18,6)
+const adjustments=['brightness','contrast','saturation','warmth']
+for(const id of adjustments) slider('sliders',id,id[0].toUpperCase()+id.slice(1),-100,100,0)
+
+function adjustPixels(pixels,brightness,contrast,saturation,warmth) {
+  const offset=brightness*1.8, factor=2**(contrast/70), sat=1+saturation/100, temp=warmth*.74
+  const shift=128*(1-factor)+offset
+  for(let i=0;i<pixels.length;i+=4) {
+    const r=pixels[i],g=pixels[i+1],b=pixels[i+2],gray=r*.2126+g*.7152+b*.0722
+    const base=gray*(1-sat)*factor+shift,boost=sat*factor
+    pixels[i]=base+r*boost+temp
+    pixels[i+1]=base+g*boost
+    pixels[i+2]=base+b*boost-temp
+  }
+}
+function edit(canvas,region,maxSide) {
+  const k=Math.min(1,maxSide/Math.max(region.w,region.h))
+  canvas.width=Math.max(1,Math.round(region.w*k));canvas.height=Math.max(1,Math.round(region.h*k))
+  const g=canvas.getContext('2d',{willReadFrequently:true})
+  g.drawImage(source,region.x,region.y,region.w,region.h,0,0,canvas.width,canvas.height)
+  const values=adjustments.map(id=>Number($(id).value))
+  if(values.some(Boolean)) {
+    const data=g.getImageData(0,0,canvas.width,canvas.height)
+    adjustPixels(data.data,...values);g.putImageData(data,0,0)
+  }
+}
+function full() {return {x:0,y:0,w:source.width,h:source.height}}
+function applyCrop(next,update=true) {
+  settingsChanged()
+  const {width,height}=source
+  const x=clamp(Math.round(next.x),0,width-1),y=clamp(Math.round(next.y),0,height-1)
+  crop={x,y,w:clamp(Math.round(next.w),1,width-x),h:clamp(Math.round(next.h),1,height-y)}
+  const max={x:width-1,y:height-1,w:width-x,h:height-y}
+  for(const key of ['x','y','w','h']) {
+    if(update || document.activeElement!==$(key)) $(key).value=crop[key]
+    $(key).max=max[key]
+  }
+  Object.assign(box.style,{left:100*x/width+'%',top:100*y/height+'%',width:100*crop.w/width+'%',height:100*crop.h/height+'%'})
+  if(mode==='crop') dimensions(crop.w,crop.h)
+}
+function frame(kind) {
+  const all=full()
+  if(kind==='full') return applyCrop(all)
+  const ratio=kind==='free'?all.w/all.h:Number(kind)
+  const w=Math.min(all.w,all.h*ratio)*(kind==='free' ? .8 : 1),h=w/ratio
+  applyCrop({x:(all.w-w)/2,y:(all.h-h)/2,w,h})
+}
+function move(start,dx,dy) {
+  return {...start,x:clamp(start.x+dx,0,source.width-start.w),y:clamp(start.y+dy,0,source.height-start.h)}
+}
+box.onpointerdown=e=>{
+  if(e.button!==0 || selection) return
+  e.preventDefault()
+  box.focus({preventScroll:true})
+  box.setPointerCapture(e.pointerId)
+  selection={start:crop,id:e.pointerId,edge:e.target.dataset.edge,x:e.clientX,y:e.clientY,bounds:$('art').getBoundingClientRect()}
+}
+box.onpointermove=e=>{
+  if(!selection || selection.id!==e.pointerId) return
+  const {start,edge,x,y,bounds}=selection
+  const dx=Math.round((e.clientX-x)*source.width/bounds.width),dy=Math.round((e.clientY-y)*source.height/bounds.height)
+  if(!edge) return applyCrop(move(start,dx,dy))
+  $('frame').value='free'
+  const west=edge.includes('w'),north=edge.includes('n')
+  const right=start.x+start.w,bottom=start.y+start.h
+  const left=west?clamp(start.x+dx,0,right-1):start.x
+  const top=north?clamp(start.y+dy,0,bottom-1):start.y
+  applyCrop({x:left,y:top,w:(west?right:right+dx)-left,h:(north?bottom:bottom+dy)-top})
+}
+box.onlostpointercapture=()=>{selection=null}
+box.onkeydown=e=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+  if(!delta) return
+  e.preventDefault()
+  const scale=e.shiftKey?10:1
+  applyCrop(move(crop,delta[0]*scale,delta[1]*scale))
+}
+for(const key of ['x','y','w','h']){
+  $(key).oninput=()=>{
+    if(!Number.isFinite($(key).valueAsNumber))return
+    $('frame').value='free'
+    applyCrop({...crop,[key]:$(key).valueAsNumber},false)
+  }
+  $(key).onchange=()=>applyCrop(crop)
+}
+$('frame').onchange=()=>frame($('frame').value)
+function dimensions(w,h) {
+  $('dimensions').textContent=w+' × '+h+' px'
+}
+function fit() {
+  const v=$('viewport'),gap=v.clientWidth<500?32:72
+  const ratio=Math.max(.01,Math.min((v.clientWidth-gap)/preview.width,(v.clientHeight-gap)/preview.height))
+  $('art').style.width=preview.width*ratio+'px'
+  $('art').style.height=preview.height*ratio+'px'
+}
+function render() {
+  settingsChanged()
+  const editing=mode==='adjust'||mode==='crop'
+  for(const id of [...adjustments,'tiles']) $(id+'-value').textContent=$(id).value
+  box.hidden=mode!=='crop'
+  if(editing) {
+    if(!source) {
+      source=sample=landscape()
+      frame('free')
+    }
+    $('filename').textContent=source===sample?'Sample artwork · Drop a photo here or choose a file.':sourceName
+    $('replace').hidden=source===sample
+    edit(preview,full(),1600)
+    const region=mode==='crop'?crop:full()
+    dimensions(region.w,region.h)
+  } else {
+    const formats={portrait:[1080,1350],square:[1080,1080],wide:[1600,900]}
+    const [w,h]=mode==='pattern'?[1440,1440]:formats[$('format').value]
+    preview.width=w;preview.height=h
+    const g=preview.getContext('2d')
+    if(mode==='poster') poster(g,w,h)
+    else pattern(g,w)
+    dimensions(w,h)
+  }
+  $('status').textContent=editing?(source===sample?'Sample artwork':sourceName):'Live preview'
+  fit()
+}
+function route() {
+  chooseSetting(null)
+  const key=location.hash.slice(1)
+  mode=Object.hasOwn(tools,key)?key:'poster'
+  const create=mode==='poster'||mode==='pattern'
+  document.title=tools[mode]+' · Image studio'
+  $('tool').textContent=tools[mode]
+  for(const id of Object.keys(tools)) $(id).hidden=id!==mode
+  for(const link of document.querySelectorAll('nav a')) link.setAttribute('aria-current',link.hash==='#'+mode?'page':'false')
+  $('palette').hidden=!create
+  $('source').hidden=create
+  selection=null
+  render()
+}
+function palette() {
+  document.querySelectorAll('.swatch').forEach((button,i)=>button.setAttribute('aria-pressed',presets[i].every((color,j)=>color===colors[j])))
+  colors.forEach((c,i)=>$('color'+i).value=c)
+}
+presets.forEach((preset,i)=>{
+  const b=document.createElement('button')
+  b.className='swatch'
+  b.title=['Citrus','Dusk','Marine','Bloom'][i]
+  b.setAttribute('aria-label',b.title+' palette')
+  b.innerHTML=preset.map(c=>'<i style="background:'+c+'"></i>').join('')
+  b.onclick=()=>{colors=[...preset];palette();render()}
+  $('palettes').append(b)
+  const l=document.createElement('label')
+  l.innerHTML='<input type="color" id="color'+i+'">'+['Paper','Ink','Primary','Accent'][i]
+  $('colors').append(l)
+  $('color'+i).oninput=e=>{colors[i]=e.target.value;palette();render()}
+})
+function clearAdjustments() {
+  for(const id of adjustments) $(id).value=0
+}
+$('reset').onclick=()=>{
+  if(mode==='adjust') clearAdjustments()
+  if(mode==='crop') {$('frame').value='full';frame('full')}
+  if(mode==='poster'||mode==='pattern') {
+    colors=[...presets[0]];palette()
+    if(mode==='pattern') {seed=11;$('tiles').value=6;$('motif').value='arcs'}
+    else {
+      for(const id of ['headline','caption']) $(id).value=$(id).defaultValue
+      $('format').value='portrait';$('artwork').value='eclipse'
+    }
+  }
+  render()
+}
+$('shuffle').onclick=()=>{seed++;render()}
+for(const id of ['headline','caption','artwork','format','motif','tiles',...adjustments]) $(id).oninput=render
+let sourceName='',loadId=0
+function loadImage(image,name) {
+  source=image;sourceName=name
+  clearAdjustments()
+  $('frame').value='free';frame('free')
+  if(mode!=='crop'&&mode!=='adjust') location.hash='adjust'
+  else render()
+}
+async function openFile(file) {
+  if(!file)return
+  if(!/^image\/(jpeg|png|gif|webp|avif)$/i.test(file.type)) return notice('Choose a PNG, JPEG, GIF, WebP or AVIF image.')
+  const id=++loadId,url=URL.createObjectURL(file)
+  try {
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    if(id!==loadId) return
+    const w=img.naturalWidth,h=img.naturalHeight
+    if(w*h>16777216 || Math.max(w,h)>8192) return notice('Choose an image up to 16 megapixels and 8192 px per side.')
+    loadImage(img,file.name)
+  } catch {notice('This image could not be opened. Try another file.')}
+  finally {URL.revokeObjectURL(url)}
+}
+$('open').onclick=()=>$('file').click()
+$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''}
+$('replace').onclick=()=>{loadId++;loadImage(sample??=landscape(),'')}
+document.ondragover=e=>{e.preventDefault();document.body.classList.add('dragging')}
+document.ondragleave=e=>{if(!e.relatedTarget) document.body.classList.remove('dragging')}
+document.ondrop=e=>{
+  e.preventDefault();document.body.classList.remove('dragging');openFile(e.dataTransfer.files[0])
+}
+$('export').onclick=()=>{
+  const btn=$('export'),name='clay-'+mode+'.png'
+  btn.disabled=true
+  let out=preview
+  try {
+    if(mode==='adjust'||mode==='crop') {
+      out=surface(1,1)
+      edit(out,mode==='crop'?crop:full(),Infinity)
+    }
+    out.toBlob(blob=>{
+      btn.disabled=false
+      if(out!==preview) out.width=out.height=1
+      if(!blob) return notice('The image was too large to export.')
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(blob);link.download=name
+      document.body.append(link);link.click();link.remove()
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+    },'image/png')
+  } catch {btn.disabled=false;notice('Could not export. Try a smaller image.')}
+}
+function settingsChanged(){
+  revision++
+  undoSettings=null
+  $('undo-settings').hidden=true
+}
+function settings(){
+  if(mode==='poster')return {
+    headline:$('headline').value,caption:$('caption').value,artwork:$('artwork').value,
+    format:$('format').value,colors:[...colors]
+  }
+  if(mode==='pattern')return {motif:$('motif').value,tiles:Number($('tiles').value),seed,colors:[...colors]}
+  if(mode==='adjust')return Object.fromEntries(adjustments.map(id=>[id,Number($(id).value)]))
+  return {...crop}
+}
+function instructions(){
+  if(mode==='poster')return 'headline up to 90 characters and 5 lines, caption up to 74 on one line, artwork eclipse/ribbon/summit, format portrait/square/wide, colors [paper,ink,primary,accent] as #RRGGBB'
+  if(mode==='pattern')return 'motif arcs/petals/steps, tiles integer 2–18, seed integer 0–4294967295, colors array of four #RRGGBB'
+  if(mode==='adjust')return 'brightness, contrast, saturation, warmth as integers from -100 to 100'
+  return 'x,y,w,h integer pixels inside '+source.width+' × '+source.height+', origin top left'
+}
+function chooseSetting(id){
+  setting=id
+  for(const btn of document.querySelectorAll('.ask-one'))btn.setAttribute('aria-pressed',String(id===btn.dataset.key))
+}
+function addSettingTarget(el,id,assistant){
+  const row=document.createElement('div')
+  row.className='setting'
+  el.replaceWith(row)
+  const btn=document.createElement('button')
+  btn.className='ask-one';btn.dataset.key=id;btn.textContent='Ask'
+  btn.setAttribute('aria-label','Ask about '+id)
+  btn.onclick=()=>{chooseSetting(id);assistant.focus()}
+  row.append(el,btn)
+  el.addEventListener('focusin',()=>chooseSetting(id))
+}
+function validatedSettings(text){
+  let data
+  try{data=JSON.parse(text)}catch{throw Error('Expected a JSON object with image settings.')}
+  const current=settings()
+  if(!data||Array.isArray(data)||typeof data!=='object'||!Object.keys(data).length
+    ||Object.keys(data).some(key=>!Object.hasOwn(current,key)||(setting&&key!==setting)))throw Error('Unexpected setting. Request settings for '+tools[mode]+'.')
+  const next={...current,...data}
+  const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
+  if(mode==='poster'||mode==='pattern'){
+    if(!Array.isArray(next.colors)||next.colors.length!==4||!next.colors.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))throw Error('Use four #RRGGBB colors.')
+    if(mode==='poster'){
+      if(typeof next.headline!=='string'||next.headline.length>90||next.headline.split(/\r?\n/).length>5
+        ||typeof next.caption!=='string'||next.caption.length>74||/[\r\n]/.test(next.caption)
+        ||!['eclipse','ribbon','summit'].includes(next.artwork)||!['portrait','square','wide'].includes(next.format))throw Error('Check poster text length, artwork and format.')
+    }else if(!['arcs','petals','steps'].includes(next.motif)||!integer(next.tiles,2,18)||!integer(next.seed,0,4294967295))throw Error('Check pattern motif, tiles and seed.')
+  }else if(mode==='adjust'){
+    if(!adjustments.every(id=>integer(next[id],-100,100)))throw Error('Adjustments must be integers between -100 and 100.')
+  }else if(!integer(next.x,0,source.width-1)||!integer(next.y,0,source.height-1)
+    ||!integer(next.w,1,source.width-next.x)||!integer(next.h,1,source.height-next.y))throw Error('The crop must stay inside the original image.')
+  return next
+}
+function setSettings(next,frameValue='free'){
+  if(mode==='crop'){
+    $('frame').value=frameValue
+    applyCrop(next)
+    return
+  }
+  for(const [id,value] of Object.entries(next)){
+    if(id==='colors'){colors=value;palette()}
+    else if(id==='seed')seed=value
+    else $(id).value=value
+  }
+  render()
+}
+function registerAssistant(assistant){
+  if(!assistant)return
+  $('revision').hidden=false
+  $('revision').closest('aside').classList.add('with-assistant')
+  for(const id of ['headline','caption','artwork','format','motif','tiles',...adjustments]){
+    addSettingTarget($(id).closest('label'),id,assistant)
+  }
+  addSettingTarget($('palette').querySelector('.caption'),'colors',assistant)
+  $('colors').addEventListener('focusin',()=>chooseSetting('colors'))
+  $('ask-settings').onclick=()=>{chooseSetting(null);assistant.focus()}
+  $('undo-settings').onclick=()=>{
+    if(undoSettings)setSettings(undoSettings.value,undoSettings.frame)
+  }
+  assistant.register({
+    context(){
+      proposal={revision,mode,setting}
+      const all=settings()
+      const selection=setting?{[setting]:all[setting]}:all
+      return {label:tools[mode]+' · Return JSON for '+(setting||'these settings')+' only. '+instructions(),text:JSON.stringify(selection)}
+    },
+    apply(text){
+      if(!proposal||proposal.mode!==mode||proposal.revision!==revision||proposal.setting!==setting)throw Error('Settings changed. Ask again for the current image.')
+      const next=validatedSettings(text)
+      const before={value:settings(),frame:$('frame').value}
+      proposal=null
+      setSettings(next)
+      undoSettings=before
+      $('undo-settings').hidden=false
+    }
+  })
+}
+window.addEventListener('hashchange',route)
+new ResizeObserver(fit).observe($('viewport'))
+palette()
+route()
+registerAssistant(window.appAssistant)
+</script>
+</body>
+</html>

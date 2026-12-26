@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob: data:">
+<title>Clay audio</title>
+<style>
+:root{color-scheme:dark;--bg:#10141e;--panel:#171e2c;--line:#313c50;--ink:#f1f5fb;--muted:#a6b2c6;--mint:#76dfc4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{width:min(920px,94%);margin:clamp(18px,7vh,80px) auto 24px}
+header,.row,nav,.brand,label{display:flex;align-items:center;gap:10px}
+header,.row,label{justify-content:space-between}
+.brand{font-weight:600;color:var(--muted);font-size:12px}
+.logo{display:flex;gap:3px;height:26px;align-items:center}
+.logo i{height:10px;width:3px;background:var(--mint);border-radius:3px}
+.logo i:nth-child(2){height:24px}.logo i:nth-child(3){height:16px}
+h1{margin:8px 0 0;letter-spacing:-.035em;font-size:clamp(24px,4vw,36px);line-height:1.2}
+nav{background:#0b101a;border-radius:12px;padding:4px;gap:4px;border:1px solid var(--line);align-self:flex-end}
+button,select,textarea{font:inherit;color:inherit;background:#20293a;border:1px solid var(--line);border-radius:9px;padding:10px 15px}
+button,select{cursor:pointer;font-weight:550}
+button:hover:not(:disabled){border-color:var(--mint)}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+nav button{font-size:13px;background:none;padding:7px 14px;border-color:transparent;color:var(--muted)}
+nav button[aria-pressed=true]{background:#233a3d;color:var(--mint)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,34%);gap:16px;margin:26px 0 12px}
+section{background:var(--panel);padding:clamp(15px,2.5vw,24px);border:1px solid var(--line);border-radius:18px;min-width:0}
+h2{font-size:15px;margin:0;font-weight:600}
+.preview,.settings{display:flex;flex-direction:column;gap:18px}
+#screen{position:relative;display:flex;flex:1;min-height:192px}
+canvas,textarea{display:block;width:100%;border-radius:12px;background:#0e1521;border:1px solid var(--line)}
+canvas{position:absolute;inset:0;height:100%}
+textarea{resize:vertical;min-height:192px;line-height:1.65;padding:16px;font-size:16px}
+select{width:100%;min-width:0;text-overflow:ellipsis;margin-top:8px}
+output,.stat{font-variant-numeric:tabular-nums;color:var(--mint);font-size:13px}
+input{accent-color:var(--mint);width:100%;margin:10px 0 0;cursor:pointer}
+#play{background:var(--mint);color:#102420;border-color:transparent;min-width:116px}
+#play:enabled:hover{background:#9aeed8}
+#export{margin-left:auto}
+#reset{color:var(--mint);font-size:12px;background:none;border:0;padding:3px 5px}
+#reset:hover{text-decoration:underline}
+#presets{display:flex;flex-wrap:wrap;gap:6px}
+#presets button,#undo,.ask{font-size:12px;padding:5px 10px}
+#presets button[aria-pressed=true]{color:var(--mint);border-color:#4a9f94;background:#20393c}
+#time{color:var(--muted);font:12px ui-monospace,monospace;margin-top:-12px}
+#sound-tools{gap:6px;flex-wrap:wrap}
+.ask{background:transparent;color:var(--mint);padding:3px 7px}
+.target{position:relative}
+.target:has(.ask) label{padding-right:48px}
+.target .ask{position:absolute;right:0;top:-3px;opacity:.6}
+.target:hover .ask,.target:focus-within .ask,.ask[aria-pressed=true]{opacity:1;border-color:var(--mint)}
+#takes,#paid{display:grid;gap:8px}
+#paid{padding-top:14px;border-top:1px solid var(--line)}
+#paid small,#takes small,dialog p{color:var(--muted);overflow-wrap:anywhere}
+#takes audio{width:100%;height:36px}
+#paid .row,#voice-tools{flex-wrap:wrap}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(480px,94vw);padding:22px}
+dialog::backdrop{background:#060b16bf}
+#review-text{max-height:28vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#0e1521;padding:12px;border-radius:8px}
+#approve{background:var(--mint);color:#102420}
+footer{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:660px){.grid{grid-template-columns:1fr;gap:12px;margin-top:16px}header{align-items:flex-start;flex-direction:column;gap:15px}nav{align-self:stretch}nav button{flex:1}.preview,.settings{gap:14px}#screen,textarea{min-height:150px}button{padding:10px}#play{min-width:94px}}
+</style>
+<main>
+<header>
+<div><div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Clay · App Library</div>
+<h1 id="title"></h1></div>
+<nav aria-label="Format"><button id="first"></button><button id="second"></button></nav>
+</header>
+<div class="grid">
+<section class="preview">
+<div class="row"><h2 id="heading"></h2><span id="stat" class="stat"></span></div>
+<div id="voice-tools" class="row" hidden><button class="ask" id="ask-script">Ask about script</button><button class="ask" id="undo-script" disabled>Undo edit</button></div>
+<div id="presets" role="group" aria-label="Sound presets" hidden></div>
+<div id="screen"><canvas id="wave" aria-label="Waveform preview"></canvas><textarea id="script" aria-label="Script" placeholder="Type the words to read aloud…" dir="auto" hidden></textarea></div>
+<div id="time" class="row" hidden><span id="elapsed"></span><span id="length"></span></div>
+<div class="row"><button id="play"></button><button id="export">Export WAV</button></div>
+<div id="paid" hidden>
+<div class="row"><h2>ElevenLabs speech</h2><button id="review">Review cost…</button></div>
+<small id="cost">One paid WAV per approval. Uses the PA voice and the selected format. Preview controls apply only to local playback.</small>
+<div id="take-status" role="status"></div>
+<div id="takes"></div>
+</div>
+</section>
+<section class="settings">
+<div class="row"><h2 id="controls-title">Controls</h2><button id="reset">Reset controls</button></div>
+<div id="sound-tools" class="row" hidden><button id="undo" disabled>Undo</button><button class="ask" id="ask-all" hidden>Ask about sound</button></div>
+<div id="shape-row"><label id="select-label" for="choice"></label><select id="choice"></select></div>
+<div id="controls"></div>
+</section>
+</div>
+<footer role="status" id="status"></footer>
+</main>
+<dialog id="consent" aria-labelledby="consent-title">
+<h2 id="consent-title">Generate one paid voice take?</h2>
+<p id="consent-detail"></p>
+<div id="review-text" dir="auto"></div>
+<p>ElevenLabs will receive this script for speech synthesis. This spends credits at your account rate. The final price depends on your plan. Only send text you’re authorized to share.</p>
+<div class="row"><button id="cancel" autofocus>Cancel</button><button id="approve">Spend credits once</button></div>
+</dialog>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const voiceMode = ['#narration','#announcement'].includes(location.hash)
+const modes = voiceMode ? ['narration','announcement'] : ['tone','noise']
+const rate = 44100
+const values = {}
+const drafts = new Map()
+const soundModes = {
+  tone: {
+    shapes: ['Sine','Triangle','Square'],
+    presets: [
+      ['Soft ping','Sine',440,0,.8,18,30],
+      ['Rise','Triangle',220,19,.6,28,22],
+      ['Drop','Sine',360,-22,.5,15,35],
+      ['Blip','Square',780,6,.2,12,12],
+    ],
+  },
+  noise: {
+    shapes: ['Soft','Bright'],
+    presets: [
+      ['Breeze','Soft',2400,0,1.5,30,30],
+      ['Swell','Soft',480,22,3,50,45],
+      ['Hiss','Bright',4800,0,1.1,12,26],
+      ['Brush','Bright',900,19,.4,35,30],
+    ],
+  },
+}
+function parameters() {
+  return [
+    mode==='tone'?['frequency','Frequency',60,1800,10,' Hz']:['frequency','Filter cutoff',100,9000,10,' Hz'],
+    ['sweep',mode==='tone'?'Pitch bend':'Filter sweep',-24,24,1,' st'],
+    ['duration','Duration',.1,5,.1,' s'],
+    ['fade','Fade in and out',1,50,1,'%'],
+    ['volume','Volume',0,100,1,'%'],
+  ]
+}
+const soundDrafts = new Map(), historyByMode = {tone:[],noise:[]}
+let sound, target = '', editing = '', peaks, soundSnapshot
+const scripts = {
+  narration: 'As the sun rose over the bay, the fishing boats returned to the harbor.',
+  announcement: 'Good morning. The design review starts in ten minutes.'
+}
+const player = window.speechSynthesis
+let mode, audio, source, samples, frame, voices = []
+let pending, generating=false, selectedText, previousScript
+const localHint='Read aloud uses only the selected on-device voice.'
+const message = text => { $('status').textContent = text }
+function setPlaying(playing) {
+  $('play').textContent = playing ? '■  Stop' : voiceMode ? '▶  Read aloud' : '▶  Play'
+  $('play').disabled = !playing && voiceMode && (!voices.length || !$('script').value.trim())
+}
+function stop() {
+  const previous = source
+  source = null
+  cancelAnimationFrame(frame)
+  if (previous) {
+    if (voiceMode) player.cancel()
+    else if (previous.buffer) previous.stop()
+  }
+  setPlaying(false)
+  if (!voiceMode && samples) draw(0)
+}
+function loadVoices() {
+  const previous = $('choice').value
+  voices = (player?.getVoices() || []).filter(v => v.localService === true)
+  const options = voices.map(v => new Option(v.name+' · '+v.lang,v.voiceURI))
+  $('choice').replaceChildren(...options)
+  $('choice').disabled = !voices.length
+  if (!voices.length) {
+    $('choice').add(new Option('No local voices',''))
+    message('No on-device voice is available. Install a system voice or try another browser. Local preview is disabled.')
+  } else {
+    const preferred = voices.find(v=>v.voiceURI===previous) || voices.find(v=>v.default) || voices[0]
+    $('choice').value = preferred.voiceURI
+    message(localHint)
+  }
+  setPlaying(!!source)
+}
+function read() {
+  const text = $('script').value.trim()
+  const voice = voices.find(v=>v.voiceURI===$('choice').value)
+  if (!text || !voice || voice.localService !== true) return
+  const next = new SpeechSynthesisUtterance(text)
+  next.voice = voice
+  next.lang = voice.lang
+  next.rate = values.speed
+  next.pitch = values.pitch
+  next.volume = values.volume / 100
+  next.onend = () => {
+    if (source !== next) return
+    source = null
+    setPlaying(false)
+    message('Finished reading with '+voice.name+'.')
+  }
+  next.onerror = () => {
+    if (source !== next) return
+    source = null
+    setPlaying(false)
+    message('Playback failed. Select another on-device voice.')
+  }
+  source = next
+  setPlaying(true)
+  message('Reading with '+voice.name+' on this device.')
+  player.speak(next)
+}
+function synthesize(type, shape, settings) {
+  const signal = new Float32Array(Math.round(rate * settings.duration))
+  const fade = Math.max(1,Math.floor(signal.length * settings.fade / 100))
+  let seed=17, filtered=0, phase=0, frequency=settings.frequency
+  // Exponential pitch ramp in semitones over the duration of the effect.
+  const step=2**(settings.sweep/12/(signal.length-1))
+  for (let i=0;i<signal.length;i++) {
+    let value
+    if (type === 'noise') {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      const white=seed / 2147483648 - 1
+      const coefficient = 1-Math.exp(-2*Math.PI*Math.min(20000,frequency)/rate)
+      filtered += coefficient * (white-filtered)
+      value = shape==='Soft' ? filtered : (white-filtered)*0.5
+    } else {
+      value = shape==='Triangle' ? 1-4*Math.abs(phase-.5) : shape==='Square' ? (phase<.5?1:-1) : Math.sin(2*Math.PI*phase)
+    }
+    phase=(phase+frequency/rate)%1
+    frequency*=step
+    const envelope = Math.min(1,i/fade,(signal.length-1-i)/fade)
+    signal[i]=value*envelope*settings.volume/100
+  }
+  return signal
+}
+function wav(signal) {
+  const buffer=new ArrayBuffer(44+signal.length*2)
+  const view=new DataView(buffer)
+  const set=(i,x)=>view.setUint32(i,x,true)
+  const put=(i,x)=>view.setUint16(i,x,true)
+  const tag=(i,name)=>[...name].forEach((ch,n)=>view.setUint8(i+n,ch.charCodeAt(0)))
+  tag(0,'RIFF'); set(4,buffer.byteLength-8); tag(8,'WAVE'); tag(12,'fmt ')
+  set(16,16);put(20,1);put(22,1);set(24,rate);set(28,rate*2);put(32,2);put(34,16)
+  tag(36,'data');set(40,signal.length*2)
+  signal.forEach((v,i)=>view.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,v))*32767),true))
+  return buffer
+}
+function draw(progress) {
+  if (!samples) return
+  $('elapsed').textContent=(values.duration*progress).toFixed(2)+' s'
+  const canvas=$('wave'), ratio=Math.min(devicePixelRatio||1,2)
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  if (!w || !h) return
+  if (canvas.width!==Math.round(w*ratio) || canvas.height!==Math.round(h*ratio)) {
+    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+  }
+  const ctx=canvas.getContext('2d')
+  ctx.setTransform(ratio,0,0,ratio,0,0)
+  ctx.clearRect(0,0,w,h)
+  ctx.fillStyle='#1d2a3b'
+  for(let x=0;x<w;x+=24) ctx.fillRect(x,0,1,h)
+  for(let y=h/2%24;y<h;y+=24) ctx.fillRect(0,y,w,1)
+  // Cache the peak envelope of the actual exported samples between animation frames.
+  const bars=Math.max(1,Math.floor((w-26)/4))
+  if (!peaks || peaks.length!==bars) {
+    peaks=new Float32Array(bars)
+    for(let i=0;i<bars;i++){
+      let peak=0
+      const from=Math.floor(i*samples.length/bars),to=Math.floor((i+1)*samples.length/bars)
+      for(let j=from;j<to;j++) peak=Math.max(peak,Math.abs(samples[j]))
+      peaks[i]=peak
+    }
+  }
+  for(let i=0;i<bars;i++){
+    ctx.fillStyle=i/bars<progress?'#d2fff4':'#76dfc4'
+    const height=Math.max(2, Math.sqrt(peaks[i])*(h-38))
+    ctx.fillRect(13+i*4,(h-height)/2,2.5,height)
+  }
+  if (progress>0) {
+    ctx.fillStyle='#e5faf6'
+    ctx.fillRect(13+progress*bars*4,10,1.5,h-20)
+  }
+}
+async function play() {
+  if (source) { stop(); message('Playback stopped.'); return }
+  try {
+    if (voiceMode) { read(); return }
+    audio ??= new AudioContext()
+    const next = audio.createBufferSource()
+    source=next
+    setPlaying(true)
+    await audio.resume()
+    if (source!==next) return
+    const buffer=audio.createBuffer(1,samples.length,rate)
+    buffer.copyToChannel(samples,0)
+    next.buffer=buffer
+    next.connect(audio.destination)
+    const start=audio.currentTime
+    const tick=()=>{
+      if(source!==next) return
+      draw(Math.min(1,(audio.currentTime-start)/buffer.duration))
+      frame=requestAnimationFrame(tick)
+    }
+    next.onended=()=>{
+      if (source!==next) return
+      source=null
+      setPlaying(false)
+      draw(0)
+      message('Generated on this device · 44.1 kHz · 16-bit mono WAV')
+    }
+    next.start()
+    message('Playing on this device · 44.1 kHz · 16-bit mono WAV')
+    tick()
+  } catch {
+    source=null
+    setPlaying(false)
+    message('Playback is unavailable in this browser.')
+  }
+}
+function refresh() {
+  stop()
+  if (voiceMode) {
+    const text=$('script').value
+    drafts.set(mode,text)
+    updateSpeech()
+    const words=text.match(/\S+/g)?.length || 0
+    $('stat').textContent=words+(words===1?' word':' words')
+    if (voices.length) message(localHint)
+    return
+  }
+  peaks=undefined
+  $('length').textContent=values.duration.toFixed(2)+' s'
+  samples=synthesize(mode,$('choice').value,values)
+  draw(0)
+  $('stat').textContent=$('choice').value+' · '+values.frequency+' Hz'
+  message('Generated on this device · 44.1 kHz · 16-bit mono WAV')
+}
+function slider(key,name,min,max,step,value,unit) {
+  const row=document.createElement('div')
+  row.style.marginTop=$('controls').childElementCount?'14px':'0'
+  const label=document.createElement('label'),out=document.createElement('output')
+  label.htmlFor=key
+  label.textContent=name
+  label.append(out)
+  const control=document.createElement('input')
+  Object.assign(control,{id:key,type:'range',min,max,step,value})
+  const update=()=>{
+    values[key]=control.valueAsNumber
+    out.textContent=control.value+unit
+  }
+  if (voiceMode) control.oninput=()=>{update();refresh()}
+  else {
+    control.oninput=()=>{
+      update()
+      changeSound({...sound,[key]:control.valueAsNumber},key)
+      editing=key
+    }
+    control.onchange=control.onblur=()=>{editing=''}
+    addAsk(row,key,name)
+  }
+  row.append(label,control)
+  $('controls').append(row)
+  update()
+}
+function fromPreset([shape,frequency,sweep,duration,fade,volume]) {
+  return {shape,frequency,sweep,duration,fade,volume}
+}
+function defaultSound() {
+  return fromPreset(soundModes[mode].presets[0].slice(1))
+}
+function sameSound(a,b) {
+  return Object.keys(a).every(key=>a[key]===b[key])
+}
+function changeSound(next,key='') {
+  if (sameSound(next,sound)) return
+  const history=historyByMode[mode]
+  if (!key || key!==editing) {
+    history.push(sound)
+    if (history.length>60) history.shift()
+  }
+  editing=''
+  sound=next
+  updateSound()
+}
+function updateSound() {
+  soundDrafts.set(mode,sound)
+  $('choice').value=sound.shape
+  for (const [key,,,,,unit] of parameters()) {
+    const control=$(key)
+    control.value=values[key]=sound[key]
+    control.parentElement.querySelector('output').textContent=control.value+unit
+  }
+  $('undo').disabled=!historyByMode[mode].length
+  Array.from($('presets').children).forEach((button,i)=>{
+    const preset=fromPreset(soundModes[mode].presets[i].slice(1))
+    button.setAttribute('aria-pressed',String(sameSound(sound,preset)))
+  })
+  refresh()
+}
+function chooseTarget(key) {
+  target=key
+  for (const button of document.querySelectorAll('.ask')) {
+    button.setAttribute('aria-pressed',String(button.dataset.key===key))
+  }
+}
+function addAsk(row,key,name) {
+  if (!window.appAssistant) return
+  const button=document.createElement('button')
+  button.className='ask'
+  button.textContent='Ask'
+  button.dataset.key=key
+  button.setAttribute('aria-label','Ask about '+name)
+  button.onclick=()=>{chooseTarget(key);window.appAssistant.focus()}
+  row.classList.add('target')
+  row.append(button)
+}
+function soundContext() {
+  soundSnapshot={mode,target,sound}
+  const fields=parameters().filter(([key])=>!target||target===key)
+  const limits=fields.map(([key,name,min,max,step,unit])=>
+    key+' ('+name+', '+unit.trim()+') '+min+' to '+max+' step '+step)
+  if (!target || target==='shape') limits.unshift('shape one of '+soundModes[mode].shapes.join(', '))
+  const text=JSON.stringify(target?{[target]:sound[target]}:sound)
+  return {label:'Sound design / '+mode+'. Return only JSON with exactly these fields. Numbers must be numeric. Sweep uses semitones. '+limits.join('. '),text}
+}
+function applySound(replacement) {
+  if (!soundSnapshot || soundSnapshot.mode!==mode || soundSnapshot.target!==target || soundSnapshot.sound!==sound)
+    throw Error('Sound changed. Review a new edit first.')
+  const invalid=()=>{throw Error('Check the sound settings, allowed fields and ranges.')}
+  if (typeof replacement!=='string' || replacement.length>800) invalid()
+  let next
+  try { next=JSON.parse(replacement) } catch { invalid() }
+  const keys=target?[target]:Object.keys(sound)
+  if (!next || typeof next!=='object' || Array.isArray(next) ||
+      Object.keys(next).length!==keys.length || keys.some(key=>!Object.hasOwn(next,key))) invalid()
+  if (keys.includes('shape') && !soundModes[mode].shapes.includes(next.shape)) invalid()
+  for (const [key,,min,max,step] of parameters()) {
+    if (!keys.includes(key)) continue
+    const n=next[key]
+    if (!Number.isFinite(n) || n<min || n>max || Math.abs(Math.round(n/step)*step-n)>1e-10) invalid()
+  }
+  changeSound({...sound,...next})
+}
+function setup(reset=false) {
+  stop()
+  mode=modes.find(item=>location.hash==='#'+item)||modes[0]
+  document.title=$('title').textContent=voiceMode?'Voice design':'Sound design'
+  $('heading').textContent=voiceMode?'Script':'Waveform'
+  $('script').hidden=!voiceMode
+  $('wave').hidden=voiceMode
+  $('export').hidden=voiceMode
+  $('controls').replaceChildren()
+  for (const [i,id] of ['first','second'].entries()) {
+    const button=$(id), next=modes[i]
+    button.textContent=next[0].toUpperCase()+next.slice(1)
+    button.setAttribute('aria-pressed',String(next===mode))
+    button.onclick=()=>{location.hash=next}
+  }
+  if (voiceMode) {
+    $('select-label').textContent='On-device voice'
+    $('controls-title').textContent='Local preview'
+    $('voice-tools').hidden=!window.appAssistant
+    $('paid').hidden=!window.studioRequest
+    if (pending) $('consent').close()
+    pending=selectedText=previousScript=undefined
+    if(!reset) $('script').value=drafts.get(mode)??scripts[mode]
+    loadVoices()
+    slider('speed','Rate',.5,2,.05,mode==='narration' ? .95 : 1.1,'×')
+    slider('pitch','Pitch',.5,1.5,.05,mode==='narration'?1:1.05,'×')
+  } else {
+    for(const id of ['presets','sound-tools','time']) $(id).hidden=false
+    $('select-label').textContent=mode==='tone'?'Wave shape':'Texture'
+    $('choice').replaceChildren(...soundModes[mode].shapes.map(s=>new Option(s,s)))
+    $('presets').replaceChildren(...soundModes[mode].presets.map(([name,...preset])=>{
+      const button=document.createElement('button')
+      button.textContent=name
+      button.onclick=()=>changeSound(fromPreset(preset))
+      return button
+    }))
+    sound=soundDrafts.get(mode) || defaultSound()
+    editing=target=''
+    $('choice').value=sound.shape
+    for (const [key,name,min,max,step,unit] of parameters()) slider(key,name,min,max,step,sound[key],unit)
+    chooseTarget('')
+    updateSound()
+    return
+  }
+  slider('volume','Volume',0,100,1,65,'%')
+  refresh()
+}
+$('export').onclick=()=>{
+  if (voiceMode || !samples) return
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([wav(samples)],{type:'audio/wav'}))
+  link.download='clay-'+mode+'-'+values.frequency+'hz.wav'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+$('play').onclick=play
+$('choice').onchange=()=>voiceMode ? refresh() : changeSound({...sound,shape:$('choice').value})
+$('script').oninput=refresh
+$('reset').onclick=()=>voiceMode ? setup(true) : changeSound(defaultSound())
+$('undo').onclick=()=>{
+  if (!voiceMode && historyByMode[mode].length) {
+    editing=''
+    sound=historyByMode[mode].pop()
+    updateSound()
+  }
+}
+function updateSpeech() {
+  const text=$('script').value.trim()
+  $('review').disabled=generating || !text || text.length>900
+  $('review').textContent=generating?'Generating…':'Review cost…'
+  $('cost').textContent=text.length+' / 900 characters · One paid WAV per approval. Uses the PA voice. Preview controls apply only to local playback.'
+  $('undo-script').disabled=!previousScript || previousScript.after!==$('script').value
+}
+function scriptContext() {
+  const box=$('script'), start=box.selectionStart, end=box.selectionEnd
+  selectedText={mode,original:box.value,start,end}
+  return {label:mode+' script for spoken delivery. Return only the edited '+(end>start?'selection':'script')+'.',
+    text:end>start?box.value.slice(start,end):box.value}
+}
+function applyScript(replacement) {
+  const box=$('script'), snapshot=selectedText
+  if (!snapshot || snapshot.mode!==mode || snapshot.original!==box.value) throw Error('The script changed. Ask again.')
+  if (typeof replacement!=='string' || !replacement.trim() || replacement.length>8000) throw Error('Invalid script edit.')
+  const {start,end,original}=snapshot
+  const after=end>start?original.slice(0,start)+replacement+original.slice(end):replacement
+  previousScript={original,after}
+  box.value=after
+  selectedText=undefined
+  refresh()
+}
+$('undo-script').onclick=()=>{
+  if (!previousScript || previousScript.after!==$('script').value) return
+  $('script').value=previousScript.original
+  previousScript=selectedText=undefined
+  refresh()
+}
+$('review').onclick=()=>{
+  if (!voiceMode || !window.studioRequest || generating || pending || $('review').disabled) return
+  const text=$('script').value.trim()
+  if (!text || text.length>900) return
+  stop()
+  pending={mode,text}
+  $('review-text').textContent=text
+  $('consent-detail').textContent='PA voice · Multilingual v2 · '+mode+' · '+text.length+' characters'
+  $('consent').showModal()
+}
+$('cancel').onclick=()=>{pending=undefined;$('consent').close()}
+$('consent').oncancel=()=>{pending=undefined}
+$('approve').onclick=async()=>{
+  if (!voiceMode || !pending || generating || !$('consent').open) return
+  const take=pending
+  pending=undefined
+  $('consent').close()
+  if (take.mode!==mode || take.text!==$('script').value.trim()) {
+    $('take-status').textContent='Script changed. Review the updated text first.'
+    return
+  }
+  generating=true
+  updateSpeech()
+  $('take-status').textContent='Generating one spoken take…'
+  try {
+    const result=await window.studioRequest('speech',{...take,confirmed:true,requestId:crypto.randomUUID()})
+    if (result.mime!=='audio/wav' || typeof result.audio!=='string' || !result.audio) throw Error('Check your saved speech before generating again.')
+    const player=document.createElement('audio')
+    player.controls=true
+    player.preload='metadata'
+    player.src='data:audio/wav;base64,'+result.audio
+    const name=document.createElement('small')
+    name.textContent=result.filename
+    $('takes').prepend(name,player)
+    $('take-status').textContent='Saved to Scratchpad / voice-and-audio-outputs'
+  } catch (error) {
+    $('take-status').textContent=error.message || 'Speech unavailable. Check for a saved take before trying again.'
+  } finally {
+    generating=false
+    updateSpeech()
+  }
+}
+if (voiceMode) {
+  player?.addEventListener('voiceschanged',loadVoices)
+  $('ask-script').onclick=()=>window.appAssistant?.focus()
+}
+window.addEventListener('resize',()=>draw(0))
+window.addEventListener('pagehide',stop)
+window.addEventListener('hashchange',()=>setup())
+setup()
+if (voiceMode) window.appAssistant?.register({context:scriptContext,apply:applyScript})
+if (!voiceMode && window.appAssistant) {
+  $('ask-all').hidden=false
+  $('ask-all').dataset.key=''
+  $('ask-all').onclick=()=>{chooseTarget('');window.appAssistant.focus()}
+  addAsk($('shape-row'),'shape','shape')
+  chooseTarget('')
+  window.appAssistant.register({context:soundContext,apply:applySound})
+}
+</script>
+</html>

@@ -2,6 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
 import {JSDOM} from 'jsdom'
 import {createServer} from 'vite'
 import react from '@vitejs/plugin-react'
@@ -17,16 +20,19 @@ test('SQLite viewer reads allowlisted tables through the local API',async t=>{
   globalThis.window=dom.window
   globalThis.document=dom.window.document
   window.localStorage.setItem('scratchpad.color-scheme','light')
+  const cacheDir=await mkdtemp(join(tmpdir(),'clay-scene-test-'))
   const server=await createServer({
+    cacheDir,
     configFile:false,root,plugins:[react()],logLevel:'error',
     server:{middlewareMode:true,ws:false,hmr:false,watch:null},
     optimizeDeps:{noDiscovery:true,include:[]},
   })
   t.after(async()=>{
     const {mount}=await server.ssrLoadModule('/src/mount.tsx')
-    mount(null)
-    await wait(5)
+    const {flushSync}=await import('react-dom')
+    flushSync(()=>mount(null))
     await server.close()
+    await rm(cacheDir,{recursive:true,force:true})
     dom.window.close()
     delete globalThis.window
     delete globalThis.document

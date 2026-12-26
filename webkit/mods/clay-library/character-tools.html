@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Character Sheet Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#10141e;--panel:#171e2b;--line:#303b50;--mint:#76dfc4;--text:#eff4fb;--muted:#a6b2c6;font:14px/1.5 -apple-system,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text)}
+#studio,#studio *{box-sizing:border-box}
+#studio{max-width:1130px;margin:auto;padding:clamp(24px,5vh,54px) 28px 170px}
+#studio header,#studio nav,#studio .row,#studio .brand,#studio button,#studio .colors,#studio footer{display:flex;align-items:center;gap:9px}
+#studio header,#studio .row,#studio footer{justify-content:space-between}
+#studio .brand{font-size:12px;font-weight:600;color:var(--muted)}
+#studio svg{display:block;width:22px;height:22px;fill:none;stroke:var(--mint);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#studio h1{margin:8px 0 0;letter-spacing:-.04em;font-size:clamp(25px,3vw,35px);font-weight:650;line-height:1.25}
+#studio nav{align-self:flex-end;background:#0b101a;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+#studio a,#studio button{font:550 13px/1.5 -apple-system,system-ui,sans-serif;padding:8px 14px;border:1px solid transparent;border-radius:8px;text-decoration:none;cursor:pointer;background:none;color:var(--muted)}
+#studio a[aria-current=page]{color:var(--mint);background:#233a3d}
+#studio button:hover,#studio a:hover{background:#253345;color:white}
+#studio .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,35%);gap:16px;align-items:start;margin:25px 0 14px}
+#studio article,#studio aside{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:21px;min-width:0}
+#studio h2{font-size:15px;margin:0;font-weight:600}
+#studio .primary{color:#112822;background:var(--mint)}
+#studio .primary:hover{background:#a4f0dd;color:#132e26}
+#studio .refs{display:grid;gap:10px;grid-template-columns:1fr;margin:20px 0}
+#studio .turn .refs{grid-template-columns:repeat(3,minmax(0,1fr))}
+#studio .slot{position:relative;min-width:0}
+#studio .slot button.choose{overflow:hidden;position:relative;width:100%;height:clamp(270px,43vh,500px);justify-content:center;flex-direction:column;padding:0;background-color:#101824;background-image:linear-gradient(#9bcfeb0b 1px,transparent 1px),linear-gradient(90deg,#9bcfeb0b 1px,transparent 1px);background-size:24px 24px;border:1px dashed #415370;border-radius:11px}
+#studio .slot button.choose:hover{border-color:var(--mint)}
+#studio .slot img{display:block;width:100%;height:100%;object-fit:contain}
+#studio .slot svg{height:45%;width:68%;stroke-width:1;stroke:#56738b}
+#studio .slot .remove{position:absolute;right:4px;top:5px;color:white;background:#111a2bd9;line-height:16px;padding:5px 8px}
+#studio .slot .side{text-align:center;font-size:12px;color:var(--muted);margin-top:9px}
+#studio .colors{margin-top:11px}
+#studio .colors label{flex:1;min-width:0;font:11px/1.6 ui-monospace,monospace;text-align:center;color:var(--muted)}
+#studio input[type=color]{display:block;width:100%;height:44px;padding:0;background:transparent;border:0;cursor:pointer;margin-bottom:6px;border-radius:7px;overflow:hidden}
+#studio input::-webkit-color-swatch-wrapper{padding:0}
+#studio input::-webkit-color-swatch{border:1px solid #ffffff17;border-radius:7px}
+#studio .field{margin-top:14px}
+#studio .field label{font-size:12px;color:var(--muted);font-weight:550}
+#studio textarea,#studio input[type=text]{display:block;font:14px/1.55 -apple-system,system-ui,sans-serif;width:100%;resize:vertical;padding:9px 11px;border-radius:8px;background:#101722;border:1px solid var(--line);color:var(--text);margin-top:5px}
+#studio :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#studio .target label,#studio .target h2{color:var(--mint)}
+#studio .ask{padding:2px 7px;font-size:12px;color:var(--mint);opacity:0}
+#studio .field:hover .ask,#studio .field:focus-within .ask,#studio .target .ask,#studio .palette .ask{opacity:1}
+#studio small,#studio footer{font-size:12px;color:var(--muted)}
+#studio small{display:block;margin-top:18px}
+#studio #sheet-undo{padding:3px 7px;color:var(--mint);font-size:12px}
+#studio #sheet-undo:disabled{color:#8391a8;cursor:default}
+#studio [hidden]{display:none!important}
+#studio #sheet-message{color:var(--mint)}
+@media(hover:none){#studio .ask{opacity:1}}
+@media(max-width:760px){#studio{padding:20px 12px 180px}#studio header{flex-wrap:wrap}#studio nav{margin-top:8px}#studio .grid{grid-template-columns:1fr}#studio .slot button.choose{height:260px}#studio article,#studio aside{padding:15px}#studio footer{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main id="studio">
+<header>
+<div>
+<div class="brand"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><circle cx="9" cy="10" r="3"/><path d="M4 18a5 5 0 0 1 10 0m2-10h3m-3 4h3m-3 4h3"/></svg>Clay · App Library</div>
+<h1>Character Sheet Studio</h1>
+</div>
+<nav aria-label="Character sheet layout"><a href="#profile">Profile</a><a href="#turnaround">Turnaround</a></nav>
+</header>
+<div class="grid">
+<article>
+<div class="row"><h2 id="ref-heading">Portrait reference</h2><button class="primary" id="export-sheet">Export PNG</button></div>
+<div class="refs" id="references"></div>
+<div class="palette" id="palette-field">
+<div class="row"><h2>Palette</h2><button class="ask" id="ask-colors">Ask</button></div>
+<div class="colors" id="sheet-colors"></div>
+</div>
+<small>Choose a local PNG, JPEG or WebP. The sheet stores smaller copies here. Reference images stay out of assistant requests.</small>
+</article>
+<aside>
+<div class="row"><h2>Character details</h2><button id="sheet-undo" disabled>Undo revision</button></div>
+<div id="traits"></div>
+</aside>
+</div>
+<footer><span id="sheet-save">Local sheet</span><span role="status" id="sheet-message"></span></footer>
+</main>
+<script>
+;(() => {
+'use strict'
+const root=document.getElementById('studio'),get=id=>root.querySelector('#'+id)
+const assistant=window.appAssistant
+const fields=[
+  ['name','Name','Character name'],
+  ['role','Role','What do they do?'],
+  ['traits','Personality','Temperament, habits, motivations'],
+  ['looks','Appearance','Build, hair, eyes, distinctive marks'],
+  ['outfit','Wardrobe','Clothing, materials and accessories'],
+  ['notes','Continuity notes','Details to keep consistent in every view']
+]
+const sides={portrait:'Portrait',front:'Front',side:'Side',back:'Back'}
+const key='clay.character-sheet.v1'
+const sheet={colors:['#f2c695','#bd7054','#4d365f','#395877','#76dfc4'],images:{}}
+const validPalette=value=>Array.isArray(value)&&value.length===5&&value.every(c=>typeof c==='string'&&/^#[a-f0-9]{6}$/i.test(c))
+const say=message=>get('sheet-message').textContent=message
+const jobs={}
+let saved=null,unavailable=false,turn=false,target='name',version=0,proposal,lastChange
+try{
+  saved=localStorage.getItem(key)
+  if(saved!==null){
+    const data=JSON.parse(saved)
+    if(!validPalette(data.colors)) throw Error()
+    sheet.colors=data.colors
+    for(const [id] of fields) if(typeof data[id]==='string')sheet[id]=data[id]
+    for(const id of Object.keys(sides)){
+      const ref=data.images?.[id]
+      if(typeof ref==='string'&&ref.startsWith('data:image/jpeg;base64,')) sheet.images[id]=ref
+    }
+    get('sheet-save').textContent='Saved locally'
+  }
+}catch{unavailable=true;get('sheet-save').textContent='Session only · Export before closing'}
+function changed(undo){
+  version++
+  lastChange=undo
+  get('sheet-undo').disabled=!undo
+  say('')
+  if(unavailable)return
+  try{
+    if(localStorage.getItem(key)!==saved){
+      get('sheet-save').textContent='Changed in another tab · Export before closing'
+      return
+    }
+    const next=JSON.stringify(sheet)
+    localStorage.setItem(key,next)
+    saved=next
+    get('sheet-save').textContent='Saved locally'
+  }catch{get('sheet-save').textContent='Session only · Export before closing'}
+}
+function select(id){
+  target=id
+  for(const el of root.querySelectorAll('.field,.palette')) el.classList.toggle('target',el.id===(id==='colors'?'palette-field':'field-'+id))
+}
+function ask(id){select(id);assistant?.focus()}
+function update(id,value){
+  sheet[id]=value
+  if(id==='colors') colors()
+  else get('trait-'+id).value=value
+}
+for(const [id,title,placeholder] of fields){
+  const field=document.createElement('div')
+  field.className='field';field.id='field-'+id
+  field.innerHTML='<div class="row"><label for="trait-'+id+'">'+title+'</label><button class="ask">Ask</button></div>'+(id==='name'||id==='role'?'<input type="text">':'<textarea rows="2"></textarea>')
+  const el=field.lastElementChild,button=field.querySelector('button')
+  el.id='trait-'+id
+  el.placeholder=placeholder
+  el.dir='auto'
+  el.maxLength=el.tagName==='INPUT'?110:600
+  el.value=sheet[id]||''
+  el.onfocus=()=>select(id)
+  el.oninput=()=>{sheet[id]=el.value;changed()}
+  button.hidden=!assistant
+  button.setAttribute('aria-label','Ask about '+title.toLowerCase())
+  button.onclick=()=>ask(id)
+  get('traits').append(field)
+}
+function colors(){
+  const row=get('sheet-colors')
+  row.replaceChildren()
+  sheet.colors.forEach((color,i)=>{
+    const label=document.createElement('label')
+    const swatch=document.createElement('input')
+    swatch.type='color';swatch.value=color
+    swatch.setAttribute('aria-label','Color '+(i+1))
+    const code=document.createElement('span')
+    code.textContent=color
+    swatch.onfocus=()=>select('colors')
+    swatch.oninput=()=>{
+      sheet.colors[i]=code.textContent=swatch.value
+      changed()
+    }
+    label.append(swatch,code)
+    row.append(label)
+  })
+}
+get('ask-colors').hidden=!assistant
+get('ask-colors').onclick=()=>ask('colors')
+get('sheet-undo').onclick=()=>{
+  if(!lastChange)return
+  update(lastChange.id,lastChange.before)
+  changed()
+}
+async function upload(id,file){
+  if(!file)return
+  if(!/^image\/(png|jpeg|webp)$/i.test(file.type))return say('Choose a PNG, JPEG or WebP.')
+  const job=jobs[id]=Symbol()
+  const url=URL.createObjectURL(file)
+  try{
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    if(jobs[id]!==job)return
+    const k=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight))
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*k))
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*k))
+    const ctx=canvas.getContext('2d')
+    ctx.fillStyle='#f7f6f1';ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,0,0,canvas.width,canvas.height)
+    const ref=canvas.toDataURL('image/jpeg',.83)
+    if(!ref.startsWith('data:image/jpeg;base64,'))throw Error()
+    sheet.images[id]=ref
+    changed()
+    refs()
+  }catch{say('Could not open this image. Try a smaller file.')}
+  finally{URL.revokeObjectURL(url)}
+}
+function visible(){return turn?['front','side','back']:['portrait']}
+function refs(){
+  const row=get('references')
+  row.replaceChildren()
+  for(const id of visible()){
+    const box=document.createElement('div')
+    box.className='slot'
+    const file=document.createElement('input')
+    file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true
+    file.onchange=()=>{upload(id,file.files[0]);file.value=''}
+    const button=document.createElement('button')
+    button.className='choose'
+    button.setAttribute('aria-label',(sheet.images[id]?'Replace ':'Add ')+sides[id].toLowerCase()+' reference')
+    button.onclick=()=>file.click()
+    box.append(file,button)
+    if(sheet.images[id]){
+      const img=new Image()
+      img.src=sheet.images[id]
+      img.alt=sides[id]+' reference'
+      button.append(img)
+      const remove=document.createElement('button')
+      remove.className='remove'
+      remove.textContent='×'
+      remove.setAttribute('aria-label','Remove '+sides[id].toLowerCase()+' reference')
+      remove.onclick=()=>{jobs[id]=null;delete sheet.images[id];changed();refs()}
+      box.append(remove)
+    }else{
+      button.innerHTML='<svg viewBox="0 0 120 150" aria-hidden="true"><path d="M10 34V12h22m56 0h22v22M10 116v22h22m56 0h22v-22M60 0v150M0 60h120" stroke-dasharray="3 4"/><ellipse cx="60" cy="56" rx="28" ry="35"/><path d="M15 127c0-30 30-24 30-41m60 41c0-30-30-24-30-41M35 61h50M60 25v64"/></svg>+ Add image'
+    }
+    const caption=document.createElement('div')
+    caption.className='side';caption.textContent=sides[id]
+    box.append(caption)
+    row.append(box)
+  }
+}
+function route(){
+  turn=location.hash==='#turnaround'
+  proposal=null
+  root.classList.toggle('turn',turn)
+  get('ref-heading').textContent=turn?'Turnaround references':'Portrait reference'
+  for(const a of root.querySelectorAll('nav a')) a.setAttribute('aria-current',a.hash===(turn?'#turnaround':'#profile')?'page':'false')
+  refs()
+}
+async function exportSheet(){
+  const btn=get('export-sheet')
+  const ids=visible(),data=JSON.parse(JSON.stringify(sheet))
+  btn.disabled=true
+  try{
+    const refs=await Promise.all(ids.map(async id=>{
+      if(!data.images[id])return null
+      const img=new Image()
+      img.src=data.images[id]
+      await img.decode()
+      return img
+    }))
+    const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+    const font='32px system-ui, sans-serif'
+    ctx.font=font
+    const sections=[]
+    for(const [id,title] of fields){
+      const value=data[id]?.trim()
+      if(!value)continue
+      const lines=[]
+      for(const paragraph of value.split('\n')){
+        let line=''
+        for(const token of paragraph.split(/(\s+)/u)){
+          if(line&&ctx.measureText(line+token).width>1460){lines.push(line);line=''}
+          for(const ch of token){
+            if(ctx.measureText(line+ch).width>1460){lines.push(line);line=''}
+            line+=ch
+          }
+        }
+        lines.push(line)
+      }
+      sections.push({title,lines})
+    }
+    canvas.width=1600
+    canvas.height=1140+sections.reduce((n,s)=>n+80+s.lines.length*46,0)
+    if(canvas.height>10000)throw Error()
+    ctx.fillStyle='#10141e';ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.fillStyle='#76dfc4';ctx.font='600 34px system-ui'
+    ctx.fillText(ids.length===1?'CHARACTER PROFILE':'CHARACTER TURNAROUND',64,76)
+    const w=(1472-(ids.length-1)*22)/ids.length
+    ids.forEach((id,i)=>{
+      const x=64+i*(w+22),img=refs[i]
+      ctx.fillStyle='#1d2736';ctx.fillRect(x,130,w,750)
+      if(img){
+        const scale=Math.min(w/img.naturalWidth,750/img.naturalHeight)
+        const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale
+        ctx.drawImage(img,x+(w-iw)/2,130+(750-ih)/2,iw,ih)
+      }
+      ctx.fillStyle='#aec2d8';ctx.font='25px system-ui'
+      ctx.fillText(sides[id],x,920)
+    })
+    data.colors.forEach((color,i)=>{
+      const x=64+i*298
+      ctx.fillStyle=color;ctx.fillRect(x,958,280,62)
+      ctx.fillStyle='#d5dfef';ctx.font='24px monospace';ctx.fillText(color,x,1056)
+    })
+    let y=1130
+    for(const section of sections){
+      ctx.fillStyle='#76dfc4';ctx.font='600 25px system-ui'
+      ctx.fillText(section.title.toUpperCase(),64,y)
+      y+=49
+      ctx.fillStyle='#f1f5fb';ctx.font=font
+      for(const line of section.lines){ctx.fillText(line,64,y);y+=46}
+      y+=31
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+    if(!blob)throw Error()
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download=ids.length===1?'character-profile.png':'character-turnaround.png'
+    document.body.append(link);link.click();link.remove()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  }catch{say('Could not export the sheet. Try shortening the notes.')}
+  finally{btn.disabled=false}
+}
+get('export-sheet').onclick=exportSheet
+colors()
+route()
+select(target)
+addEventListener('hashchange',route)
+assistant?.register({
+  context(){
+    proposal={target,version}
+    if(target==='colors')return {label:'Palette · Return a JSON array of five #RRGGBB colors only',text:JSON.stringify(sheet.colors)}
+    return {label:'Character · '+fields.find(([id])=>id===target)[1],text:sheet[target]||''}
+  },
+  apply(text){
+    if(!proposal||proposal.target!==target||proposal.version!==version)throw Error('Sheet changed. Select the field and ask again.')
+    if(typeof text!=='string'||!text.trim())throw Error('A replacement is required.')
+    let value=text.trim()
+    if(target==='colors'){
+      try{value=JSON.parse(value)}catch{throw Error('Expected a JSON array of five colors.')}
+      if(!validPalette(value))throw Error('Expected five colors in #RRGGBB format.')
+    }else{
+      const el=get('trait-'+target)
+      if(value.length>el.maxLength||el.tagName==='INPUT'&&/[\r\n]/.test(value))throw Error('Please request a shorter revision.')
+    }
+    proposal=null
+    const before=sheet[target]||''
+    update(target,value)
+    changed({id:target,before})
+    say('Revision applied.')
+  }
+})
+})()
+</script>
+</body>
+</html>

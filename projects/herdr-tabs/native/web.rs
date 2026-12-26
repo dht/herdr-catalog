@@ -19,7 +19,7 @@ fn parent(window: &Window) -> Option<*mut c_void> {
 
 // Keep in sync with the pane kinds in WebPane.m. Never take a URL from props.
 fn pane_kind(n: &Node) -> Option<u8> {
-    let Content::Mod { name, .. } = n.content()? else { return None };
+    let Content::Mod { name, props } = n.content()? else { return None };
     match name.as_str() {
         "local-webkit" => Some(0),
         "local-godot" => Some(1),
@@ -28,6 +28,24 @@ fn pane_kind(n: &Node) -> Option<u8> {
         "local-company" => Some(4),
         "local-gantt" => Some(5),
         "local-sqlite" => Some(6),
+        "local-studio" => match props.get("mode")?.as_str()? {
+            "short-post" => Some(7),
+            "long-form" => Some(8),
+            "thread" => Some(9),
+            "poster" => Some(10),
+            "pattern" => Some(11),
+            "adjust" => Some(12),
+            "crop" => Some(13),
+            "tone" => Some(14),
+            "noise" => Some(15),
+            "narration" => Some(16),
+            "announcement" => Some(17),
+            "shot" => Some(18),
+            "storyboard" => Some(19),
+            "profile" => Some(20),
+            "turnaround" => Some(21),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -88,6 +106,16 @@ pub(super) fn content(n: &Node) -> AnyElement {
 #[cfg(test)]
 mod tests {
     use super::{Content, Node, Tab, page_node};
+
+    #[test]
+    fn studio_accepts_only_fixed_modes() {
+        for (mode, expected) in [("poster", Some(10)), ("turnaround", Some(21)), ("https://localhost", None)] {
+            let pane = Node::block("p", Content::Mod {
+                name: "local-studio".into(), props: serde_json::json!({"mode":mode})
+            });
+            assert_eq!(super::pane_kind(&pane), expected);
+        }
+    }
 
     #[test]
     fn resolves_single_pane_inside_tab_row() {

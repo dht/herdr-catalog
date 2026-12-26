@@ -1,5 +1,14 @@
 // These are launch destinations. A space is only created when its button is pressed.
-export const names = ["Meta", "Life"];
+export const names = ["Main", "Toolbox"];
+const legacy = new Map([["Main", "Life"], ["Toolbox", "Meta"]]);
+
+/** @param {import("herdr").SpaceInfo[]} all @param {string} name @param {string} folder */
+function candidates(all, name, folder) {
+  const local = all.filter(s => s.machine == null && s.named && s.folder.replace(/\/+$/, "") === folder);
+  const exact = local.filter(s => s.name === name);
+  const alias = legacy.get(name);
+  return exact.length || !alias ? exact : local.filter(s => s.name === alias);
+}
 
 /**
  * @param {import("herdr").SpaceInfo[]} all
@@ -7,10 +16,7 @@ export const names = ["Meta", "Life"];
  * @param {string} folder
  */
 export function findSpace(all, name, folder) {
-  const matches = all.filter(s =>
-    s.machine == null && s.named && s.name === name &&
-    s.folder.replace(/\/+$/, "") === folder
-  );
+  const matches = candidates(all, name, folder);
   return matches.find(s => s.active) ?? matches[0];
 }
 
@@ -26,26 +32,26 @@ export function destination(all, name, folder) {
   return { command: "space.new", args: { name, folder, machine: "" } };
 }
 
-// An existing home space can hold live sessions from before Clay was installed.
-// Keep it reachable. Show a different active space by its real name as well.
+// Plain Home shells stay accessible in the picker, outside the two launch buttons.
+/** @param {import("herdr").SpaceInfo} space @param {string} home */
+function isHome(space, home) {
+  return space.machine == null && !space.named && space.folder.replace(/\/+$/, "") === home;
+}
+
 /**
  * @param {import("herdr").SpaceInfo[]} all
  * @param {string} folder
  * @param {string} home
- * @param {string} [source]
  */
-export function choices(all, folder, home, source) {
+export function choices(all, folder, home) {
   const primary = names.map(name => ({ name, space: findSpace(all, name, folder), fixed: true }));
-  const original = all.filter(s => s.machine == null && !s.named && s.folder.replace(/\/+$/, "") === home);
-  const base = original.find(s => s.active) ?? original[0];
-  if (base && (base.id !== source || base.active)) primary.push({ name: "Home", space: base, fixed: false });
   const active = all.find(s => s.active);
-  if (active && !primary.some(choice => choice.space?.id === active.id))
+  if (active && !isHome(active, home) && !primary.some(choice => choice.space?.id === active.id))
     primary.push({ name: active.name, space: active, fixed: false });
-  return primary.map(choice => ({ ...choice, selected: active ? choice.space?.id === active.id : choice.name === "Meta" }));
+  return primary.map(choice => ({ ...choice, selected: active ? choice.space?.id === active.id : choice.name === "Main" }));
 }
 
-/** Only group the specified local source's agent tabs. Other tabs stay in the picker.
+/** Group only local Home agent tabs. An explicit mapping must match even if stale.
  * @param {import("herdr").SpaceInfo[]} all
  * @param {import("herdr").AgentInfo[]} agents
  * @param {Record<string,any>[]} terminals
@@ -53,11 +59,15 @@ export function choices(all, folder, home, source) {
  * @param {string} [home]
  */
 export function localWork(all, agents, terminals, config, home) {
-  const local = all.filter(s => s.machine == null);
-  const source = local.find(s => s.id === config?.meta?.source && !s.named &&
-    (!home || s.folder.replace(/\/+$/, "") === home));
-  const target = local.find(s => s.id === config?.meta?.target && s.named && s.name === "Meta" &&
-    (!home || s.folder.replace(/\/+$/, "") === home + "/projects"));
+  const homes = home ? all.filter(s => isHome(s, home)) : [];
+  const tools = home ? candidates(all, "Toolbox", home + "/projects") : [];
+  const mapping = config?.toolbox ?? config?.meta;
+  const source = mapping === undefined
+    ? (homes.length === 1 ? homes[0] : undefined)
+    : homes.find(s => s.id === mapping?.source);
+  const target = mapping === undefined
+    ? (tools.length === 1 ? tools[0] : undefined)
+    : tools.find(s => s.id === mapping?.target);
   const tabs = source && target ? source.tabs.filter(tab => agents.some(a =>
     a.tab === tab.id && a.space === source.id)).map(t => t.id) : [];
   /** @type {Record<string, string>} */

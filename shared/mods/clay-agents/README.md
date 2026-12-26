@@ -1,6 +1,6 @@
 # Clay agent activity
 
-The check box beside **Meta** and **Life** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions. The archive icon below the tree prunes completed internal subagents in this space. **Restore** reveals them again. Pruning preserves their history, active descendants and new completions.
+The check box beside **Main** and **Toolbox** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions. The archive icon below the tree prunes completed internal subagents in this space. **Restore** reveals them again. Pruning preserves their history, active descendants and new completions.
 
 The left tree shows each named subagent’s latest public assignment and reported stage when available. Compact rows keep the full label in their tooltip. The status dot comes from the session lifecycle and may differ from a previous report.
 

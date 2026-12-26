@@ -1,12 +1,12 @@
 # Clay state
 
-[State](state.json) is a local copy of the [example board](state.example.json). Its planned work, progress, and session rows are illustrative. Only rows marked **Live** are linked to actual running terminals. [The JSON Schema](state.schema.json) is a versioned experiment. The [catalog guide](../../README.md) explains what is still undecided. Use a separate checkout and storage boundary per real context. Life and Meta are navigation choices within a checkout.
+[State](state.json) is a local copy of the [example board](state.example.json). Its planned work, progress, and session rows are illustrative. Only rows marked **Live** are linked to actual running terminals. [The JSON Schema](state.schema.json) is a versioned experiment. The [catalog guide](../../README.md) explains what is still undecided. Use a separate checkout and storage boundary per real context. Main and Toolbox are navigation choices within a checkout.
 
 | Record | What changes it | Where to see it |
 | --- | --- | --- |
 | Epic, effort, ticket and session | Edit the JSON or patch a record by stable ID | Epics → effort → ticket → sessions |
 | Sample attention | Edit an example request against an epic, effort or ticket in `state.json` | Inbox → Legacy samples (read-only, excluded from pending counts) |
-| [Local Inbox](inbox/README.md) | Agents submit real requests. The operator confirms a reply. | Inbox above Meta and Life, or the [local form](http://localhost:5173/?view=inbox) |
+| [Local Inbox](inbox/README.md) | Agents submit real requests. The operator confirms a reply. | Inbox above Main and Toolbox, or the [local form](http://localhost:5173/?view=inbox) |
 | History | Record IDs added on each calendar date in ascending order | [Graph replay](http://localhost:5173/?view=graph) |
 | Live terminal link | Set a local mapping or an explicit Herdr label | Click **Live** under the effort, even when the epic is collapsed |
 | Local snapshot | Press **Refresh** to reread the JSON and save a timestamp and aggregate Herdr status counts | Git-ignored `status.local.json` in this directory |
@@ -38,24 +38,26 @@ A ticket holds its acceptance check and next move even when a session ends. The 
 
 Tickets can list ordered `phases` and the number of `completedPhases`. The next phase inherits an active or blocked ticket status. A done ticket completes all its phases.
 
-## Group Home agents under Meta
+## Group Home agents under Toolbox
 
-Run `pnpm clay` to link this directory into Herdr. In Clay, open **Meta** once to create its local space. Use `herdr-app ls` to identify the unnamed home space, the named Meta space in `~/projects`, and the intended terminal address. Match that address to its `created_ms` in `hc ls --json`. Keep those local identifiers private.
+**Main** opens the work you want to deliver. **Toolbox** opens the skills, workflows and infrastructure that support it. Clay reuses local Life and Meta spaces respectively, so the native picker can still show those names.
 
-Create `herdr/data/workspace.local.json` with your own IDs and timestamp. Git ignores this file. These example values are invented.
+Open Toolbox once if it does not exist. Clay automatically groups agent tabs from a single unnamed local home space with a single local Toolbox in `~/projects`. Ordinary Home shells remain accessible through **⌘P**. No terminal moves or restarts.
+
+If there are multiple matches, use `herdr-app ls` to identify the local source and destination. For a ticket link, match its terminal address to its `created_ms` in `hc ls --json`. Keep these values private. Edit the active profile’s `clay-data/workspace.local.json` and preserve existing settings. The following example uses invented values.
 
 ```json
 {
-  "meta": { "source": "example-home-id", "target": "example-meta-id" },
+  "toolbox": { "source": "example-home-id", "target": "example-toolbox-id" },
   "links": [
     { "address": "t23", "created_ms": 1700000000000, "ticket": "clay-ui" }
   ]
 }
 ```
 
-- **Grouping.** Clay checks the file every five seconds. When Meta or a mapped Home agent tab is active, Clay shows the physical Meta tabs first, then Home tabs that currently contain agents. Clicking a tab focuses it in its original space. Scrolling over the combined tab strip cycles through visible work. Reordering stays inside each physical space. Native shortcuts and new tabs follow the physical space. Choose Meta before opening a new tab there. Home shells remain reachable through **⌘P**.
+- **Grouping** shows Toolbox tabs first, then Home agent tabs. Selecting a grouped tab focuses its original session. Reordering and native shortcuts follow the underlying space. Select **Toolbox** before opening new tabs there.
 - **Links.** A local link requires both an exact live terminal address and its creation time. Reusing an address later cannot revive the old link. In the example, **Epics → Clay ecosystem → Build the Clay ecosystem** shows a live row for the ticket `clay-ui`. Hover to check the ticket and click to focus or peek. No titles are used to infer relationships.
-- **Remove or change a mapping.** The two sections are independent. Save `{}` to clear both. Clay retains the previous readable configuration during a malformed JSON edit. The local grouping never transfers sessions or rewrites project history.
+- **Settings** reload every five seconds. Set `"toolbox": false` to disable grouping. Remove both `toolbox` and the legacy `meta` key to restore automatic detection. Ticket links are independent. Clay keeps the last readable settings during malformed edits.
 
 An explicit `clay.ticket` label takes precedence over a file link. For a temporary link, identify a terminal with `herdr-app ls` and use `hc label <address> clay.ticket=inbox` with its actual address. Clear it with `hc label <address> clay.ticket=`. Use only labels from the same data context. This link does not rewrite Git records.
 

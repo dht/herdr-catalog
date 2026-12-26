@@ -60,8 +60,7 @@ export function buildDistrictModel(site: CompanySite, design: number | ProjectPr
   return typeof design === 'number' ? buildProjectModel(site, design) : buildProjectModel(site, 3, design)
 }
 
-export function buildProjectModel({color, glass}: CompanySite, project: number, progress?: ProjectProgress): ModelParts {
-  const index = project % 3
+function createDeck(color: string) {
   const base = createGeometryBatch(), light = createGeometryBatch()
   base.disc('#121e33',0,-.47,0,2.4,.28,12)
   light.disc(color,0,-.36,0,2.57,.055,12)
@@ -73,6 +72,37 @@ export function buildProjectModel({color, glass}: CompanySite, project: number, 
     light.box(i%4 === 0 ? color : trim,2.36*x,.009,2.36*z,.18,.012,.036,a)
     if (i%4 === 0) light.box(color,2.58*x,-.2,2.58*z,.34,.05,.025,a)
   }
+  return {base, light}
+}
+
+/** A low workbench for the WebKit view. Leave the entire front half to the crew. */
+export function buildWorkSite({color, glass}: CompanySite, progress: ProjectProgress): ModelParts {
+  const {base, light} = createDeck(color)
+  for (const x of [-1.24, 1.24]) base.box(trim,x,.21,-.91,.36,.42,.82,0,.055)
+  base.box(ink,0,.49,-.91,3.38,.2,1.34,0,.075)
+
+  // A small workpiece behind the milestone row.
+  base.disc(trim,0,.65,-1.15,.46,.12,8)
+  base.disc(glass,0,.89,-1.15,.39,.36,8)
+  light.disc(color,0,1.09,-1.15,.4,.04,8)
+  base.disc(ink,0,1.16,-1.15,.31,.1,8)
+
+  // Preserve source order. Shaded sides give each block depth and an unlit
+  // cap keeps the status legible regardless of camera or lighting direction.
+  const steps = progress.slice(0, 12)
+  const pitch = Math.min(.68, 3.1 / Math.max(1, steps.length))
+  steps.forEach(({status}, i) => {
+    const x = (i - (steps.length - 1) / 2) * pitch
+    const stripe = milestoneColor(status)
+    base.box(stripe,x,.71,-.5,pitch-.05,.24,.34,0,.035)
+    light.box(stripe,x,.84,-.5,pitch-.08,.04,.31)
+  })
+  return [base.finish(), light.finish()]
+}
+
+export function buildProjectModel({color, glass}: CompanySite, project: number, progress?: ProjectProgress): ModelParts {
+  const index = project % 3
+  const {base, light} = createDeck(color)
   // The back half of each deck holds the skyline. The front stays clear for the crew.
   function tower(x: number, z: number, w: number, d: number, floors: number, angle: number) {
     const h = floors * .345

@@ -1,22 +1,24 @@
-import {Component, useEffect, useRef, useState, type ReactNode} from 'react'
+import {Component, useEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {mount} from './mount'
 import {CompanyCity, ticketMime, type CompanyWorker} from './CompanyCity'
 import {AnnouncementControl, type PASettings} from './AnnouncementControl'
 import {followCompany, replayWindow} from './companyLive'
+import {reviewer as isReviewer} from './libraryRoles'
 import './company.css'
 
-type Worker=CompanyWorker & {team:string;ticket?:string;ref?:string}
+type Worker=CompanyWorker & {team:string;assigned?:boolean;ticket?:string;ref?:string}
 type Frame={revision:number;at:number;label:string;workers:Worker[]}
 type Engine='three'|'godot'|'unity'
 type Ticket={id:string;title:string;doneWhen:string;project:number;status:string}
 type Command={action:string;[key:string]:unknown}
-type State={settings?:{revision:number;pa:PASettings};progress?:{title:string;status:string}[][]
+type State={boardRevision?:string;settings?:{revision:number;pa:PASettings};progress?:{title:string;status:string}[][]
   templates:{id:string;name:string}[];token:string;revision:number;first:number;projects:string[];tickets:Ticket[];history:Frame[]
   engines:Record<'godot'|'unity',string|null>;results:Record<string,string>;storageError:boolean;maxActive:number}
 const accents=['#54e6c0','#ffc375','#c5a6ff']
 const busy=(w:Worker)=>['working','stopping'].includes(w.status)
 const time=(at:number)=>new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})
 const query=new URLSearchParams(location.search)
+const webkit=location.port==='5186'
 const controls=query.get('controls')==='1'||['godot','unity'].includes(query.get('engine')??'')
 
 function useCompany(){
@@ -44,7 +46,7 @@ function useCompany(){
     connect(true)
     if(prev && data.token===prev.token) {
       data.history=[...prev.history.filter(h=>h.revision>=data.first),...data.history]
-      if(data.first===prev.first && data.storageError===prev.storageError && data.revision===prev.revision && JSON.stringify(data.engines)===JSON.stringify(prev.engines)
+      if(data.boardRevision===prev.boardRevision && data.first===prev.first && data.storageError===prev.storageError && data.revision===prev.revision && JSON.stringify(data.engines)===JSON.stringify(prev.engines)
         && data.settings?.revision===prev.settings?.revision && JSON.stringify(data.progress)===JSON.stringify(prev.progress)
         && JSON.stringify(data.templates)===JSON.stringify(prev.templates)
         && JSON.stringify(data.tickets)===JSON.stringify(prev.tickets) && JSON.stringify(data.projects)===JSON.stringify(prev.projects)) return
@@ -64,12 +66,17 @@ function useCompany(){
       reading=true
       try {await request()} catch(e) {connect(false);if(!current.current) report((e as Error).message)}
       reading=false
-      if(!disposed) timer=window.setTimeout(poll, queued?0:streaming?8000:1600)
+      if(!disposed) timer=window.setTimeout(poll, queued?0:webkit && !document.hidden?1800:streaming?8000:1600)
       queued=false
     }
     wake.current=()=>void poll()
+    const refresh=()=>{if(!document.hidden)wake.current()}
+    if(webkit)document.addEventListener('visibilitychange',refresh)
     void poll()
-    return ()=>{disposed=true;active.current=false;clearTimeout(timer)}
+    return ()=>{
+      disposed=true;active.current=false;clearTimeout(timer)
+      if(webkit)document.removeEventListener('visibilitychange',refresh)
+    }
   },[streaming])
   useEffect(()=>{
     const token=state?.token
@@ -97,7 +104,7 @@ function useCompany(){
     try{return await request(command)}catch(e){report((e as Error).message)}
     finally{sending.current=false;wait(false);wake.current()}
   }
-  return {state,online,streaming,pending,error,send,report}
+  return {state,online,streaming,pending,error,send,report,refresh:()=>wake.current()}
 }
 
 class SceneBoundary extends Component<{children:ReactNode}> {
@@ -107,7 +114,8 @@ class SceneBoundary extends Component<{children:ReactNode}> {
 }
 
 function App(){
-  const {state,online,streaming,pending,error,send,report}=useCompany()
+  const {state,online,streaming,pending,error,send,report,refresh}=useCompany()
+  const [site,inspect]=useState<number|null>(null)
   const [selection,select]=useState('w2'),[teamMode,setTeam]=useState(false)
   const [engine,setEngine]=useState<Engine>(query.get('engine')==='unity'?'unity':query.get('engine')==='godot'?'godot':'three')
   const [fps,meter]=useState(0), [paused,pause]=useState(false)
@@ -129,6 +137,14 @@ function App(){
   const frame=live?last:history.find(h=>h.revision===replay)??history[0]
   const index=frame?history.indexOf(frame):-1
   const workers=frame?.workers??[]
+  const cityWorkers=useMemo(()=>{
+    if(!webkit || !live || !state)return workers
+    const tasks=new Map(state.tickets.map(t=>[t.id,t]))
+    return workers.map(w=>{
+      const task=w.ticket && tasks.get(w.ticket)
+      return task && task.project===w.project ? {...w,taskTitle:task.title} : w
+    })
+  },[workers,state?.tickets,live])
   const worker=workers.find(w=>w.id===selection)??workers[0]
   const tickets=state?.tickets.filter(t=>t.project===worker?.project)??[]
   const chosen=tickets.find(t=>t.id===ticket)??tickets.find(t=>t.id===worker?.ticket)??tickets.find(t=>t.status!=='done')??tickets[0]
@@ -185,8 +201,8 @@ function App(){
       } else showReceipt(result.label)
     }
   }
-  function move(id:string,project:number){
-    if(!can)return
+  function move(id:string,project:number,fromRobot=false){
+    if(!can || (fromRobot && (!Number.isInteger(project) || !projects[project])))return
     const person=workers.find(w=>w.id===id)
     if(!person)return
     select(id)
@@ -198,6 +214,7 @@ function App(){
       return
     }
     if(teamMode || group.some(w=>w.ticket)) ask('Move to '+projects[project]+'?',group.map(w=>w.name).join(', ')+'. This clears their current ticket results. No new jobs will start.',command)
+    else if(fromRobot) ask('Move '+person.name+' to '+projects[project]+'?', 'This changes the assignment only. No job will start.',command)
     else void send(command)
   }
   function prepare(id:string,recipient:string){
@@ -218,7 +235,7 @@ function App(){
       {action:'start',worker:worker.id,ticket:chosen.id,base,head})
   }
   function replayAt(i:number){play(false);seek(history[i]?.revision??null)}
-  const reviewer=worker?.role==='PR reviewer'
+  const reviewer=isReviewer(worker)
   return <main className={controls?'company':'company co-full'}>
     {controls&&<header className="co-head">
       <div className="co-brand"><b>Clay <span>/</span> Company</b></div>
@@ -248,14 +265,31 @@ function App(){
         <div className="co-viewport">
           <div className="co-overlay">
             <span className="co-fps">{fps||'—'} FPS</span>
+            {webkit && live && <button className="co-sync" onClick={refresh}
+              title={online && !state.storageError ? 'Refresh SQLite · '+(state.boardRevision??'Connected') : 'Connection lost. Retry SQLite sync.'}
+              aria-label="Refresh SQLite" data-offline={!online || !!state.storageError}>
+              {online && !state.storageError ? 'SQLite ↻' : 'Offline ↻'}
+            </button>}
             {!controls&&<AnnouncementControl pa={state.settings?.pa} disabled={!can || !state.settings} token={state.token}
               onVoice={voice=>void send({action:'voice',voice,settingsRevision:state.settings?.revision})}/>}
             {controls&&<span>{live?'LIVE':'REPLAY'} · {running} / {state.maxActive} jobs</span>}
             {controls&&engine==='three'&&<button onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button>}
           </div>
-          {engine==='three'? <SceneBoundary><CompanyCity workers={workers} projects={projects} progress={live?state.progress:undefined} selected={worker?.id??''}
-            onWorker={select} onProject={i=>{const w=workers.find(w=>w.project===i);if(w)select(w.id)}}
+          {webkit && live && site!==null && projects[site] && <section className="co-site" aria-label="Site details">
+            <button aria-label="Close site details" onClick={()=>inspect(null)}>×</button>
+            <strong>{projects[site]}</strong>
+            <ul>{state.progress?.[site]?.map((row,i)=><li key={i}>
+              <span data-status={row.status}>{row.status}</span> {row.title}
+            </li>)}</ul>
+            {cityWorkers.filter(w=>w.project===site && (w.template || w.ticket || w.assigned || busy(w)))
+              .map(w=><div key={w.id}>{w.name} · {w.status}{w.taskTitle && ' · '+w.taskTitle}</div>)}
+            {!cityWorkers.some(w=>w.project===site && busy(w)) && <small>No running jobs</small>}
+          </section>}
+          {engine==='three'? <SceneBoundary><CompanyCity workers={cityWorkers} workbenches={webkit} projects={projects} progress={live?state.progress:undefined} selected={worker?.id??''}
+            onWorker={id=>{select(id);if(webkit)inspect(workers.find(w=>w.id===id)?.project??null)}}
+            onProject={i=>{if(webkit)inspect(i);const w=workers.find(w=>w.project===i);if(w)select(w.id)}}
             onFps={meter} paused={paused||(!live&&!playing)} onDropTemplate={can?assign:undefined}
+            progressBars={webkit} onRobotDrop={webkit&&can?(id,project)=>move(id,project,true):undefined}
             onDropWorker={controls&&can?move:undefined} onDropTicket={controls&&can?prepare:undefined}/></SceneBoundary>
             : state.engines[engine]?<iframe ref={iframe} key={engine+state.engines[engine]} title={engine+' Web example'} src={'/engines/'+engine+'/index.html'}/>
             : <p className="notice">No {engine} Web build found. See projects/company-{engine}/README.md.</p>}

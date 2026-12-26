@@ -11,9 +11,29 @@ static BOOL localPage(NSURL *url) {
            !url.user && !url.password && (!url.port || (url.port.integerValue > 0 && url.port.integerValue <= 65535));
 }
 
-enum { WebPane, GodotPane, UnityPane, ScenesPane, CompanyPane, GanttPane, SQLitePane };
+enum { WebPane, GodotPane, UnityPane, ScenesPane, CompanyPane, GanttPane, SQLitePane, FirstStudioPane, LastStudioPane = 21 };
 
 static NSString *clayPage(unsigned char kind) {
+    if (kind >= FirstStudioPane && kind <= LastStudioPane) {
+        NSArray *pages = @[
+            @"post#short-post",
+            @"post#long-form",
+            @"post#thread",
+            @"image#poster",
+            @"image#pattern",
+            @"image#adjust",
+            @"image#crop",
+            @"audio#tone",
+            @"audio#noise",
+            @"audio#narration",
+            @"audio#announcement",
+            @"video#shot",
+            @"video#storyboard",
+            @"character#profile",
+            @"character#turnaround",
+        ];
+        return [@"http://127.0.0.1:5186/studio/" stringByAppendingString:pages[kind - FirstStudioPane]];
+    }
     switch (kind) {
         case CompanyPane: return @"http://127.0.0.1:5186/?view=company";
         case GanttPane: return @"http://127.0.0.1:5186/?view=gantt";
@@ -31,7 +51,7 @@ static NSString *fpsLabel(NSNumber *sample) {
                    : [NSString stringWithFormat:@"Render %.0f FPS", fps];
 }
 
-@interface HerdrWebPane : NSView <WKNavigationDelegate, WKUIDelegate, NSOpenSavePanelDelegate>
+@interface HerdrWebPane : NSView <WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSOpenSavePanelDelegate>
 @property(strong) WKWebView *page;
 @property(strong) NSTextField *address;
 @property(strong) NSTextField *notice;
@@ -43,7 +63,7 @@ static NSString *fpsLabel(NSNumber *sample) {
 @property BOOL gamePane, unity, generic;
 @property(strong) NSTextField *fps;
 @property(strong) NSTimer *meter;
-@property BOOL sampling, company;
+@property BOOL sampling, company, studio;
 @property(strong) id dragMonitor;
 @property(strong) NSTextField *dragBadge;
 @property(copy) NSString *dragTemplate;
@@ -80,8 +100,10 @@ static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *r
     _gamePane = kind == GodotPane || kind == UnityPane;
     _unity = kind == UnityPane;
     _company = kind == CompanyPane;
+    _studio = kind >= FirstStudioPane && kind <= LastStudioPane;
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
-    config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+    // Only the fixed local editors persist drafts. All other panes stay ephemeral.
+    config.websiteDataStore = _studio ? WKWebsiteDataStore.defaultDataStore : WKWebsiteDataStore.nonPersistentDataStore;
     config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
     _page = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
     _page.navigationDelegate = self;
@@ -162,7 +184,7 @@ static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *r
 // A restored tab has no browser history. Only auto-load a gallery identified
 // by Clay's own control socket. A generic WebKit tab never starts a server.
 - (void)prepareClay:(unsigned char)kind {
-    BOOL catalog = kind == CompanyPane || kind == GanttPane || kind == ScenesPane || kind == SQLitePane;
+    BOOL catalog = self.studio || kind == CompanyPane || kind == GanttPane || kind == ScenesPane || kind == SQLitePane;
     BOOL start = catalog;
     if (catalog) self.address.stringValue = clayPage(kind);
     NSString *home = NSProcessInfo.processInfo.environment[@"HERDR_APP_HOME"];
@@ -359,6 +381,15 @@ static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *r
         reply(WKNavigationActionPolicyAllow);
         return;
     }
+    if (self.studio && a.shouldPerformDownload && a.sourceFrame.isMainFrame &&
+        [url.absoluteString hasPrefix:@"blob:http://127.0.0.1:5186/"]) {
+        reply(WKNavigationActionPolicyDownload);
+        return;
+    }
+    if (self.studio && ![url.path hasPrefix:@"/studio/"]) {
+        reply(WKNavigationActionPolicyCancel);
+        return;
+    }
     BOOL allow = a.targetFrame && !a.shouldPerformDownload && localPage(url) && [self.origin isEqual:pageOrigin(url)];
     if (!allow && self.gamePane) self.notice.stringValue = @"Navigation blocked.";
     reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
@@ -372,6 +403,45 @@ static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *r
     }
     BOOL allow = r.canShowMIMEType && localPage(url) && [self.origin isEqual:pageOrigin(url)];
     reply(allow ? WKNavigationResponsePolicyAllow : WKNavigationResponsePolicyCancel);
+}
+- (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)action didBecomeDownload:(WKDownload *)download {
+    if (self.studio) download.delegate = self;
+}
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response
+    suggestedFilename:(NSString *)name completionHandler:(void (^)(NSURL *))reply {
+    if (!self.studio || !self.window || ![@[@"png", @"wav", @"txt", @"json"] containsObject:name.pathExtension.lowercaseString]) {
+        reply(nil);
+        return;
+    }
+    NSSavePanel *save = NSSavePanel.savePanel;
+    save.nameFieldStringValue = name.lastPathComponent;
+    if ([name.pathExtension.lowercaseString isEqual:@"wav"])
+        save.directoryURL = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"projects/scratchpad/voice-and-audio-outputs"] isDirectory:YES];
+    [save beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        reply(result == NSModalResponseOK ? save.URL : nil);
+    }];
+}
+- (void)webView:(WKWebView *)view runOpenPanelWithParameters:(WKOpenPanelParameters *)params
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))reply {
+    if (!self.studio || !frame.isMainFrame || !self.window) { reply(nil); return; }
+    NSOpenPanel *picker = NSOpenPanel.openPanel;
+    picker.canChooseDirectories = NO;
+    picker.allowsMultipleSelection = params.allowsMultipleSelection;
+    [picker beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        reply(result == NSModalResponseOK ? picker.URLs : nil);
+    }];
+}
+- (void)webView:(WKWebView *)view runJavaScriptConfirmPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))reply {
+    if (!self.studio || !frame.isMainFrame || !self.window) { reply(NO); return; }
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Herdr Studio";
+    alert.informativeText = message;
+    [alert addButtonWithTitle:@"Continue"];
+    [alert addButtonWithTitle:@"Cancel"];
+    [alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        reply(result == NSAlertFirstButtonReturn);
+    }];
 }
 - (void)webView:(WKWebView *)view requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin
     initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(void (^)(WKPermissionDecision))reply {

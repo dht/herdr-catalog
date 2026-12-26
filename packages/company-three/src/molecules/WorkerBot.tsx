@@ -13,12 +13,13 @@ export type WorkerBotProps = {
   count?: number
   parts?: ModelParts
   active?: boolean
+  docked?: boolean
   paused?: boolean
   onWorker: (id: string) => void
 }
 
 export function WorkerBot({
-  worker, color: tint, slot = 0, count = 1, parts: shared, active = false, paused, onWorker,
+  worker, color: tint, slot = 0, count = 1, parts: shared, active = false, docked = false, paused, onWorker,
 }: WorkerBotProps) {
   const [hover, setHover] = useState(false)
   const body = useRef<Group>(null)
@@ -35,6 +36,14 @@ export function WorkerBot({
     if(!actor.current || !body.current) return
     if(!paused && !hover) time.current += Math.min(.08,delta)*(busy ? 2.35 : 1)
     const t = time.current
+    if (docked) {
+      // The model faces +Z. Turn towards the workpiece, even while orbiting.
+      // Park idle robots on their rings. Only an actual job drives the motion.
+      body.current.rotation.y = busy ? Math.atan2(-x, -.9-z) : -x*.65
+      body.current.rotation.x = busy ? .19 + Math.sin(t*2.5)*.085 : 0
+      body.current.position.y = 0
+      return
+    }
     actor.current.position.x = x+Math.sin(t*.96)*size*(busy ? .19 : .085)
     actor.current.position.z = z+Math.cos(t*.88)*size*.074
     body.current.position.y = .08+Math.sin(t*2.3)*.059
@@ -47,14 +56,27 @@ export function WorkerBot({
     onClick={e=>{e.stopPropagation();if(e.delta<6) onWorker(worker.id)}}>
     <WorkerRing active={active || hover} color={color}/>
     <group ref={body}>
-      <group rotation-x={-.29}><Model parts={parts}/></group>
+      {docked && <>
+        <mesh position={[0,.045,0]}>
+          <cylinderGeometry args={[.18,.25,.09,12]}/>
+          <meshLambertMaterial color="#3e526d"/>
+        </mesh>
+        {busy && <mesh position={[0,.22,.33]}>
+          <boxGeometry args={[.42,.1,.24]}/>
+          <meshBasicMaterial color={tint}/>
+        </mesh>}
+      </>}
+      <group rotation-x={docked ? 0 : -.29}><Model parts={parts}/></group>
       <mesh position={[0,.59,-.15]}>
         <boxGeometry args={[.98,1.15,.78]}/><meshBasicMaterial visible={false}/>
       </mesh>
     </group>
     {(hover || active) && <SceneLabel layer={5} position={[0,1.53,0]}>
       <span style={{pointerEvents:'none',display:'block',padding:'4px 8px',borderRadius:6,color:'white',
-        background:'#0b152aee',font:'600 11px system-ui',border:'1px solid '+color}}>{worker.name}{worker.template && ' · ' + worker.role}</span>
+        background:'#0b152aee',font:'600 11px system-ui',border:'1px solid '+color}}>{worker.name}{worker.template && ' · ' + worker.role}
+        {docked && <span style={{display:'block',maxWidth:170,overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',marginTop:2,color:'#bfd2ed'}}>
+          {worker.status}{worker.taskTitle && ' · ' + worker.taskTitle}
+        </span>}</span>
     </SceneLabel>}
   </group>
 }

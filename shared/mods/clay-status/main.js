@@ -78,6 +78,7 @@ export default class ClayStatus extends View {
     const tabs = source?.tabs.filter(tab => Array.isArray(work.tabs) && work.tabs.includes(tab.id)) ?? [];
     const grouped = work?.grouped && tabs.length && target &&
       (space === target || (space === source && tabs.some(tab => tab.active)));
+    const label = grouped ? "Toolbox" : space && space.id === work?.selected ? work.label : space?.name;
     const local = agents().filter(a => grouped
       ? a.space === target.id || (a.space === source?.id && tabs.some(tab => tab.id === a.tab))
       : a.space === space?.id);
@@ -105,7 +106,7 @@ export default class ClayStatus extends View {
       .gap(wide ? 16 : 8).px(wide ? 14 : 8).bg(t.chrome).text_size(wide ? 12 : 11).text_color(t.muted)
       .child(div().id("commands").cursor_pointer().text_color(t.accent)
         .on_click(() => run("app.palette")).child("Clay"))
-      .child(div().flex_1().min_w(0).truncate().child(grouped ? "Meta" : space?.name || "No space"))
+      .child(div().flex_1().min_w(0).truncate().child(label || "No space"))
       .child(this.storageBadge(t))
       .child(badge("working"))
       .child(badge("blocked"))

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Color, OrthographicCamera, Vector3 } from 'three'
-import { cityLayout, companySites, projectLabel } from '@scratchpad/company-three/layout'
+import { cityLayout, companySites, milestonePercent, projectLabel } from '@scratchpad/company-three/layout'
 import { buildDistrictModel, buildProjectModel, milestoneColor, milestoneRoof } from '@scratchpad/company-three/geometry'
 
 test('the original triangle and caller-supplied site positions retain their routing', () => {
@@ -125,5 +125,16 @@ test('one-effort sites stand tall, and playback with no effort data keeps the st
     assert.deepEqual(empty[0].attributes.position.array, historic[0].attributes.position.array)
     assert.equal(lightLevels(historic[1],'#ffe08a').length,0)
     for (const mesh of [...construction,...historic,...empty]) mesh.dispose()
+  }
+})
+
+test('meter and count use completed milestones only, including one-effort sites', () => {
+  for (const [statuses, percent] of [
+    [[], 0], [['active'], 0], [['done'], 100], [['blocked','done','active','open'], 25],
+    [Array(14).fill('done'), 100],
+  ]) {
+    const progress = statuses.map(status => ({title:'Work', status}))
+    assert.equal(milestonePercent(progress), percent)
+    assert.equal(projectLabel('Site', progress).count, percent * statuses.length / 100 + '/' + statuses.length)
   }
 })

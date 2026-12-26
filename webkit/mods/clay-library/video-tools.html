@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>Video studio</title>
+<style>
+:root{color-scheme:dark;--bg:#10141e;--panel:#171e2b;--line:#303b50;--mint:#76dfc4;--text:#f2f5fb;--muted:#a6b2c6;font:14px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text)}
+#film,#film *{box-sizing:border-box}
+#film [hidden]{display:none}
+#film{max-width:1080px;padding:clamp(18px,5vh,64px) clamp(12px,4vw,38px) 172px;margin:auto}
+#film .row,#film nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+#film .brand{font-size:12px;font-weight:600;color:var(--mint);letter-spacing:.05em}
+#film h1{font-size:clamp(25px,4vw,34px);letter-spacing:-.04em;line-height:1.15;margin:7px 0 0}
+#film nav{padding:4px;border-radius:12px;background:#0b101a;border:1px solid var(--line);gap:3px}
+#film button,#film a,#film select{font:560 13px/1.4 -apple-system,system-ui,sans-serif;cursor:pointer;text-decoration:none;background:#212d40;color:var(--text);padding:8px 12px;border:1px solid transparent;border-radius:8px}
+#film a{background:none;color:var(--muted)}
+#film a[aria-current=page]{background:#233a3d;color:var(--mint)}
+#film button:enabled:hover,#film a:hover{background:#324560;color:white}
+#film button:disabled{cursor:default;opacity:.45}
+#film :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#film .content{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin:24px 0}
+#film .panel{background:var(--panel);border-radius:16px;border:1px solid var(--line);padding:18px}
+#film h2,#film label{font-size:15px;margin:0;font-weight:600}
+#film p,#film small{color:var(--muted);font-size:13px;margin:8px 0}
+#film textarea{width:100%;resize:vertical;min-height:150px;font:inherit;color:inherit;line-height:1.6;padding:14px;border:1px solid var(--line);background:#101723;border-radius:10px;margin:8px 0 12px}
+#film .primary{background:var(--mint);color:#0b2925}
+#film .primary:enabled:hover{background:#9decda;color:#091e1a}
+#film .cost{font-size:13px;color:#ffcd88;margin:15px 0}
+#film #approval{border-top:1px solid var(--line);padding-top:12px}
+#film #quote{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;color:inherit}
+#film .frame{aspect-ratio:16/9;border-radius:11px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(#2b3344 .75px,transparent .9px) 0 0/16px 16px,#0d131f}
+#film video{width:100%;height:100%;background:#080c14}
+#film #result{overflow-wrap:anywhere;min-height:2em;margin-bottom:18px}
+#film .clip{margin-top:10px;gap:10px;text-align:left;display:flex;justify-content:space-between;align-items:center;width:100%}
+#film .clip span{color:var(--mint)}
+#film #history{max-height:240px;overflow:auto;padding:5px}
+@media(max-width:750px){#film .content{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main id="film">
+<header class="row">
+<div><div class="brand">SEEDANCE 2.6 FLASH</div><h1>Video studio</h1></div>
+<nav aria-label="Prompt style"><a href="#storyboard">Storyboard</a><a href="#shot">Single shot</a></nav>
+</header>
+<div class="content">
+<section class="panel">
+<div class="row"><label for="scene" id="style"></label><button id="ask" hidden>Ask assistant</button></div>
+<p id="hint"></p>
+<textarea id="scene" rows="7" dir="auto" maxlength="2000"></textarea>
+<div class="row"><label for="region">Ark region</label>
+<select id="region"><option value="">Choose region</option><option value="byteplus">BytePlus · Singapore</option><option value="volcengine">Volcengine · Beijing</option></select></div>
+<p>4 seconds · 480p · 16:9 · Silent</p>
+<p class="cost">One paid clip per request. Your Ark account rates apply.</p>
+<button id="review" class="primary" disabled>Review generation</button>
+<section id="approval" hidden>
+<h2>Review your request</h2>
+<p id="quote" dir="auto"></p>
+<p class="cost" id="consent"></p>
+<div class="row"><button id="edit">Cancel</button><button class="primary" id="send">Confirm paid generation</button></div>
+</section>
+</section>
+<section class="panel">
+<div class="frame"><video controls playsinline hidden></video><small id="empty">Clip preview</small></div>
+<p id="result" role="status" aria-live="polite">Saved clips appear here.</p>
+<div class="row"><h2>Recent clips</h2><button id="reload">Refresh list</button></div>
+<p>Select a request to check its status or play the saved clip.</p>
+<div id="history"></div>
+</section>
+</div>
+</main>
+<script>
+;(()=>{
+'use strict'
+const root=document.getElementById('film')
+const get=id=>root.querySelector('#'+id)
+const scene=get('scene'),region=get('region'),player=root.querySelector('video')
+const request=body=>window.studioRequest('video',body)
+const drafts={storyboard:'',shot:''}
+let mode,review,busy=false
+function report(text){get('result').textContent=text}
+function controls(){
+  get('approval').hidden=!review
+  get('review').hidden=!!review
+  get('review').disabled=busy||!scene.value.trim()||!region.value||!window.studioRequest
+  get('send').disabled=busy||!review
+  get('reload').disabled=busy
+  root.querySelectorAll('.clip').forEach(button=>{button.disabled=busy})
+}
+function changed(){
+  drafts[mode]=scene.value
+  review=null
+  controls()
+}
+function selectMode(){
+  mode=location.hash==='#shot'?'shot':'storyboard'
+  for(const link of root.querySelectorAll('nav a')){
+    if(link.hash==='#'+mode)link.setAttribute('aria-current','page')
+    else link.removeAttribute('aria-current')
+  }
+  get('style').textContent=mode==='shot'?'Single shot prompt':'Storyboard prompt'
+  get('hint').textContent=mode==='shot'?'Describe the subject, camera motion and light in one continuous shot.':'Describe two or three short beats for one four-second clip.'
+  scene.placeholder=mode==='shot'?'Track a ceramic boat gliding over pale sand at sunrise…':'0–2 s · A paper kite rises above a rooftop.\n2–4 s · Cut to its shadow crossing a tiled courtyard…'
+  scene.value=drafts[mode]
+  changed()
+}
+scene.oninput=region.onchange=get('edit').onclick=changed
+window.addEventListener('hashchange',selectMode)
+selectMode()
+if(window.appAssistant){
+  window.appAssistant.register({
+    context:()=>({label:get('style').textContent,text:scene.value}),
+    apply:text=>{
+      if(typeof text!=='string'||text.length>2000)throw Error('Use a prompt of up to 2,000 characters.')
+      scene.value=text
+      changed()
+    }
+  })
+  get('ask').hidden=false
+  get('ask').onclick=()=>window.appAssistant.focus()
+}
+get('review').onclick=()=>{
+  if(busy||!scene.value.trim()||!region.value)return
+  review={id:crypto.randomUUID(),prompt:scene.value.trim(),region:region.value}
+  get('quote').textContent=review.prompt
+  get('consent').textContent='Send this prompt to '+region.selectedOptions[0].textContent+' for one paid Seedance clip?'
+  controls()
+  get('edit').focus()
+}
+const labels={queued:'Check status',running:'Running',saved:'Play',unknown:'Check Ark',failed:'Failed'}
+function show(job){
+  if(job.status==='saved'){
+    player.src='/api/studio/video/'+encodeURIComponent(job.id)+'.mp4'
+    player.hidden=false
+    get('empty').hidden=true
+    report('Saved to scratchpad/visual-outputs/'+job.filename)
+  }else{
+    player.removeAttribute('src')
+    player.hidden=true
+    get('empty').hidden=false
+    report({
+      queued:'Request queued. Select the clip below to check progress.',
+      running:'Generating. Select the clip again to check progress.',
+      unknown:'Submission uncertain. Check the Ark console before making another paid request.',
+      failed:'This request stopped. Check the Ark console for details.'
+    }[job.status])
+  }
+}
+async function run(body){
+  if(busy)return
+  busy=true
+  controls()
+  try{
+    if(body){
+      report(body.action==='submit'?'Sending one paid request…':'Checking clip…')
+      show(await request(body))
+    }
+    const {items}=await request({action:'recover'})
+    const list=get('history')
+    list.replaceChildren()
+    if(!items.length)list.textContent='No requests yet.'
+    for(const job of items){
+      const button=document.createElement('button'),label=document.createElement('span')
+      button.className='clip'
+      button.textContent=new Date(job.created).toLocaleString()+' · '+(job.region==='byteplus'?'Singapore':'Beijing')
+      label.textContent=labels[job.status]
+      button.append(label)
+      button.onclick=()=>job.status==='queued'?run({action:'status',id:job.id}):show(job)
+      list.append(button)
+    }
+  }catch(error){
+    report(body?.action==='submit'?'Check Recent clips and the Ark console before submitting again. '+error.message:error.message)
+  }finally{busy=false;controls()}
+}
+get('send').onclick=()=>{
+  if(!review||busy||scene.value.trim()!==review.prompt||region.value!==review.region)return changed()
+  const submission={...review,action:'submit',confirmed:true}
+  changed()
+  void run(submission)
+}
+get('reload').onclick=()=>run()
+if(window.studioRequest)void run()
+else report('Open this app in the WebKit App Library to connect to the local server.')
+})()
+</script>
+</body>
+</html>

@@ -30,7 +30,7 @@ function privateFile(path,create=false){
   } finally {closeSync(fd)}
 }
 
-function credential(root,scratchpad,env){
+export function credential(root,scratchpad,env){
   if(env.ELEVENLABS_API_KEY!==undefined)return env.ELEVENLABS_API_KEY.trim()
   for(const directory of [root,scratchpad]){
     try {

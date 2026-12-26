@@ -4,6 +4,7 @@ import {chmodSync,copyFileSync,mkdirSync,mkdtempSync,readdirSync,rmSync,statSync
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
 import test from 'node:test'
+import {DatabaseSync} from 'node:sqlite'
 import {createCompany} from '../server/company.mjs'
 import {RequestError} from '../server/local.mjs'
 import {claim,enqueue} from '../server/pa-queue.mjs'
@@ -99,16 +100,17 @@ test('queue requests require a local authorized Company page and exact actions',
   }
   assert.equal((await send(undefined)).code,405)
   assert.equal((await send(body,{headers:{'x-clay-company':'1','content-type':'text/plain'}})).code,415)
-  for(const invalid of [{action:'enqueue',text:line},{...body,extra:1},{action:'ack',id:'bad'}]){
+  for(const invalid of [{action:'enqueue',text:line},{...body,extra:1},{action:'played',id:'bad'}]){
     assert.equal((await send(invalid)).code,400)
   }
   const {message}=await send(body)
   assert.equal(message.text,line)
-  const ack={action:'ack',id:message.id}
-  assert.equal((await send(ack,{token:'other'})).code,403)
-  assert.equal((await send({...ack,text:line})).code,400)
-  assert.deepEqual(await send(ack),{code:200,ok:true})
-  assert.equal((await send(ack)).code,409)
+  const played={action:'played',id:message.id}
+  assert.equal((await send({action:'ack',id:message.id})).code,400)
+  assert.equal((await send(played,{token:'other'})).code,403)
+  assert.equal((await send({...played,text:line})).code,400)
+  assert.deepEqual(await send(played),{code:200,ok:true})
+  assert.equal((await send(played)).code,409)
   assert.equal(calls.length,0)
 })
 
@@ -125,15 +127,15 @@ test('only one tab holds the FIFO head, expired leases retry and active leases s
   const retry=await next()
   assert.equal(retry.text,line)
   assert.notEqual(retry.id,first.id)
-  assert.equal((await send({action:'ack',id:first.id})).code,409)
+  assert.equal((await send({action:'played',id:first.id})).code,409)
   assert.equal((await send({action:'stream',id:first.id,cacheOnly:false,voiceId:'stale'})).code,409)
-  assert.equal((await send({action:'ack',id:retry.id})).code,200)
+  assert.equal((await send({action:'played',id:retry.id})).code,200)
   advance(day-lease-1)
   const second=await next()
   assert.equal(second.text,'Second announcement.')
   advance(2)
   assert.equal(await next(),null)
-  assert.equal((await send({action:'ack',id:second.id})).code,200)
+  assert.equal((await send({action:'played',id:second.id})).code,200)
   assert.equal(await next(),null)
   assert.equal(calls.length,0)
 })
@@ -159,7 +161,108 @@ test('stream uses the leased line and selected voice, with no automatic generati
   assert.deepEqual(explicit,{code:200,audio:Buffer.from('part Apart B')})
   assert.deepEqual(chunks.map(part=>part.toString()),['part A','part B'])
   assert.deepEqual(calls[1],{dir:root,text:line,pa,cacheOnly:false})
-  assert.equal((await send({action:'ack',id})).code,200)
+  assert.equal((await send({action:'played',id})).code,200)
   assert.equal((await send({...body,cacheOnly:false})).code,409)
   assert.equal(calls.length,2)
+})
+
+function queueRows(root) {
+  const db=new DatabaseSync(join(root,'private/pa-queue.sqlite'),{readOnly:true})
+  try {
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version,1)
+    return db.prepare('SELECT * FROM messages ORDER BY number').all().map(row=>({...row}))
+  } finally {db.close()}
+}
+
+function oldQueue(root){
+  mkdirSync(join(root,'private'),{recursive:true,mode:0o700})
+  const file=join(root,'private/pa-queue.sqlite')
+  const db=new DatabaseSync(file)
+  chmodSync(file,0o600)
+  db.exec(`CREATE TABLE messages (
+    number INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE, created INTEGER NOT NULL,
+    lease TEXT UNIQUE, expires INTEGER NOT NULL DEFAULT 0
+  ) STRICT`)
+  return db
+}
+
+test('migration preserves FIFO, active leases, timestamps and pending duplicates',async t=>{
+  const {root,send,advance}=await fixture(t)
+  const id='00000000-0000-4000-a000-000000000001'
+  const db=oldQueue(root)
+  db.prepare('INSERT INTO messages VALUES(?,?,?,?,?)').run(15,line,epoch-500,id,epoch+lease-250)
+  db.prepare('INSERT INTO messages VALUES(?,?,?,?,?)').run(21,'Next.',epoch-80,null,0)
+  db.close()
+  assert.equal(claim(root,epoch),null)
+  assert.deepEqual(queueRows(root),[
+    {number:15,text:line,created:epoch-500,lease:id,expires:epoch+lease-250,status:'claimed',
+      claimed:epoch-250,attempts:1,played:null,dismissed:null},
+    {number:21,text:'Next.',created:epoch-80,lease:null,expires:0,status:'queued',
+      claimed:null,attempts:0,played:null,dismissed:null},
+  ])
+  assert.deepEqual(enqueue(root,line,epoch),{queued:false,pending:2})
+  advance(1000)
+  assert.equal((await send({action:'played',id})).code,200)
+  const [played]=queueRows(root)
+  assert.equal(played.played,epoch+1000)
+  assert.equal(played.lease,null)
+  assert.equal(played.expires,0)
+  assert.equal(played.status,'played')
+  assert.deepEqual(enqueue(root,line,epoch+1000),{queued:true,pending:2})
+  assert.equal(claim(root,epoch+1001).text,'Next.')
+})
+
+test('an invalid legacy lease rolls the migration back without discarding rows',t=>{
+  const root=sandbox(t),db=oldQueue(root)
+  db.prepare('INSERT INTO messages VALUES(?,?,?,?,?)').run(15,line,epoch,null,epoch+1)
+  db.close()
+  assert.throws(()=>claim(root,epoch),/constraint/)
+  const saved=new DatabaseSync(join(root,'private/pa-queue.sqlite'),{readOnly:true})
+  try {
+    assert.equal(saved.prepare('PRAGMA user_version').get().user_version,0)
+    assert.equal(saved.prepare('SELECT text FROM messages WHERE number=15').get().text,line)
+    assert.equal(saved.prepare('PRAGMA table_info(messages)').all().length,5)
+  } finally {saved.close()}
+})
+
+test('release and expiry keep the FIFO head, and dismissal never records playback',async t=>{
+  const {root,send,advance}=await fixture(t)
+  enqueue(root,line,epoch)
+  const next=async()=>(await send({action:'claim'})).message.id
+  const first=await next()
+  advance(10)
+  assert.equal((await send({action:'release',id:first})).code,200)
+  const [released]=queueRows(root)
+  assert.equal(released.status,'queued')
+  assert.equal(released.claimed,epoch)
+  assert.equal(released.lease,null)
+  const retry=await next()
+  assert.notEqual(first,retry)
+  advance(lease)
+  assert.equal((await send({action:'played',id:retry})).code,409)
+  assert.equal(queueRows(root)[0].status,'queued')
+  const last=await next()
+  advance(15)
+  assert.equal((await send({action:'dismiss',id:last})).code,200)
+  assert.equal((await send({action:'played',id:last})).code,409)
+  const [dismissed]=queueRows(root)
+  assert.deepEqual(dismissed,{number:1,text:line,created:epoch,lease:null,expires:0,
+    status:'dismissed',claimed:epoch+lease+10,played:null,dismissed:epoch+lease+25,attempts:3})
+  assert.deepEqual(enqueue(root,line,epoch+lease+25),{queued:true,pending:1})
+})
+
+test('private PA history keeps only the latest 128 settlements for at most a day',async t=>{
+  const {root,send,advance}=await fixture(t)
+  for(let i=0;i<130;i++){
+    assert.deepEqual(enqueue(root,line,epoch+i),{queued:true,pending:1})
+    const {id}=claim(root,epoch+i)
+    assert.equal((await send({action:i%2?'dismiss':'played',id})).code,200)
+    advance(1)
+  }
+  const rows=queueRows(root)
+  assert.equal(rows.length,128)
+  assert.equal(rows[0].number,3)
+  assert.equal(rows.at(-1).number,130)
+  assert.equal(claim(root,epoch+day+130),null)
+  assert.deepEqual(queueRows(root),[])
 })

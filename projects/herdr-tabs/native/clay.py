@@ -3,8 +3,13 @@ import json
 from pathlib import Path
 import shutil
 import argparse
+import importlib.util
 
-SOURCE = Path.home() / ".config/herdr-app"
+_spec = importlib.util.spec_from_file_location("webkit_profile", Path(__file__).with_name("webkit_profile.py"))
+profile = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(profile)
+
+SOURCE = Path(__file__).resolve().parents[4] / "scratchpad/herdr"
 ROOT = Path.home() / ".local/share/herdr-webkit-lab"
 CATALOG = Path(__file__).resolve().parents[3]
 
@@ -21,7 +26,6 @@ def write(path, data):
 
 def install(root=ROOT):
     target = root / "app"
-    layout = read(CATALOG / "layouts/clay/webkit.json")
     keys = read(target / "keys.json")
     names = ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage", "clay-library"]
     paths = ["clay-data", "layouts/clay.json", "layouts/.state/clay.json",
@@ -32,46 +36,29 @@ def install(root=ROOT):
             raise FileExistsError(path)
     if "layout:clay" in keys:
         raise ValueError("Clay shortcuts already exist")
-    keys["layout:clay"] = read(SOURCE / "keys.json")["layout:clay"]
+    keys["layout:clay"] = read(CATALOG / "layouts/clay/shortcuts.json")
+    data = SOURCE / "data" if (SOURCE / "data").is_dir() else SOURCE / "clay-data"
+    if not all((data / item).exists() for item in ("scenes.py", "state.json", "inbox")):
+        raise ValueError("Missing Scratchpad board or Inbox")
 
     for folder in ("layouts/.state", "themes", "mods", "clay-data"):
         (target / folder).mkdir(parents=True, exist_ok=True)
     for file in ("slack-purple.json", "dark-2026.json"):
-        (target / "themes" / file).symlink_to((SOURCE / "themes" / file).resolve())
+        shutil.copyfile(CATALOG / "shared/themes" / file, target / "themes" / file)
     for file in ("scenes.py", "state.json", "inbox"):
-        (target / "clay-data" / file).symlink_to((SOURCE / "clay-data" / file).resolve())
+        (target / "clay-data" / file).symlink_to((data / file).resolve())
     (target / "clay-data/company.py").symlink_to(CATALOG / "herdr/data/company.py")
     write(target / "clay-data/workspace.local.json", {})
-    for name in names:
-        src = CATALOG / "shared/mods" / name
-        dest = target / "mods" / name
-        dest.mkdir()
-        for file in src.iterdir():
-            if file.suffix not in (".js", ".json", ".svg", ".py") or file.name.startswith("test_") or file.name == "jsconfig.json":
-                continue
-            output = dest / file.name
-            if name == "clay-tabs" and file.name == "mod.json":
-                # The native client supplies both palette commands.
-                write(output, {"place": "none", "title": "Clay tabs"})
-            elif name == "clay-board" and file.name == "mod.json":
-                board = read(file)
-                board["palette"] = [item for item in board["palette"] if item["title"] != "Gantt"]
-                write(output, board)
-            elif name == "clay-agents" and file.suffix == ".py":
-                # Python resolves symlinks before imports. Keep all helpers together.
-                text = file.read_text()
-                if file.name == "children.py":
-                    registry = root / "state/herdr-core" / root.name.removeprefix("herdr-") / "terminals.json"
-                    text = text.replace('home / ".local/state/herdr-core/default/terminals.json"', f"Path({str(registry)!r})")
-                    assert str(registry) in text
-                output.write_text(text)
-            else:
-                shutil.copyfile(file, output)
     install_panes(root)
-    shutil.copyfile(SOURCE / "layouts/.state/clay.json", target / "layouts/.state/clay.json")
+    for path, contents in profile.files(root, CATALOG).items():
+        if path.startswith("mods/"):
+            file = target / path
+            file.parent.mkdir(exist_ok=True)
+            if not file.exists():
+                file.write_bytes(contents)
     shutil.copyfile(target / "keys.json", root / "keys.before-clay.json")
     write(target / "keys.json", keys)
-    write(target / "layouts/clay.json", layout)
+    shutil.copyfile(CATALOG / "layouts/clay/webkit.json", target / "layouts/clay.json")
 
 
 def install_panes(root=ROOT):

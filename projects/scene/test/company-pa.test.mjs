@@ -345,7 +345,9 @@ test('Stopping a pending request discards its late response and no other HTTP er
 
 const message={id:'00000000-0000-4000-a000-000000000001',text:'Robots reporting for maintenance.'}
 const claimReply={ok:true,json:async()=>({message})}
-const ack={action:'ack',id:message.id}
+const success={action:'played',id:message.id}
+const dismissed={action:'dismiss',id:message.id}
+const release={action:'release',id:message.id}
 const read={action:'stream',id:message.id,voiceId,cacheOnly:true}
 
 function localQueue(t,options={},reply=()=>claimReply){
@@ -396,7 +398,7 @@ test('queue polls only for an armed, visible, available speaker and acknowledges
   assert.equal(requests.length,1)
   synth.finish()
   await drain()
-  assert.deepEqual(requests[1].body,ack)
+  assert.deepEqual(requests[1].body,success)
   assert.equal(captions.at(-1),'')
   pa.stop()
   tick(60_000)
@@ -426,8 +428,8 @@ test('hidden, muted, failed or expired local playback leaves the claim unacknowl
   pa.stop()
   spoken.at(-1).onend()
   await drain()
-  assert.equal(requests.length,4)
-  assert.ok(requests.every(r=>r.body.action==='claim' && r.init.signal.aborted))
+  assert.deepEqual(requests.map(r=>r.body),[{action:'claim'},{action:'claim'},release,{action:'claim'},{action:'claim'}])
+  assert.ok(requests.every(r=>r.init.signal.aborted))
 })
 
 test('an empty queue retries, a late claim cannot interrupt a demo, and a demo restores polling',async t=>{
@@ -498,7 +500,7 @@ test('queued cached speech streams once at the selected volume and only acknowle
   assert.deepEqual(actions(),[{action:'claim'},read])
   done()
   await drain()
-  assert.deepEqual(actions(),[{action:'claim'},read,ack])
+  assert.deepEqual(actions(),[{action:'claim'},read,success])
 })
 
 test('a cache miss requires approval of the exact queued line before one generation request',async t=>{
@@ -510,23 +512,23 @@ test('a cache miss requires approval of the exact queued line before one generat
   assert.deepEqual(actions(),[{action:'claim'},read])
   answer(true)
   await drain()
-  assert.deepEqual(actions(),[{action:'claim'},read,{...read,cacheOnly:false},ack])
+  assert.deepEqual(actions(),[{action:'claim'},read,{...read,cacheOnly:false},success])
   assert.equal(streams.length,1)
 })
 
-test('explicit dismissal skips generation and acknowledges, while hiding cancels consent without acknowledgment',async t=>{
+test('explicit dismissal skips generation and playback, while hiding cancels consent without dismissal',async t=>{
   let answer
   const {actions,streams,prompts,tick,hide}=await streamingQueue(t,{cached:miss,approve:()=>new Promise(r=>{answer=r})})
   answer(false)
   await drain()
-  assert.deepEqual(actions(),[{action:'claim'},read,ack])
+  assert.deepEqual(actions(),[{action:'claim'},read,dismissed])
   tick(3000)
   await drain()
   hide(true)
   answer(true)
   await drain()
   assert.ok(prompts[1].signal.aborted)
-  assert.deepEqual(actions(),[{action:'claim'},read,ack,{action:'claim'},read])
+  assert.deepEqual(actions(),[{action:'claim'},read,dismissed,{action:'claim'},read])
   assert.deepEqual(streams,[])
 })
 
@@ -543,7 +545,7 @@ test('hiding during a stream aborts audio and ignores late completion',async t=>
 
 test('a stream server error cannot trigger payment or acknowledgment',async t=>{
   const {actions,prompts,streams}=await streamingQueue(t,{cached:{ok:false,status:503}})
-  assert.deepEqual(actions(),[{action:'claim'},read])
+  assert.deepEqual(actions(),[{action:'claim'},read,release])
   assert.deepEqual([prompts,streams],[[],[]])
 })
 
@@ -557,7 +559,23 @@ test('an uncached ambient caption does not hold up a cached queued message',asyn
   await drain()
   tick(3000)
   await drain()
-  assert.deepEqual(requests.slice(1).map(r=>r.body),[{action:'claim'},read,ack])
+  assert.deepEqual(requests.slice(1).map(r=>r.body),[{action:'claim'},read,success])
   assert.deepEqual(streamed,[hit])
   assert.deepEqual(prompts,[])
+})
+
+test('a rejected audio stream releases its claim and never records playback',async t=>{
+  const {actions,streams}=await streamingQueue(t,{play:async()=>{throw Error('Decoder failed')}})
+  assert.equal(streams.length,1)
+  assert.deepEqual(actions(),[{action:'claim'},read,release])
+})
+
+test('speech end without start cannot mark a queued line played',async t=>{
+  const {pa,synth,tick,requests}=localQueue(t)
+  pa.start()
+  synth.finish()
+  synth.speak=line=>line.onend()
+  tick(3000)
+  await drain()
+  assert.deepEqual(requests.map(r=>r.body),[{action:'claim'},release])
 })

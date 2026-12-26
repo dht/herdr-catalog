@@ -53,8 +53,8 @@ function fetchModule(path){
   })
 }
 
-async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
-  const url='http://localhost:5173/'+(query==='root'?'':'?view='+view+query)
+async function run(view,savedTheme,empty=false,{query='',speech=false,port=5173}={}){
+  const url='http://localhost:'+port+'/'+(query==='root'?'':'?view='+view+query)
   const dom=new JSDOM('<main id="root"></main>',{url,runScripts:'outside-only',pretendToBeVisual:true})
   dom.window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}})
   if(view==='flow' || view==='studio'){
@@ -94,7 +94,7 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       dom.window.speechSynthesis={
         speaking:false,pending:false,paused:false,
         getVoices:()=>[{name:'Test',lang:'en-US',localService:true,default:true}],
-        speak(line){spoken.push(line.text);this.speaking=true;this.current=line},
+        speak(line){spoken.push(line.text);this.speaking=true;this.current=line;line.onstart?.()},
         finish(){this.speaking=false;this.current.onend()},
         cancel(){this.speaking=false}
       }
@@ -196,6 +196,48 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     await load(view==='flow'?'/src/archive/DecisionFlow.tsx':view==='inbox'?'/src/archive/Inbox.tsx':view==='openui'?'/src/archive/OpenUIDemo.tsx':'/src/entry.tsx')
     if(view==='company'){
       await expect('.co-fps')
+      assert.equal(dom.window.city.progressBars,port===5186)
+      assert.equal(dom.window.city.workbenches,port===5186)
+      if(port===5186){
+        await expect('.co-pa-toggle')
+        // Site edits have no roster event. A refresh must apply them without
+        // resetting the worker history or sending a command.
+        snapshot.boardRevision='0123456789abcdef'
+        snapshot.progress=[[{title:'Build an example',status:'active'}],[],[]]
+        snapshot.projects[0]='New site title'
+        document.querySelector('.co-sync').click()
+        await expect('.co-sync[title*="0123456789abcdef"]')
+        assert.equal(dom.window.city.projects[0],'New site title')
+        dom.window.city.onProject(0)
+        assert.equal((await expect('.co-site [data-status=active]')).parentElement.textContent,'active Build an example')
+        assert.equal(document.querySelector('.co-site small').textContent,'No running jobs')
+        snapshot.progress[0][0].status='done'
+        snapshot.boardRevision='0123456789abcdee'
+        document.dispatchEvent(new dom.window.Event('visibilitychange'))
+        await expect('.co-site [data-status=done]')
+        assert.equal(dom.window.city.progress[0][0].status,'done')
+        document.querySelector('.co-site button').click()
+        await expect('.company:not(:has(.co-site))')
+        assert.deepEqual(seen,[])
+        const drop=()=>dom.window.city.onRobotDrop('w2',1)
+        drop()
+        assert.equal((await expect('dialog[open] h2')).textContent,'Move Sol to Orange?')
+        assert.equal(dom.window.city.onRobotDrop,undefined)
+        document.querySelector('dialog button').click()
+        await expect('.company:not(:has(dialog))')
+        assert.deepEqual(seen,[])
+        drop()
+        const confirm=await expect('dialog .primary')
+        assert.deepEqual(seen,[])
+        confirm.click()
+        for(let i=0;i<100 && dom.window.city.workers[0].project!==1;i++)await wait(10)
+        assert.equal(dom.window.city.workers[0].project,1)
+        assert.deepEqual(seen,[{action:'move',worker:'w2',project:1,revision:1}])
+        assert.ok(!failed,failed?.message)
+        console.log('WebKit robot move confirmation OK')
+        return
+      }
+      assert.equal(dom.window.city.onRobotDrop,undefined)
       if(query.includes('controls=1')){
         await expect('.co-list')
         await expect('[aria-label="History window"]')
@@ -236,7 +278,7 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
         assert.deepEqual(queueRequests,[{action:'claim'}])
         dom.window.speechSynthesis.finish()
         await expect('.co-pa-caption:empty')
-        assert.deepEqual(queueRequests,[{action:'claim'},{action:'ack',id:queued.id}])
+        assert.deepEqual(queueRequests,[{action:'claim'},{action:'played',id:queued.id}])
         console.log('company announcement queue OK')
       }
       toggle.click()
@@ -597,6 +639,7 @@ try {
   await run('scenes')
   await run('graph')
   await run('spatial')
+  await run('company',undefined,false,{query:'root',port:5186})
   await run('company',undefined,false,{query:'root'})
   await run('company',undefined,false,{speech:true})
   await run('company',undefined,false,{query:'&controls=1'})

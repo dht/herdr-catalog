@@ -13,6 +13,8 @@ int main(void) {
         assert([clayPage(GanttPane) isEqual:@"http://127.0.0.1:5186/?view=gantt"]);
         assert([clayPage(SQLitePane) isEqual:@"http://127.0.0.1:5186/?view=sqlite"]);
         assert([clayPage(ScenesPane) isEqual:@"http://127.0.0.1:5186/?view=scenes"]);
+        assert([clayPage(7) isEqual:@"http://127.0.0.1:5186/studio/post#short-post"]);
+        assert([clayPage(21) isEqual:@"http://127.0.0.1:5186/studio/character#turnaround"]);
         assert([fpsLabel(@0) isEqual:@"Render 0 FPS"]);
         assert([fpsLabel(@59.75) isEqual:@"Render 60 FPS"]);
         assert([fpsLabel(@(-31)) isEqual:@"Web 30 FPS"]);

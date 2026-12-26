@@ -9,6 +9,8 @@
   display:grid;place-items:center;
   width:32px;height:24px;border-radius:6px;color:var(--ink);text-decoration:none;
 }
+/* Keep five WebKit controls inside the same footprint as four stock controls. */
+.company-switcher:has(a:nth-child(5)) a{width:25px}
 .company-switcher a:hover{background:var(--hover)}
 .company-switcher a[aria-current]{background:var(--active);color:#062621}
 .company-switcher a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
@@ -34,6 +36,7 @@ body:has(.epic-timeline[data-theme=light]) .company-switcher {
 }
 @media(max-width:319px){
   .company-switcher a{width:25px}
+  .company-switcher:has(a:nth-child(5)) a{width:19px}
 }
 @media(max-width:280px){
   .company-switcher[data-panel=company]{top:44px}

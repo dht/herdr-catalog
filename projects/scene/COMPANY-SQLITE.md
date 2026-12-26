@@ -53,7 +53,7 @@ The same-origin [reader endpoint](server/sqlite-reader.mjs) accepts only GET req
 - **Company** shows timeline, job and result metadata. Answers, event labels, command IDs and JSON payloads stay private.
 - **Settings** shows revision metadata. Use the settings export to review preferences.
 
-The reader accepts no SQL, file paths or edits. It excludes the PA queue and speech cache.
+The reader accepts no SQL, file paths or edits. WebKit also exposes PA message numbers, status, attempts and timestamps. Message text, leases and the speech cache remain private. See the [Command Center plan](COMMAND-CENTER-PLAN.md).
 
 ## Reading the records
 

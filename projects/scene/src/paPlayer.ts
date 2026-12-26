@@ -21,8 +21,10 @@ export async function playStream(response:Response,context:AudioContext,volume:n
   }
   const bytes=await response.arrayBuffer()
   signal.throwIfAborted()
+  if(!bytes.byteLength)throw Error('Empty announcement.')
   const clip=await context.decodeAudioData(bytes)
   signal.throwIfAborted()
+  if(!clip.length)throw Error('Empty announcement.')
   const source=context.createBufferSource()
   const gain=context.createGain()
   gain.gain.value=volume
@@ -36,7 +38,7 @@ export async function playStream(response:Response,context:AudioContext,volume:n
         reject(signal.reason)
         source.stop()
       },{signal:events.signal})
-      source.onended=()=>resolve()
+      source.onended=()=>signal.aborted?reject(signal.reason):resolve()
       source.start()
     })
   } finally {
@@ -60,8 +62,13 @@ async function playMedia(body:ReadableStream<Uint8Array>,volume:number,signal:Ab
       const fail=()=>reject(Error('Unable to stream speech.'))
       signal.addEventListener('abort',()=>reject(signal.reason),options)
       player.addEventListener('error',fail,options)
-      player.addEventListener('ended',()=>resolve(),options)
+      let playing=false,complete=false
+      player.addEventListener('ended',()=>{
+        if(playing && complete && !signal.aborted)resolve()
+        else fail()
+      },options)
       player.addEventListener('playing',()=>{
+        playing=true
         clearTimeout(timer)
         started()
       },options)
@@ -73,7 +80,10 @@ async function playMedia(body:ReadableStream<Uint8Array>,volume:number,signal:Ab
             try {
               const {done,value}=await reader.read()
               if(events.signal.aborted)return
-              if(done)media.endOfStream()
+              if(done){
+                complete=true
+                media.endOfStream()
+              }
               else buffer.appendBuffer(new Uint8Array(value))
             } catch {fail()}
           }

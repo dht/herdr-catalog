@@ -12,7 +12,7 @@ import {createSite,updateMilestone} from '../server/sites.mjs'
 import {engines} from '../server/engines.mjs'
 import {request} from './local-request.mjs'
 
-function fixture(t,{prepare=()=>{},launch,now,speech}={}) {
+function fixture(t,{prepare=()=>{},launch,now,speech,port=5173}={}) {
   const root=mkdtempSync(join(tmpdir(),'company-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   mkdirSync(join(root,'herdr/data'),{recursive:true})
@@ -28,9 +28,9 @@ function fixture(t,{prepare=()=>{},launch,now,speech}={}) {
     return child
   })
   function open(){
-    const api=createCompany({root,file,start,now,speech,signal:(_,s)=>signals.push(s)})
+    const api=createCompany({root,file,start,now,speech,port,signal:(_,s)=>signals.push(s)})
     t.after(api.close)
-    const send=(body,token,headers={})=>request(api.handle,{url:'/api/company',body,token,headers:{'x-clay-company':'1',...headers}})
+    const send=(body,token,headers={})=>request(api.handle,{url:'/api/company',body,token,headers:{'x-clay-company':'1',host:'localhost:'+port,origin:'http://localhost:'+port,...headers}})
     send.handle=api.handle
     send.close=api.close
     return send
@@ -96,6 +96,35 @@ test('library drops assign trusted roles, workflows and experiments once and rep
   assert.deepEqual(restored.history,last.history)
   assert.equal((await again(command,restored.token)).revision,last.revision)
   assert.equal(children.length,0)
+})
+
+test('WebKit accepts every library flavor and keeps the chosen method through SQLite recovery',async t=>{
+  const {send,open,children}=fixture(t,{port:5186})
+  const {token,revision,templates}=await send()
+  const catalog=JSON.parse(readFileSync(new URL('../../../webkit/mods/clay-library/catalog.json',import.meta.url)))
+  assert.deepEqual(templates,catalog.map(({id,name})=>({id,name})))
+  const drop=(template,revision)=>send({action:'assign',template,project:0,revision,commandId:randomUUID()},token)
+  const review=await drop('contract-review',revision)
+  const seat=review.history.at(-1).workers[1]
+  assert.equal(seat.template,'contract-review')
+  const run={action:'start',ticket:'clay-ui'}
+  assert.equal((await send({...run,worker:seat.id,revision:review.revision},token)).code,400)
+  const assigned=await drop('devin-style',review.revision)
+  assert.equal(assigned.code,200)
+  assert.equal(children.length,0)
+  send.close()
+  const reopened=open()
+  const state=await reopened()
+  const worker=state.history.at(-1).workers.find(w=>w.template==='devin-style')
+  assert.equal(worker.role,'Devin-style')
+  assert.equal((await reopened({...run,worker:worker.id,revision:state.revision},state.token)).code,200)
+  const input=children[0].stdin.read().toString()
+  assert.match(input,/Read-only analysis/)
+  assert.match(input,/ticket end to end/)
+  assert.ok(!input.includes(catalog.find(t=>t.id===worker.template).brief))
+  children[0].emit('close',0)
+  const original=fixture(t)
+  assert.ok(!(await original.send()).templates.some(t=>t.id==='devin-style'))
 })
 
 test('library placements prefer local matching roles and protect reserved seats, jobs and completed answers',async t=>{

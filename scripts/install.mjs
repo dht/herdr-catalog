@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
-const home = resolve(process.env.HERDR_APP_HOME || join(homedir(), '.config/herdr-app'))
+const home = process.env.HERDR_APP_HOME && resolve(process.env.HERDR_APP_HOME)
 const stat = path => lstatSync(path, { throwIfNoEntry: false })
 const usage = 'Usage: node scripts/install.mjs [layout] [--dry-run]'
 
@@ -73,6 +73,10 @@ function main() {
   })
   if (values.help) return console.log(usage)
   if (positionals.length > 1) throw Error(usage)
+  // The generic link installer is only for explicitly isolated layout fixtures.
+  if (!home || [join(homedir(), '.config/herdr-app'), join(homedir(), '.local/share/herdr-webkit-lab/app')]
+    .some(path => path === home || (stat(path) && stat(home) && realpathSync(path) === realpathSync(home))))
+    throw Error('Use pnpm clay for WebKit. Generic layout tests require an isolated HERDR_APP_HOME.')
   const links = plan(positionals[0] ?? 'clay')
   for (const { from, to, type, current } of links) {
     if (current) {

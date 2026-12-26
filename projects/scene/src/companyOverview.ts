@@ -14,7 +14,7 @@ export type Board = {
   history:{at:string; added:string[]}[]
 }
 type Assignment = {id:string; name:string; role:string; status:string; goal:string; ticket?:string}
-export type Overview = {board:Board; assignments:Assignment[]; revision:number}
+export type Overview = {board:Board; assignments:Assignment[]; revision:number; boardRevision?:string}
 
 export async function readOverview(signal:AbortSignal):Promise<Overview>{
   const response=await fetch('/api/company/overview',{
@@ -39,7 +39,7 @@ export async function readOverview(signal:AbortSignal):Promise<Overview>{
     // Keep project placement if the linked ticket was removed or moved to a different epic.
     assignments.push({...worker,ticket:worker.ticket && tickets.get(worker.ticket)===worker.goal ? worker.ticket : undefined})
   }
-  return {board,assignments,revision:data.revision}
+  return {board,assignments,revision:data.revision,...(typeof data.boardRevision==='string'?{boardRevision:data.boardRevision}:{})}
 }
 
 export function assignedBoard({board,assignments}:Overview) {

@@ -64,6 +64,10 @@ function schemaView(page:Page,table:string){
 function cell(value:unknown, column:string){
   if(value===null)return <i>NULL</i>
   if(value==='')return <i>Empty string</i>
+  if(typeof value==='number' && ['created','played','claimed','dismissed','at_ms'].includes(column)){
+    const date=new Date(value)
+    if(Number.isFinite(date.getTime()))return <time dateTime={date.toISOString()} title={String(value)}>{date.toLocaleString()}</time>
+  }
   const text=String(value)
   if(column==='title')return <span className="sq-title">{text}</span>
   if(column==='status')return <span className="sq-status" data-value={text}>{text}</span>

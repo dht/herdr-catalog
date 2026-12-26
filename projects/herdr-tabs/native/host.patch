@@ -126,17 +126,17 @@ index 0433378..5fb8d0e 100644
 +            if background { cx.hide(); } else { cx.activate(true); }
  }
 diff --git a/src/mods.rs b/src/mods.rs
-index fd8d409..d97f833 100644
+index fd8d409..4cbff19 100644
 --- a/src/mods.rs
 +++ b/src/mods.rs
-@@ -1685,6 +1685,22 @@ fn module(inst: Instance, copy: u64) -> HostModule {
+@@ -1685,6 +1685,20 @@ fn module(inst: Instance, copy: u64) -> HostModule {
                  Ok(HostObject::new().field("tag", tag).into())
              })
          });
 +    // Private Clay preview only. No addition to the shared Herdr mod API.
 +    #[cfg(target_os = "macos")]
-+    let module = if inst.name == "clay-library" && !checking() {
-+        module.function("beginLibraryDrag", |args| {
++    if inst.name == "clay-library" && !checking() {
++        return module.function("beginLibraryDrag", |args| {
 +            unsafe extern "C" {
 +                fn herdr_library_drag(template: *const std::ffi::c_char);
 +            }
@@ -145,13 +145,36 @@ index fd8d409..d97f833 100644
 +                unsafe { herdr_library_drag(id.as_ptr()) };
 +            }
 +            Ok(HostValue::Null)
-+        })
-+    } else {
-+        module
-+    };
++        }).declarations(format!("{DECLARATIONS}\nexport function beginLibraryDrag(id: string): void;"));
++    }
      if settings_frame {
          module
              .function("unavailableLayoutOptions", reader(reads, "unavailableLayoutOptions", |s| &s.unavailable_layout_options))
+@@ -1858,6 +1872,24 @@ fn picked_files(paths: Option<Vec<PathBuf>>) -> herdr_shell::HostResult {
+ mod tests {
+     use super::*;
+
++    #[cfg(target_os = "macos")]
++    #[test]
++    fn library_drag_is_declared_only_for_the_live_clay_library() {
++        std::thread::spawn(|| {
++            for (name, check, drag) in [
++                ("clay-library", false, true),
++                ("clay-library", true, false),
++                ("clay-tabs", false, false),
++                ("frame-settings", false, false),
++            ] {
++                CHECKING.with(|c| c.set(check));
++                let host = module(Instance { name: name.into(), props: Value::Null }, 1);
++                assert_eq!(host.has("beginLibraryDrag"), drag);
++                host.validate().unwrap();
++            }
++        }).join().unwrap();
++    }
++
+     #[test]
+     fn wsl_host_exec_preserves_explicit_cwd_and_guest_output_bytes() {
+         let cwd = Path::new(r"C:\Users\Alice Smith\repo");
 diff --git a/src/window.rs b/src/window.rs
 index bf7b432..b2e13c0 100644
 --- a/src/window.rs

@@ -1,5 +1,6 @@
-import { View, div } from "gpui-kit";
+import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { avatarFor } from "./avatars.js";
 import { Connections } from "./connections.js";
 import * as herdr from "herdr";
 import { filters, parseCatalog, search } from "./library.js";
@@ -8,7 +9,7 @@ import { filters, parseCatalog, search } from "./library.js";
 /** @typedef {import("./library.js").Template} Template */
 /** @typedef {import("gpui-kit").AsyncContext} Async */
 // Only the WebKit host can arm a drag from a library row.
-const { appHome, checking, readTextFile, theme, beginLibraryDrag } =
+const { appHome, checking, readTextFile, settings, theme, beginLibraryDrag } =
   /** @type {typeof herdr & {beginLibraryDrag?: (id: string) => void}} */ (herdr);
 const path = "/mods/clay-library/catalog.json";
 const preference = "clay.library.";
@@ -35,7 +36,20 @@ function action(t, id, label) {
     .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground));
 }
 
+/** @param {boolean} grid @param {`#${string}`} ink */
+function viewIcon(grid, ink) {
+  const icon = v_flex().gap(grid ? 2 : 3);
+  for (let i = 0; i < (grid ? 2 : 3); i++) {
+    icon.child(h_flex().items_center().gap(2)
+      .child(div().size(grid ? 6 : 3).rounded(1).bg(ink))
+      .child(div().w(grid ? 6 : 9).h(grid ? 6 : 2).rounded(1).bg(ink)));
+  }
+  return icon;
+}
+
 export default class Library extends View {
+  mode = "list";
+  columns = 2;
   /** @type {Template[]} */
   catalog = [];
   connections = new Connections();
@@ -55,6 +69,8 @@ export default class Library extends View {
     this.connections.init(cx);
     this.favorites = load("favorites");
     this.recent = load("recent");
+    try { this.mode = localStorage.getItem(preference + "view") === "grid" ? "grid" : "list"; }
+    catch { /* Keep the default list when storage is unavailable. */ }
     this.input = InputState.new({placeholder: "Search names or tags…"});
     this.input.on("change", (_e, ctx) => { this.reset(); ctx.notify(); });
     this.input.on("focus", (_e, ctx) => { this.focused = true; ctx.notify(); });
@@ -84,38 +100,89 @@ export default class Library extends View {
     });
   }
 
-  /** @param {Palette} t @param {Template} item @param {boolean} current */
-  row(t, item, current) {
-    const marked = this.favorites.includes(item.id);
-    const label = (marked ? "Unstar " : "Star ") + item.name;
-    const hint = beginLibraryDrag ? "Drag onto a site in Command Center · " :
-      appHome?.().includes("herdr-webkit-lab") ? "Reopen Herdr WebKit to enable dragging · " : "";
-    const color = item.kind === "role" ? t.working : item.kind === "workflow" ? t.done : t.accent;
-    return h_flex().h(50).flex_none().items_center().pr(6).rounded(8).bg(current ? t.selected : t.surface)
-      .child(action(t, "item-" + item.id, item.name).aria_selected(current)
-        .flex_1().min_w(0).h_full().px(9).gap(9)
-        .tooltip(hint + item.tags.join(" · "))
-        .when(!!beginLibraryDrag, el => el.on_mouse_down("left", () => beginLibraryDrag?.(item.id)))
-        .child(beginLibraryDrag ? div().text_color(color).text_size(16).child("⠿") : div().w(3).h(25).rounded(2).bg(color))
-        .child(v_flex().flex_1().min_w(0).gap(2)
-          .child(div().text_color(t.foreground).font_semibold().truncate().child(item.name))
-          .child(div().text_size(11).truncate().child(item.kind + "  ·  " + item.tags.join(" · "))))
-        .on_click((_e, cx) => { this.selected = item.id; this.copied = ""; cx.notify(); }))
-      .child(action(t, "star-" + item.id, label).tooltip(label).size(26).text_size(16)
-        .text_color(marked ? t.blocked : t.muted).child(marked ? "★" : "☆")
+  /** @param {Palette} t */
+  viewChooser(t) {
+    const controls = h_flex().flex_none().gap(2).p(2).rounded(8).bg(t.surface);
+    for (const mode of ["list", "grid"]) {
+      const current = this.mode === mode;
+      const label = mode === "grid" ? "Avatar grid" : "List view";
+      controls.child(action(t, "view-" + mode, label).tooltip(label).aria_selected(current)
+        .w(27).h(24).bg(current ? t.selected : t.surface)
+        .child(viewIcon(mode === "grid", current ? t.accent : t.muted))
         .on_click((_e, cx) => {
-          const rest = this.favorites.filter(id => id !== item.id);
-          this.favorites = save("favorites", marked ? rest : [item.id, ...rest].slice(0, 150));
-          this.selected = item.id;
+          if (this.mode === mode) return;
+          this.mode = mode;
+          try { localStorage.setItem(preference + "view", mode); } catch { /* Session only. */ }
           cx.notify();
         }));
+    }
+    return controls;
+  }
+
+  /** @param {Palette} t @param {Template} item @param {boolean} current */
+  row(t, item, current) {
+    const grid = this.mode === "grid";
+    const hint = beginLibraryDrag ? "Drag onto a site in Command Center · " :
+      appHome?.().includes("herdr-webkit-lab") ? "Reopen Herdr WebKit to enable dragging · " : "";
+    const button = action(t, "item-" + item.id, item.name).aria_selected(current)
+      .w_full().min_w(0).rounded(9).bg(current ? t.selected : t.surface)
+      .border(1).border_color(current ? t.accent : t.surface)
+      .tooltip(hint + [item.name, item.kind, ...item.tags].join(" · "))
+      .when(!!beginLibraryDrag, el => el.on_mouse_down("left", () => beginLibraryDrag?.(item.id)))
+      .on_click((_e, cx) => { this.selected = item.id; this.copied = ""; cx.notify(); });
+    const avatar = image(avatarFor(item)).size(grid ? 52 : 34).flex_none();
+    if (grid) return button.h(104).flex_col().px(4).gap(5)
+      .child(avatar)
+      .child(h_flex().w_full().h(30).items_center().justify_center().overflow_hidden()
+        .child(div().w_full().whitespace_normal().text_center().line_height(14).text_size(11.5)
+          .font_semibold().text_color(t.foreground).child(item.name)));
+    return button.h(50).px(9).gap(9)
+      .child(avatar)
+      .child(v_flex().flex_1().min_w(0).gap(2)
+        .child(div().text_color(t.foreground).font_semibold().truncate().child(item.name))
+        .child(div().text_size(11).truncate().child(item.kind + "  ·  " + item.tags.join(" · "))));
+  }
+
+  /** @param {Palette} t @param {Template[]} results @param {Template} choice */
+  results(t, results, choice) {
+    const grid = this.mode === "grid";
+    const list = v_flex().id("library-results-" + this.mode).flex_1().min_h(0).gap(grid ? 6 : 4)
+      .overflow_y_scrollbar().mode("hover");
+    if (grid) {
+      for (let i = 0; i < results.length; i += this.columns) {
+        const line = h_flex().w_full().flex_none().gap(6);
+        for (let j = 0; j < this.columns; j++) {
+          const item = results[i + j];
+          const cell = div().flex_1().min_w(0);
+          if (item) cell.child(this.row(t, item, choice === item));
+          line.child(cell);
+        }
+        list.child(line);
+      }
+    } else {
+      for (const item of results) list.child(this.row(t, item, choice === item));
+    }
+    if (!choice && !this.failed) list.child(div().py(14).whitespace_normal().text_color(t.muted)
+      .child(this.loading ? "Loading templates…" : "No matches. Try a shorter search or choose All."));
+    return list;
   }
 
   /** @param {Palette} t @param {Template} item */
   preview(t, item) {
     const copied = this.copied === item.id;
+    const pinned = this.favorites.includes(item.id);
+    const pin = (pinned ? "Unpin " : "Pin ") + item.name;
     return v_flex().h(194).flex_none().p(10).gap(6).rounded(10).bg(t.surface)
-      .child(div().text_size(11).font_medium().text_color(t.accent).child("Brief template"))
+      .child(h_flex().items_center().flex_none()
+        .child(div().flex_1().text_size(11).font_medium().text_color(t.accent).child("Brief template"))
+        .child(action(t, "pin", pin).tooltip(pin).aria_selected(pinned).h(22).px(6).text_size(11)
+          .text_color(pinned ? t.accent : t.muted).child(pinned ? "Unpin" : "Pin")
+          .on_click((_e, cx) => {
+            const rest = this.favorites.filter(id => id !== item.id);
+            this.favorites = save("favorites", pinned ? rest : [item.id, ...rest].slice(0, 150));
+            this.selected = item.id;
+            cx.notify();
+          })))
       .child(div().font_semibold().truncate().child(item.name))
       .child(v_flex().id("library-brief-" + item.id).flex_1().min_h(0).overflow_y_scrollbar().mode("hover")
         .child(div().text_color(t.muted).text_size(12).whitespace_normal().child(item.brief)))
@@ -144,9 +211,15 @@ export default class Library extends View {
     const choice = results.find(item => this.selected === item.id) ?? results[0];
     const root = v_flex().id("agent-library").size_full().min_h(0).px(10).pb(10).gap(8)
       .bg(t.chrome).text_color(t.foreground).text_size(12.5)
+      .on_size_change(({width}, cx) => {
+        const columns = width / (Number(settings().zoom) || 1) >= 354 ? 3 : 2;
+        if (this.columns !== columns) { this.columns = columns; cx.notify(); }
+      })
       .child(h_flex().h(36).pt(6).flex_none().items_center().gap(6)
-        .child(div().flex_1().text_size(15).font_semibold().child("Agent library"))
-        .child(div().text_color(t.muted).text_size(11).child(results.length + (results.length === 1 ? " template" : " templates")))
+        .child(div().text_size(15).font_semibold().child("Agent library"))
+        .child(div().flex_1().text_color(t.muted).text_size(11)
+          .accessibility_label(results.length + (results.length === 1 ? " template" : " templates")).child(String(results.length)))
+        .child(this.viewChooser(t))
         .child(action(t, "reload", "Reload catalog").size(26).text_size(16)
           .tooltip("Reload " + appHome() + path).child("↻").on_click((_e, cx) => this.reload(cx))))
       .child(h_flex().h(34).flex_none().items_center().px(8).rounded(8).border(1)
@@ -164,11 +237,7 @@ export default class Library extends View {
     root.child(tabs);
     if (this.failed) root.child(div().text_color(t.blocked).whitespace_normal()
       .child(this.catalog.length ? "Could not reload catalog.json. Showing the previous templates." : "Check catalog.json and reload."));
-    const list = v_flex().id("library-results").flex_1().min_h(0).gap(4).overflow_y_scrollbar().mode("hover");
-    for (const item of results) list.child(this.row(t, item, choice === item));
-    if (!choice && !this.failed) list.child(div().py(14).whitespace_normal().text_color(t.muted)
-      .child(this.loading ? "Loading templates…" : "No matches. Try a shorter search or choose All."));
-    root.child(list);
+    root.child(this.results(t, results, choice));
     if (choice) root.child(this.preview(t, choice));
     root.child(this.connections.render(t));
     return root;

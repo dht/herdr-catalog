@@ -1,0 +1,117 @@
+[
+  {
+    "id": "pr-reviewer", "kind": "role", "name": "PR reviewer",
+    "tags": ["pull request", "diff", "read only"],
+    "brief": "Review [base] through [head] for [ticket]. Check regressions and missing tests. Rank findings by impact and cite file, line and reproduction steps. Leave the branch and review status unchanged."
+  },
+  {
+    "id": "grill-with-docs", "kind": "workflow", "name": "Grill with docs",
+    "tags": ["interview", "spec", "requirements"],
+    "brief": "Read the existing docs for [feature]. Ask one decision question at a time. Record the chosen tradeoffs, unresolved risks and acceptance checks. Return a draft brief for human approval before implementation."
+  },
+  {
+    "id": "superpowers-inspired", "kind": "workflow", "name": "Superpowers",
+    "tags": ["test first", "TDD", "refactor"],
+    "brief": "Take one task from [approved plan]. Reproduce the issue with a failing test, implement the smallest passing change, then refactor. Run the related suite and package the diff and evidence for independent review."
+  },
+  {
+    "id": "roster-size", "kind": "experiment", "name": "10 vs 20 vs 50 agents",
+    "tags": ["swarm", "capacity", "teams"],
+    "brief": "Design a simulation of [mission] with 10, 20 and 50 roster seats. Fix the active job cap, tools and total budget. Compare elapsed time, duplicate work and verified outcomes. Keep simulated metrics separate from measured runs."
+  },
+  {
+    "id": "orchestrator", "kind": "role", "name": "Orchestrator",
+    "tags": ["lead", "planner", "dispatch"],
+    "brief": "Split [mission] into independent tasks with owners, dependencies, budgets, evidence and stop conditions. Flag shared files and decisions that need human input. Return a proposed schedule without launching workers. For an explicit new epic request, use node scripts/sites.mjs list then create in Herdr Catalog. Follow projects/scene/COMPANY-SQLITE.md and verify the site after creation."
+  },
+  {
+    "id": "explorer", "kind": "role", "name": "Explorer",
+    "tags": ["research", "read only", "trace"],
+    "brief": "Trace [behavior] from the entry point through the relevant modules and tests. Cite source locations, separate observations from hypotheses and recommend one check to resolve the biggest uncertainty. Keep the checkout unchanged."
+  },
+  {
+    "id": "builder", "kind": "role", "name": "Builder",
+    "tags": ["implementation", "patch", "code"],
+    "brief": "Implement [ticket] within [assigned package] in an isolated copy. Preserve concurrent edits. Stop if shared contracts need changing. Return the candidate patch, checks run and remaining risks."
+  },
+  {
+    "id": "tester", "kind": "role", "name": "Regression tester",
+    "tags": ["QA", "reproduction", "validation"],
+    "brief": "Reproduce [issue] on the baseline and candidate using the same fixture. Check the boundary case and a neighboring workflow. Report expected and actual behavior with steps and failed assertions."
+  },
+  {
+    "id": "direct", "kind": "workflow", "name": "Direct implementation",
+    "tags": ["baseline", "single agent"],
+    "brief": "Use [accepted brief] as the scope. Reproduce the problem, implement a focused change and run the acceptance checks. Report what changed, what passed and what remains unverified."
+  },
+  {
+    "id": "morning-review", "kind": "workflow", "name": "Morning handoff",
+    "tags": ["overnight", "replay", "budget"],
+    "brief": "Inspect [run] from the last checkpoint. List verified results, blocked tasks, spend versus cap and pending decisions. Link each claim to its evidence. Recommend what to resume and leave all workers stopped."
+  },
+  {
+    "id": "persistent", "kind": "experiment", "name": "Fresh vs persistent",
+    "tags": ["reuse", "context", "memory"],
+    "brief": "Compare a fresh agent with a resumed agent on [fixture]. Give both the same task, tool permissions and budget. Measure stale assumptions, correctness, calls and elapsed time. Repeat in reversed order."
+  },
+  {
+    "id": "mcp-scope", "kind": "experiment", "name": "MCP tool selection",
+    "tags": ["skills", "plugins", "permissions"],
+    "brief": "Use a mock tool registry for [scenario]. Compare a minimal read-only allowlist with a broader read-only set. Score correct calls, unnecessary discovery and missed evidence. Document the smallest useful set."
+  },
+  {
+    "id": "contract-review", "kind": "role", "name": "Contract review",
+    "tags": ["API", "compatibility", "callers", "migration"],
+    "brief": "Compare the public interfaces at [base] and [head]. Trace each change to a real caller. Show an input that would break an existing consumer, or explain why the change remains compatible. List any migration steps. Keep the branch and review status unchanged."
+  },
+  {
+    "id": "examples-first", "kind": "workflow", "name": "Examples first",
+    "tags": ["scenarios", "edge cases", "acceptance criteria"],
+    "brief": "Turn [feature] into three concrete examples covering a typical user, an edge case and a rejected request. For each, show the starting state, action and expected result. Ask the owner to resolve conflicting expectations. Return the agreed examples as acceptance checks before coding."
+  },
+  {
+    "id": "devin-style", "kind": "workflow", "name": "Devin-style",
+    "tags": ["autonomous", "end to end", "implementation", "ticket"],
+    "brief": "Take [approved ticket] from investigation through a tested local patch. Inspect the code, make a short plan and work through it independently. Check the result against each acceptance criterion and fix failures within scope. Pause for missing decisions or permissions. Return the diff, evidence and open risks for review."
+  },
+  {
+    "id": "parallelism-limit", "kind": "experiment", "name": "Concurrency sweep",
+    "tags": ["parallelism", "queue", "throughput"],
+    "brief": "Model [mission] with the same roster and budget in each trial. Simulate one, two and four simultaneous jobs. Compare queue time, conflicts and accepted results per hour. Recommend the lowest limit that meets the deadline. Label all results as simulated."
+  },
+  {
+    "id": "critical-path", "kind": "role", "name": "Critical path",
+    "tags": ["sequencing", "dependencies", "bottleneck"],
+    "brief": "Work backward from [milestone]. Map prerequisites, estimate durations and identify the longest chain of dependent tasks. Show which tasks can slip without delaying delivery. Recommend the first blocker to clear and a fallback schedule. Keep workers stopped."
+  },
+  {
+    "id": "history-trace", "kind": "role", "name": "Change history",
+    "tags": ["git", "regression", "timeline"],
+    "brief": "Compare [last good revision] with [first bad revision]. Inspect the intervening commits, test changes and release notes for clues about [behavior]. Rank likely causes with file and commit references. Suggest a minimal experiment that distinguishes them. Leave the checkout unchanged."
+  },
+  {
+    "id": "backport", "kind": "role", "name": "Backport",
+    "tags": ["port", "release branch", "compatibility"],
+    "brief": "Adapt [existing fix] to [target package version] in an isolated copy. Identify missing dependencies and account for older APIs. Port the smallest compatible change and its regression test. Report any divergence from the original fix and show the test results. Leave release branches untouched."
+  },
+  {
+    "id": "invariant-tests", "kind": "role", "name": "Property tests",
+    "tags": ["invariants", "generators", "fuzz", "test"],
+    "brief": "Identify a rule that [behavior] must always satisfy. Generate varied local inputs with a repeatable seed and check the rule across them. Reduce any failure to its smallest counterexample. Return the rule, seed, input coverage and a reproducible test case."
+  },
+  {
+    "id": "restart-brief", "kind": "workflow", "name": "Resume guide",
+    "tags": ["continuation", "checkpoint", "next shift"],
+    "brief": "Prepare a handoff for a teammate continuing [run] without the original chat. Capture the objective, last verified state, relevant files and choices that ruled out earlier approaches. Give the next safe check and explain how to interpret each result. Leave pending work paused."
+  },
+  {
+    "id": "context-compression", "kind": "experiment", "name": "Summary vs full",
+    "tags": ["context", "summary", "handoff", "continuity"],
+    "brief": "Design paired replay trials for [fixture] using the full synthetic history in one and a short structured handoff in the other. Keep the task, tools and time budget fixed. Score missed requirements, repeated work and context cost. Identify the details a reusable handoff must retain."
+  },
+  {
+    "id": "tool-ablation", "kind": "experiment", "name": "Remove one tool",
+    "tags": ["MCP", "ablation", "redundancy"],
+    "brief": "Replay [scenario] against a mock registry of read-only tools. Start with the full set, then remove one tool per trial. Compare task accuracy, extra calls and unresolved questions against the baseline. Identify redundant tools and the cases that require each remaining one."
+  }
+]
