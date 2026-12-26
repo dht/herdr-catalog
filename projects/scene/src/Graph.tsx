@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { mount } from './mount'
 import { Canvas } from '@react-three/fiber'
+import { SceneMeter } from './SceneMeter'
 import { Network } from './Network'
 import { atFrame, branch, history, last, palette, sample, typeLabel, type Item } from './graphData'
 import './graph.css'
@@ -68,6 +69,7 @@ function Graph() {
           <Canvas key={reset} orthographic frameloop="demand" dpr={[1,2]}
             camera={{position:[0,0,500],zoom:1,near:0.1,far:1200}}
             onPointerMissed={()=>select()} fallback={<p>This graph needs WebGL 2.</p>}>
+            <SceneMeter/>
             <Network nodes={nodes} selected={current?.id} select={select}/>
           </Canvas>
         </div>

@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { localRequest, respond, RequestError, parse } from './local.mjs'
 import { ticketApi } from './tickets.mjs'
+import { sceneControl } from './control.mjs'
 
 const args = [
   '--no-daemon', '--ask-for-approval', 'on-request', 'exec', '--sandbox', 'read-only',
@@ -150,7 +151,13 @@ export function createOrbit({ root, workers, start = launch, signal = signalGrou
     for (const { stop } of jobs.values()) stop(true)
     jobs.clear()
   }
-  return { handle, close }
+  function busy() {
+    for (const { job } of jobs.values()) {
+      if (job.status === 'working' || job.status === 'stopping') return true
+    }
+    return false
+  }
+  return { handle, close, busy }
 }
 
 export function orbitPlugin(root, processBoundary = {}) {
@@ -163,6 +170,7 @@ export function orbitPlugin(root, processBoundary = {}) {
       api = createOrbit({ ...processBoundary, root, workers: async () => (await server.ssrLoadModule('/src/data.ts')).people })
       server.middlewares.use(ticketApi(root))
       server.middlewares.use(api.handle)
+      sceneControl(server, api)
       server.httpServer.once('close', api.close)
       process.once('exit', api.close)
     },

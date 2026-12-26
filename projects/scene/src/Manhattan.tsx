@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas } from '@react-three/fiber'
+import { SceneMeter } from './SceneMeter'
 import { City } from './City'
 import { WorkBadges, supportLabel } from './WorkBadges'
 import { briefing } from './coordination'
@@ -160,6 +161,7 @@ function App() {
           <div className="scene">
             <Canvas orthographic shadows frameloop={paused?'demand':'always'} camera={{position:[5,10.3,13],zoom:65,near:0.1,far:100}}
               dpr={[1,1.75]} fallback={<p>This scene needs WebGL 2.</p>} onPointerMissed={() => select(null)}>
+              <SceneMeter/>
               <City dark={dark} selected={selected} paused={paused} reset={reset} onSelect={inspect}
                 assignments={assignments} onAssign={assign} overview={overview} onOverview={command}/>
             </Canvas>

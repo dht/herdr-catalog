@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { mount } from './mount'
 import { Canvas } from '@react-three/fiber'
+import { SceneMeter } from './SceneMeter'
 import { people, type Person } from './data'
 import { OrbitSpace, projects, type Drag } from './OrbitSpace'
 import { OrbitEffects, filters, type Filters } from './OrbitEffects'
@@ -131,6 +132,7 @@ function App(){
     <section className="universe" aria-label="Epic planets">
       <Canvas orthographic camera={{position:[0,0,13],near:0.1,far:90}} frameloop={paused?'demand':'always'} dpr={[1,1.5]}
         fallback={<p>WebGL 2 is required to display planets. Use the worker buttons below.</p>}>
+        <SceneMeter/>
         <OrbitSpace {...{paused,reset,active,choose,inspect}} returnBot={id=>void stop(id)} drag={move}/>
         <OrbitEffects look={look}/>
       </Canvas>

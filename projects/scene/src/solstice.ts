@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { trackSceneFPS } from './sceneFPS'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -233,10 +234,12 @@ export function studio(canvas: HTMLCanvasElement, initial: Settings) {
   observer.observe(canvas)
   orbit.addEventListener('change', request)
   resize()
+  const stopMeter = trackSceneFPS(scene)
   return {
     update(next: Settings) { state = next; request() },
     reset() { time = 0; orbit.reset(); request() },
     dispose() {
+      stopMeter()
       observer.disconnect()
       orbit.dispose()
       cancelAnimationFrame(frame)

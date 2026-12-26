@@ -156,8 +156,10 @@ export function createCompany({root, port=5173, start=launch, signal=signalGroup
     for (const job of jobs.values()) job.stop(true)
     jobs.clear()
   }
-  return {handle,close}
+  return {handle,close,busy:()=>jobs.size>0}
 }
+
+import { registerCompany } from './control.mjs'
 
 export function companyPlugin(root) {
   let api
@@ -169,6 +171,7 @@ export function companyPlugin(root) {
       const folder=join(root,'private','company')
       mkdirSync(folder,{recursive:true,mode:0o700})
       api=createCompany({root,port,file:join(folder,'history.local.json')})
+      registerCompany(server,api)
       server.middlewares.use(api.handle)
       server.httpServer.once('close',api.close)
       process.once('exit',api.close)

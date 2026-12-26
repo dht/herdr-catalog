@@ -1,4 +1,5 @@
 const routes = new Map([
+  ['balance', { title: 'Balance v1', load: () => import('./versions/balance-v1/main') }],
   ['company', { title: 'Clay Company', load: () => import('./Company') }],
   ['inbox', { title: 'Inbox', load: () => import('./Inbox') }],
   ['openui', { title: 'OpenUI demo', load: () => import('./OpenUIDemo') }],

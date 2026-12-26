@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { SceneMeter } from './SceneMeter'
 import { Billboard, OrbitControls } from '@react-three/drei'
 import { AdditiveBlending, Color, Group, LineSegments, Vector3 } from 'three'
 import { branch, items, palette, sample, typeLabel, type Item } from './graphData'
@@ -162,6 +163,7 @@ function App(){
       <div className="canvas">
         <Canvas frameloop="demand" dpr={[1,2]} camera={{fov:41,position:home.toArray(),far:100}}
           onPointerMissed={()=>select('')} fallback={<p>WebGL 2 required</p>}>
+          <SceneMeter/>
           <Space {...{world,settings,revision,view,current,select}} paused={state!=='Running'} settle={()=>setState('Settled')}/>
         </Canvas>
       </div>

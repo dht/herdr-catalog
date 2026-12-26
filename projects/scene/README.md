@@ -1,6 +1,8 @@
 # Clay scene studies
 
-The [gallery](http://localhost:5173/?view=scenes) links to seven independently loaded experiments. In Clay, use **Scenes ↗** or its adjacent chevron. The server uses port 5173 to keep those links stable.
+The [gallery](http://localhost:5173/?view=scenes) links to seven independently loaded experiments. After installing dependencies, use **Start** beside **Scenes ↗** in Clay, then click the link or its chevron. The local server stays up when you close a browser tab. **Stop** disconnects all views and clears Orbit results. Finish any running Orbit job first. If startup fails, run `pnpm dev` in a terminal for diagnostics. Clay leaves unrelated servers on port 5173 alone.
+
+In Herdr WebKit, open the gallery in a Scenes tab. The toolbar shows **Render FPS** for Manhattan, Solstice, Orbit, Work graph and Spatial graph. It counts frames drawn by the main Three.js scene in the last second. Paused or settled scenes can reach zero until you interact with them. On the gallery and other pages without a 3D scene, **Web FPS** measures browser animation callbacks.
 
 ## Manhattan
 

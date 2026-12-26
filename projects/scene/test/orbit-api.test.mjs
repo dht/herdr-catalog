@@ -89,16 +89,20 @@ test('isolated CLI arguments, stdin task, bounded final answer only, concurrent 
 })
 
 test('refresh recovers jobs, stale cancellation rejected, shutdown affects only owned live workers', async t => {
-  const {handle,children,signals,close} = fixture(t)
+  const {handle,children,signals,close,busy} = fixture(t)
   const {token} = await request(handle)
+  assert.equal(busy(),false)
   await request(handle,{body:command,token})
+  assert.equal(busy(),true)
   const {jobs:[job]} = await request(handle)
   const body = {action:'stop',id:job.id,worker:job.worker}
   assert.equal((await request(handle,{token,body:{...body,id:'wrong'}})).code,409)
   assert.equal((await request(handle,{token,body})).jobs[0].status,'stopping')
   assert.deepEqual(signals,[[0,'SIGTERM']])
+  assert.equal(busy(),true)
   assert.equal((await request(handle,{token,body:command})).code,409)
   children[0].emit('close',null)
+  assert.equal(busy(),false)
   assert.equal((await request(handle)).jobs[0].status,'cancelled')
   assert.equal((await request(handle,{token,body:command})).code,200)
   assert.equal((await request(handle,{token,body})).code,409)
