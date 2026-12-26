@@ -24,7 +24,7 @@ test('every Company panel exposes four named links in this tab and a canonical c
       const nav=companySwitcher(dom.window.document,active)
       assert.equal(nav.getAttribute('aria-label'),'Company views')
       assert.equal(nav.textContent,'')
-      assert.deepEqual([...nav.querySelectorAll('a')].map(link=>link.title),['3D city','Gantt','Work graph','Spatial graph'])
+      assert.deepEqual([...nav.querySelectorAll('a')].map(link=>link.title),['Active Sites','Gantt','Work graph','Spatial graph'])
       for(const link of nav.querySelectorAll('a')) assert.equal(link.title,link.getAttribute('aria-label'))
       assert.deepEqual([...nav.querySelectorAll('a')].map(link=>link.getAttribute('href')),urls)
       assert.equal(nav.querySelectorAll('[aria-current=page]').length,1)

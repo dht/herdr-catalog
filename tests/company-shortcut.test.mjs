@@ -14,7 +14,7 @@ test('Company shortcut selects a local single pane, ignores names and prevents d
   const tabs=new Tabs()
   tabs.openCompany()
   tabs.openCompany()
-  assert.deepEqual(calls.splice(0),[['tab.new',{name:'Company',mod:'local-company'}]])
+  assert.deepEqual(calls.splice(0),[['tab.new',{name:'Active Sites',mod:'local-company'}]])
   current.tabs.push({id:'city',name:'Renamed',panes:1})
   panes.push({tab:'city',mod:'local-company'})
   tabs.openCompany()

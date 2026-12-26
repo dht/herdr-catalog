@@ -116,7 +116,7 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
   const count=calls.length
   click(launcher,id)
   click(launcher,id)
-  assert.deepEqual(calls.splice(count),[['tab.new',{name:'Company',mod}]])
+  assert.deepEqual(calls.splice(count),[['tab.new',{name:'Active Sites',mod}]])
   tabs.push({name:'Renamed',id:mod,panes:1,active:true})
   panes.push({tab:mod,mod})
   assert.deepEqual(find(launcher,id).props.aria_selected,[true])
@@ -378,7 +378,7 @@ test('WebKit opens Company once per launch after local restoration, including wi
   view.render(dark)
   view.render(dark)
   await mount()
-  assert.deepEqual(calls.splice(0),[['tab.new',{name:'Company',mod:'local-company'}]])
+  assert.deepEqual(calls.splice(0),[['tab.new',{name:'Active Sites',mod:'local-company'}]])
   space.tabs.push({name:'Renamed',id:'city',panes:1})
   panes.push({tab:'city',mod:'local-company'})
   tag='102.22.33'

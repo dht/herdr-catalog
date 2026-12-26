@@ -1,5 +1,5 @@
 const panels = [
-  {id:'company', name:'3D city', path:'M3 21V8l10-5v18m0-10h7v10M2 21h20M7 10v1m3-2v1m-3 4v1m3-2v1m6 1h1m-1 3h1'},
+  {id:'company', name:'Active Sites', path:'M3 21V8l10-5v18m0-10h7v10M2 21h20M7 10v1m3-2v1m-3 4v1m3-2v1m6 1h1m-1 3h1'},
   {id:'gantt', name:'Gantt', path:'M4 3v18m4-15h7v2H8zm3 5h9v2h-9zm-3 5h5v2H8z'},
   {id:'graph', name:'Work graph', path:'M4 12h5m5-2 4-4m-4 8 4 4M2 10h4v4H2zm8 0h4v4h-4zm8-7h4v4h-4zm0 14h4v4h-4z'},
   {id:'spatial', name:'Spatial graph', path:'m12 2 9 5v10l-9 5-9-5V7zm0 20V12l9-5M3 7l9 5'},

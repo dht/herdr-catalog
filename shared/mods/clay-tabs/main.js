@@ -119,7 +119,7 @@ export default class Tabs extends View {
     // Allow Core to publish the new tab before processing a double click.
     if (this.openingCompany?.space === space.id && this.openingCompany.until > Date.now()) return;
     this.openingCompany = {space: space.id, until: Date.now() + 1000};
-    run("tab.new", {name: "Company", mod: "local-company"});
+    run("tab.new", {name: "Active Sites", mod: "local-company"});
   }
 
   init(_props, cx) {
@@ -474,7 +474,7 @@ export default class Tabs extends View {
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(showCompany, el => el.child(button("tab-company",
           svg("mods/clay-spaces/company.svg").size(16).text_color(onSheet.some(p => p.mod === "local-company") ? t.accent : t.muted),
-          "Open or focus Company", () => this.openCompany())))
+          "Open or focus Active Sites", () => this.openCompany())))
         .when(showWeb, el => el
           .child(button("tab-web", svg("mods/workspace-chrome/monitor.svg").size(16), "New Web tab", openWeb)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))

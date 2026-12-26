@@ -161,7 +161,7 @@ export default class ClaySpaces extends View {
     this.pending = key;
     this.until = Date.now() + 1000;
     const part = name === "Epics" ? "Goals" : name;
-    run("tab.new", local ? { name, mod } : { name, mod, props: { part } });
+    run("tab.new", local ? { name: mod === "local-company" ? "Active Sites" : name, mod } : { name, mod, props: { part } });
   }
 
   /** @param {import("gpui-kit").Context} cx */
