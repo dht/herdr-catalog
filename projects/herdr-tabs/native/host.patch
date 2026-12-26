@@ -42,7 +42,7 @@ index bb389a1..28e8c60 100644
      embed(&base, "defaults/mods", "DEFAULT_MODS", "default_mods.rs");
      embed(&base, "defaults/icons", "DEFAULT_ICONS", "default_icons.rs");
 diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
-index 927be0f..9691840 100644
+index 927be0f..04692ef 100644
 --- a/defaults/AGENTS.md
 +++ b/defaults/AGENTS.md
 @@ -18,6 +18,14 @@ mod. Nothing in the default interface is special: the spaces sidebar, the
@@ -51,7 +51,7 @@ index 927be0f..9691840 100644
  
 +## Local macOS build
 +
-+Company opens at launch. Use the building beside New Web tab to focus Company. Use the Clay sidebar for Orchestrator, Scenes and Gantt. The palette offers New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
++Herdr Catalog installs the optional Clay interface and pane commands separately. In Clay, Command Center opens Active Sites. Use its view switcher for Gantt and the graphs. The palette offers WebKit, Godot, Unity and Markdown tabs.
 +WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
 +to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.
@@ -61,7 +61,7 @@ index 927be0f..9691840 100644
  
  - **`herdr-app`**, the window: spaces, tabs, layouts, panels.
 diff --git a/src/SKILL.md b/src/SKILL.md
-index e4f654e..bbb5ade 100644
+index e4f654e..bac6d9e 100644
 --- a/src/SKILL.md
 +++ b/src/SKILL.md
 @@ -6,6 +6,14 @@ what the person sees. For starting, reading, messaging, waiting on or cleaning
@@ -70,7 +70,7 @@ index e4f654e..bbb5ade 100644
  
 +## Local macOS build
 +
-+Company opens at launch. Use the building beside New Web tab to focus Company. Use the Clay sidebar for Orchestrator, Scenes and Gantt. The palette offers New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
++Herdr Catalog installs the optional Clay interface and pane commands separately. In Clay, Command Center opens Active Sites. Use its view switcher for Gantt and the graphs. The palette offers WebKit, Godot, Unity and Markdown tabs.
 +WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
 +to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.

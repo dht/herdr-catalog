@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import argparse
 
 SOURCE = Path.home() / ".config/herdr-app"
 ROOT = Path.home() / ".local/share/herdr-webkit-lab"
@@ -66,20 +67,48 @@ def install(root=ROOT):
                 output.write_text(text)
             else:
                 shutil.copyfile(file, output)
-    for name in ("local-gantt", "local-company", "local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
-        dest = target / "mods" / name
-        if dest.exists():
-            continue
-        dest.mkdir()
-        for filename in ("mod.json", "main.js"):
-            shutil.copyfile(CATALOG / "shared/mods" / name / filename, dest / filename)
-        if name == "local-markdown":
-            shutil.copyfile(CATALOG / "shared/mods/clay-tabs/markdown.js", dest / "markdown.js")
+    install_panes(root)
     shutil.copyfile(SOURCE / "layouts/.state/clay.json", target / "layouts/.state/clay.json")
     shutil.copyfile(target / "keys.json", root / "keys.before-clay.json")
     write(target / "keys.json", keys)
     write(target / "layouts/clay.json", layout)
 
 
+def install_panes(root=ROOT):
+    """Detach former bundled defaults before Herdr removes retired shipped mods."""
+    target = root / "app"
+    (target / "mods").mkdir(exist_ok=True, parents=True)
+    (target / "clay-data").mkdir(exist_ok=True)
+    link = target / "clay-data/settings.mjs"
+    if not link.is_symlink() and not link.exists():
+        link.symlink_to(CATALOG / "scripts/settings.mjs")
+    record = target / "installed.json"
+    installed = read(record) if record.exists() else {}
+    original = installed.copy()
+    for name in ("local-gantt", "local-company", "local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
+        dest = target / "mods" / name
+        if dest.is_symlink():
+            raise ValueError("Refusing redirected pane directory")
+        dest.mkdir(exist_ok=True)
+        installed.pop(name, None)
+        for filename in ("mod.json", "main.js"):
+            if not (dest / filename).exists() and not (dest / filename).is_symlink():
+                shutil.copyfile(CATALOG / "shared/mods" / name / filename, dest / filename)
+        if name == "local-markdown" and not (dest / "markdown.js").exists() and not (dest / "markdown.js").is_symlink():
+            shutil.copyfile(CATALOG / "shared/mods/clay-tabs/markdown.js", dest / "markdown.js")
+    if installed != original:
+        backup = root / "installed.before-catalog-panes.json"
+        if not backup.exists():
+            shutil.copyfile(record, backup)
+        if read(record) != original:
+            raise RuntimeError("Herdr changed installed.json during migration. Retry.")
+        write(record, installed)
+
+
 if __name__ == "__main__":
-    install()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--panes-only", action="store_true", help="Migrate pane mods without changing layouts or keys")
+    if parser.parse_args().panes_only:
+        install_panes()
+    else:
+        install()

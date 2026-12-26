@@ -5,14 +5,14 @@ Edit Clay’s layouts, themes, shortcuts, mods and WebKit integration here. Scra
 | Component | Source |
 | --- | --- |
 | Standard Clay | [Layout](layouts/clay/layout.json), [manifest](layouts/clay/manifest.json), [shortcuts](layouts/clay/shortcuts.json) and [themes](shared/themes/) |
-| WebKit edition | [Layout](layouts/clay/webkit.json) enables native tabs and the Scenes button. The [profile installer](projects/herdr-tabs/native/clay.py) keeps machine state local. |
-| Desktop mods | [Six clay-* mods and five local-* mods](shared/mods/). The local mods require the native client. |
+| WebKit edition | [Layout](layouts/clay/webkit.json) enables native tabs and Command Center. The [profile installer](projects/herdr-tabs/native/clay.py) keeps machine state local. |
+| Desktop mods | [Seven Clay mods and seven local pane mods](shared/mods/). The local mods require the native client. |
 | Tab tools and desktop build | [Markdown, Web, WebKit, Godot and Unity](projects/herdr-tabs/README.md) |
 | Scene versions | [Gallery, Balance v1 and three Company renderers](projects/scene/README.md) |
 
 ## WebKit desktop build
 
-On macOS, run `projects/herdr-tabs/native/build.sh` once in a fresh checkout. It creates the ignored `herdr-app-webkit/` directory at the pinned upstream revision, applies [the desktop patch](projects/herdr-tabs/native/host.patch), and bundles the five native mods. Herdr compiles these defaults into the app. Make changes in the catalog and keep the build directory local. Use `./herdr-app-webkit/run-webkit` to launch that build with its isolated profile. Use `./herdr-app-webkit/run-webkit --version` to check it without opening a window. See the [build guide](projects/herdr-tabs/README.md) for tool requirements and packaging.
+On macOS, run `projects/herdr-tabs/native/build.sh` once in a fresh checkout. It creates the ignored `herdr-app-webkit/` directory at the pinned upstream revision, applies [the desktop patch](projects/herdr-tabs/native/host.patch), and builds the native host. Install the Catalog mods separately with the [profile installer](projects/herdr-tabs/native/clay.py). For an existing WebKit profile run `python3 -B projects/herdr-tabs/native/clay.py --panes-only` before the first launch after upgrading. Make changes in the catalog and keep the build directory local. Use `./herdr-app-webkit/run-webkit` to launch that build with its isolated profile. Use `./herdr-app-webkit/run-webkit --version` to check it without opening a window. See the [build guide](projects/herdr-tabs/README.md) for tool requirements and packaging.
 
 ## Install Clay
 

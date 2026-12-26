@@ -53,3 +53,21 @@ class WebKit(unittest.TestCase):
                 self.assertTrue((app / "mods" / mod / "main.js").is_file())
                 self.assertTrue((app / "mods" / mod / "mod.json").is_file())
             self.assertTrue((app / "mods/local-markdown/markdown.js").is_file())
+
+    def test_catalog_takes_ownership_before_upgrade_and_keeps_edits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            app = root / "app"
+            pane = app / "mods/local-company"
+            pane.mkdir(parents=True)
+            (pane / "main.js").write_text("// user customizations")
+            old = {"local-company": {}, "local-markdown": {}, "tabs": {}, "layout:main": {}}
+            profile.write(app / "installed.json", old)
+            for _ in range(2):
+                profile.install_panes(root)
+            self.assertEqual(profile.read(root / "installed.before-catalog-panes.json"), old)
+            self.assertEqual(profile.read(app / "installed.json"), {"tabs": {}, "layout:main": {}})
+            self.assertEqual((pane / "main.js").read_text(), "// user customizations")
+            self.assertTrue((pane / "mod.json").is_file())
+            self.assertTrue((app / "clay-data/settings.mjs").is_file())
+            self.assertNotIn("defaults/mods", (ROOT / "projects/herdr-tabs/native/build.sh").read_text())

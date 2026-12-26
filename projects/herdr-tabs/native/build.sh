@@ -34,11 +34,7 @@ git apply --check "$base/host.patch"
 git apply "$base/host.patch"
 cp "$base/web.rs" src/window/web.rs
 cp "$base/WebPane.m" src/WebPane.m
-for mod in local-godot local-unity local-company local-gantt local-scenes local-webkit local-markdown; do
-  mkdir "defaults/mods/$mod"
-  cp "$catalog/shared/mods/$mod/"{main.js,mod.json} "defaults/mods/$mod/"
-done
-cp "$catalog/shared/mods/clay-tabs/markdown.js" defaults/mods/local-markdown/
+# Catalog pane mods are installed separately by clay.py.
 cp "$base/run.sh" ./run-webkit
 unset HC_SOCKET HC_TERMINAL_ID HC_TERMINAL_SOCKET HC_SCOPE
 export HC_SESSION=test-webkit HERDR_APP_HOME="$dest/target/test-home" HERDR_APP_NO_UPDATE=1
