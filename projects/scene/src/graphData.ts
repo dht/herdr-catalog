@@ -1,8 +1,8 @@
-import source from '../../../herdr/data/state.json'
+import type { Overview } from './companyOverview'
 
 export const palette = {
   Goal: '#d0a3ff', Effort: '#67caff', Ticket: '#5ce7bb',
-  Session: '#f8c46c', Attention: '#ff709d',
+  Session: '#f8c46c', Attention: '#ff709d', Agent: '#7ceaf3',
 }
 export const typeLabel = (type: string) => type === 'Goal' ? 'Epic' : type
 
@@ -17,23 +17,17 @@ export type Item = {
   next?: string
 }
 
-// Explicit types keep empty lists editable without TypeScript inferring never[].
-type Base = Pick<Item, 'id' | 'title'>
-const state: {
-  goals: Base[]
-  efforts: (Base & {goal: string})[]
-  tickets: (Base & {effort: string})[]
-  sessions: (Base & {ticket: string})[]
-  attention: (Base & {target: string})[]
-} = source
-export const sample = source.sample
-export const items: Item[] = [
-  ...state.goals.map(n => ({...n, type: 'Goal' as const})),
-  ...state.efforts.map(n => ({...n, type: 'Effort' as const, parent: n.goal})),
-  ...state.tickets.map(n => ({...n, type: 'Ticket' as const, parent: n.effort})),
-  ...state.sessions.map(n => ({...n, type: 'Session' as const, parent: n.ticket})),
-  ...state.attention.map(n => ({...n, type: 'Attention' as const, parent: n.target})),
-]
+export function graphItems({board,assignments}:Overview):Item[]{
+  return [
+    ...board.goals.map(n => ({...n, type: 'Goal' as const})),
+    ...board.efforts.map(n => ({...n, type: 'Effort' as const, parent: n.goal})),
+    ...board.tickets.map(n => ({...n, type: 'Ticket' as const, parent: n.effort})),
+    ...board.sessions.map(n => ({...n, type: 'Session' as const, parent: n.ticket})),
+    ...board.attention.map(n => ({...n, type: 'Attention' as const, parent: n.target})),
+    ...assignments.map(w=>({id:'agent:'+w.id, type:'Agent' as const, parent:w.ticket || w.goal,
+      title:w.name+' · '+w.role, status:w.status})),
+  ]
+}
 
 export function branch(nodes: Item[], id?: string) {
   if (!id) return nodes
@@ -42,7 +36,7 @@ export function branch(nodes: Item[], id?: string) {
   return nodes.filter(n => ids.has(n.id))
 }
 
-export const radii = { Goal: 20, Effort: 15, Ticket: 10, Attention: 9, Session: 7 }
+export const radii = { Goal: 20, Effort: 15, Ticket: 10, Attention: 9, Session: 7, Agent: 11 }
 
 // Seed each family in its own sector, then settle springs and repulsion.
 // The graph stays fixed between viewport changes.

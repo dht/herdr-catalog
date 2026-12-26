@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { calendarWeek, clampDay, dateWindow, localToday, weekBands, scrollForWeek } from './weeks'
 
-type Row = {id:string; title:string; start:number; end:number}
+type Row = {id:string; title:string; start:number; end:number; assignees?:string[]}
 export type Ticket = Row & {
   done:number; status:string; next:string; doneWhen:string
   phases:{name:string; at:number; status:string}[]
@@ -27,6 +27,16 @@ const filters = [['all','All'], ['remaining','Unfinished'], ['blocked','Blocked'
 const calendar = (day:number) => new Date(day*86400000)
 const scope = (row:Project|Effort|Ticket) => Number.isFinite(row.start)
   ? dateLabel(row.start)+' – '+dateLabel(row.end-1) : 'Unscheduled'
+
+function Assignees({row}:{row:Row}) {
+  if (!row.assignees?.length) return null
+  const title='Assigned · '+row.assignees.join(', ')
+  return <span className="assignees" title={title} role="img" aria-label={title}>
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+      <circle cx="8" cy="5" r="3"/><path d="M2 15a6 5 0 0 1 12 0"/>
+    </svg>{row.assignees.length}
+  </span>
+}
 
 function Chevron({direction}:{direction:'right'|'down'|'left'}) {
   return <svg aria-hidden="true" className={'chevron '+direction} width="16" height="16" viewBox="0 0 16 16">
@@ -150,6 +160,7 @@ export function EpicTimeline({plan:source, initialTicket=null, initialDay, heade
         {'emoji' in p && <span>{p.emoji}</span>}
         <strong>{name}</strong>
         {'kind' in p && p.kind && <small>{p.kind}</small>}
+        <Assignees row={p}/>
         <span className="count">{rows.filter(t=>t.status==='done').length}/{rows.length}</span>
       </button>
       <div className="lane">
@@ -169,6 +180,7 @@ export function EpicTimeline({plan:source, initialTicket=null, initialDay, heade
       <div className={'row ticket'+(selected?' selected':'')}>
         <button type="button" className="label" aria-expanded={selected} title={row.title} onClick={()=>inspect(row,-1)}>
           <i className={row.status}/><span className="name">{row.title}</span>
+          <Assignees row={row}/>
           <span className="count">{row.phases.length?row.done+'/'+row.phases.length:row.status}</span>
         </button>
         <div className="lane">
@@ -182,6 +194,7 @@ export function EpicTimeline({plan:source, initialTicket=null, initialDay, heade
       </div>
       {selected && <div className="details" aria-live="polite">
         <b>{row.title}</b><span>{row.status} · {Number.isFinite(row.start)?'Est. ':''}{scope(row)}</span>
+        {!!row.assignees?.length && <p><strong>Assigned</strong> {row.assignees.join(', ')}</p>}
         {current && <p><strong>Phase {selection.phase+1}</strong> {label(selection.phase)}</p>}
         <div className="steps">{row.phases.map((p,i)=><button type="button" key={i} title={label(i)}
           className={p.status} aria-pressed={i===selection.phase} onClick={()=>select({id:row.id,phase:i})}>{p.name}</button>)}</div>

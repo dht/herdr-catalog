@@ -4,12 +4,13 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { SceneMeter } from './SceneMeter'
 import { Billboard, OrbitControls } from '@react-three/drei'
 import { AdditiveBlending, Color, Group, LineSegments, Vector3 } from 'three'
-import { branch, items, palette, sample, typeLabel, type Item } from './graphData'
+import { branch, graphItems, palette, typeLabel, type Item } from './graphData'
+import { useOverview } from './useOverview'
 import { defaults, dt, simulation } from './forces'
 import { SceneLabel } from './SceneLabel'
 import './spatial.css'
 
-const sizes = {Goal:0.33, Effort:0.237, Ticket:0.167, Session:0.123, Attention:0.156}
+const sizes = {Goal:0.33, Effort:0.237, Ticket:0.167, Session:0.123, Attention:0.156, Agent:0.18}
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const home = new Vector3(8.75,-1.41,8.09)
 const fov = 41
@@ -59,11 +60,11 @@ function Orb({node, focus, dim, select}: {
 
 type World = ReturnType<typeof simulation>
 type Props = {
-  world:World; running:boolean; view:number
+  items:Item[]; world:World; running:boolean; view:number
   current?:Item; select:(id:string)=>void; settle:()=>void
 }
 
-function Space({world,running,view,current,select,settle}:Props) {
+function Space({items,world,running,view,current,select,settle}:Props) {
   const size = useThree(s=>s.size)
   // Fit the bounding sphere at home zoom, including in a tall split pane.
   // Scale the world instead of moving the camera so user zoom survives a resize.
@@ -135,17 +136,23 @@ function Space({world,running,view,current,select,settle}:Props) {
   </>
 }
 
-function createWorld() {
+function createWorld(items:Item[]) {
   const world=simulation(items)
   if(reduced) while(world.advance(defaults)) { /* show a static settled graph */ }
   return world
 }
 
 function App(){
-  const [world,setWorld]=useState(createWorld)
+  const {overview,notice}=useOverview()
+  const items=useMemo(()=>graphItems(overview),[overview])
+  const [restart,replay]=useState(0)
+  const world=useMemo(()=>createWorld(items),[items,restart])
   const [view,setView]=useState(0)
   const [motion,setMotion]=useState<'running'|'paused'|'settled'>(reduced?'settled':'running')
   const [id,select]=useState('')
+  useLayoutEffect(()=>{
+    if(!reduced)setMotion(previous=>previous==='settled'?'running':previous)
+  },[world])
   const current=items.find(n=>n.id===id)
   const reset=()=>setView(v=>v+1)
   function cycle(direction:number){
@@ -153,7 +160,7 @@ function App(){
     if(items.length) select(items[(i+direction+items.length)%items.length].id)
   }
   return <main className="spatial" tabIndex={0}
-    aria-label={sample?'Spatial graph, sample data':'Spatial graph'}
+    aria-label={overview.board.sample?'Spatial graph, sample data':'Spatial graph'}
     aria-description="Drag to orbit, scroll to zoom. Use left and right arrows to inspect nodes, Escape to clear and Home to reset the view."
     onDoubleClick={event=>{if(event.target instanceof HTMLCanvasElement)reset()}}
     onKeyDown={event=>{
@@ -170,17 +177,18 @@ function App(){
           break
         case 'r':
           if(reduced || event.repeat)return
-          setWorld(createWorld())
+          replay(n=>n+1)
           setMotion('running')
           break
         default:return
       }
       event.preventDefault()
     }}>
+    {notice}
     <Canvas frameloop="demand" dpr={[1,2]} camera={{fov,position:home.toArray(),far:100}}
       onPointerMissed={()=>select('')} fallback={<p>WebGL 2 required</p>}>
       <SceneMeter/>
-      <Space world={world} view={view} current={current} select={select}
+      <Space items={items} world={world} view={view} current={current} select={select}
         running={motion==='running'} settle={()=>setMotion('settled')}/>
     </Canvas>
   </main>

@@ -70,7 +70,7 @@ export function Network({nodes, selected, select}: Props) {
         </mesh>}
         {(label || active) && <SceneLabel
           position={[label?.[0] ?? offsetX,label?.[1] ?? offsetY,0]} layer={active ? 8 : 3}>
-          <button className={'label'+(active?' picked':'')} title={title} aria-pressed={selected===id} onClick={()=>select(id)}>{title}</button>
+          <button className={'label'+(active?' picked':'')} title={type==='Agent'?title+' · '+node.status:title} aria-pressed={selected===id} onClick={()=>select(id)}>{title}</button>
         </SceneLabel>}
       </group>
     })}

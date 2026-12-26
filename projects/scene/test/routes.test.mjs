@@ -57,7 +57,7 @@ test('the dev server serves every scene, source module and shared data import', 
       assert.ok(shared)
       assert.match(await request(server,shared), /function schedule/)
     }
-    if (file === 'graphData.ts') {
+    if (file === 'useOverview.tsx') {
       const path = module.match(/["'](\/[^"']*?herdr\/data\/state.json[^"']*)["']/)?.[1]
       assert.ok(path)
       assert.match(await request(server,path), /tickets/)

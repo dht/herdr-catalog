@@ -1,14 +1,23 @@
 import { EpicTimeline } from '@scratchpad/epic-timeline'
 import '@scratchpad/epic-timeline/style.css'
 import { mount } from './mount'
-import state from '../../../herdr/data/state.json'
+import { useMemo } from 'react'
+import { assignedBoard } from './companyOverview'
+import { useOverview } from './useOverview'
 import { schedule } from '../../../shared/mods/clay-board/schedule.js'
 import './gantt.css'
 
-mount(<main>
-  <EpicTimeline
-    themeStorageKey="scratchpad.color-scheme"
-    plan={filter=>schedule(state,filter)}
-    initialTicket={new URLSearchParams(location.search).get('ticket')}
-  />
-</main>)
+function Gantt(){
+  const {overview,notice}=useOverview()
+  const board=useMemo(()=>assignedBoard(overview),[overview])
+  return <main>
+    {notice}
+    <EpicTimeline
+      themeStorageKey="scratchpad.color-scheme"
+      plan={filter=>schedule(board,filter)}
+      initialTicket={new URLSearchParams(location.search).get('ticket')}
+    />
+  </main>
+}
+
+mount(<Gantt/>)

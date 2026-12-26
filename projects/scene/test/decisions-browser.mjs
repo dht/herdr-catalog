@@ -5,13 +5,14 @@ import assert from 'node:assert/strict'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
 import { fileURLToPath } from 'node:url'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { JSDOM } from 'jsdom'
 import { createServer } from 'vite'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
+const board=JSON.parse(await readFile(join(root,'../../herdr/data/state.json'),'utf8'))
 const cacheDir=await mkdtemp(join(root,'node_modules/.decision-test-'))
 const vite=await createServer({root,cacheDir,logLevel:'error',
   server:{middlewareMode:true,watch:null,hmr:false,ws:false,preTransformRequests:false}})
@@ -108,6 +109,16 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     {...snapshot.records[0],id:'gamma',kind:'text',title:'Plain reply'})
   Object.assign(dom.window,{TextDecoder,TextEncoder,structuredClone,
     fetch:async(path,options)=>{
+      if(['graph','spatial','gantt'].includes(view)){
+        assert.equal(path,'/api/company/overview')
+        assert.equal(options.headers['x-clay-company'],'1')
+        seen.push(path)
+        const ticket=board.tickets[0]
+        const goal=board.efforts.find(e=>e.id===ticket?.effort)?.goal
+        const assignment={id:'w1',name:'Test agent',role:'Reviewer',status:'idle',goal,ticket:ticket?.id}
+        return Response.json({revision:1,board:empty?{goals:[],efforts:[],tickets:[],history:[],sessions:[],attention:[]}:board,
+          assignments:empty?[]:[assignment]})
+      }
       if(view==='company'){
         if(path==='/api/company/events')return new Response(new ReadableStream(),{headers:{'content-type':'text/event-stream'}})
         assert.equal(path,'/api/company')
@@ -252,6 +263,8 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
     if(view==='graph'||view==='spatial'){
       await expect('main canvas')
       const pane=document.querySelector('#root > main')
+      for(let i=0;i<100&&!seen.length;i++)await wait(5)
+      assert.equal(seen[0],'/api/company/overview')
       assert.equal(dom.window.getComputedStyle(pane).position,'fixed')
       assert.equal(pane.querySelector('header,aside,footer,nav,.legend,.tools,.timeline'),null)
       assert.ok(!failed,failed?.message)
@@ -352,6 +365,14 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
       await expect('[data-theme="'+preferred+'"]')
       assert.equal(document.querySelector('.epic-timeline header'),null)
       assert.ok(document.querySelector('.epic-timeline > .tools:first-child'))
+      if(!empty){
+        const person=await expect('.project .assignees')
+        assert.match(person.title,/Test agent · Reviewer · idle/)
+        const ticket=await expect('.ticket .assignees')
+        ticket.click()
+        assert.match((await expect('.details')).textContent,/Test agent · Reviewer · idle/)
+        ticket.click()
+      }
       const theme=await expect('.theme-toggle')
       theme.click()
       const newTheme=preferred==='dark'?'light':'dark'
