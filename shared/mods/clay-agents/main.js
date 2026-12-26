@@ -1,7 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, window, focused, layout, layoutOptions, panes, props, run, setAgentOrder, setShared, shared, spaces, terminals, theme } from "herdr";
-import { age, hideCompleted, previewKey, childSummary, descendants, focusAction, spaceOverview, treeRows, withActivity } from "./model.js";
+import { age, hideCompleted, pruneSnapshot, previewKey, childSummary, descendants, focusAction, spaceOverview, treeRows, withActivity } from "./model.js";
 
 /** @typedef {import("./model.js").Entry} Entry */
 /** @typedef {Record<string, `#${string}`>} Palette */
@@ -186,10 +186,16 @@ export default class ClayAgents extends View {
     const list = agents();
     const all = spaces(), focus = focused();
     const model = spaceOverview(withActivity(terminals(), list, this.activity), list, panes(), all, focus, workGroup());
-    if (shared("clay.showCompleted") === false) hideCompleted(model);
-    const open = navigation(model, all.find(s => s.active)?.id, focus, this.sampledAt);
+    const space = all.find(s => s.active)?.id;
+    const key = "clay.agent.pruned." + space;
+    const saved = shared(key);
+    const {completed, hidden, retained} = pruneSnapshot(model, saved);
+    const show = shared("clay.showCompleted") !== false;
+    if (!show) hideCompleted(model);
+    const open = navigation(model, space, focus, this.sampledAt);
     if (props()?.part === "focus") return card(t, model, width, open);
 
+    if (!checking() && Array.isArray(saved) && retained.length < saved.length) setShared(key, retained);
     const folded = layoutOptions()?.helpers === "folded";
     /** @type {string[]} */
     const order = [];
@@ -247,6 +253,23 @@ export default class ClayAgents extends View {
     return v_flex().size_full().bg(t.chrome).text_size(12.5).text_color(t.foreground)
       .pt(5)
       .child(tree)
+      .when(show && completed.length > 0, el => {
+        const count = completed.length - hidden;
+        const label = "Prune " + count + " completed subagent" + (count === 1 ? "" : "s");
+        const actions = (rail ? v_flex() : h_flex()).flex_none().items_center().gap(4).px(rail ? 2 : 10).py(3);
+        if (!rail) actions.child(div().flex_1().text_size(11).text_color(t.muted).truncate()
+          .child(hidden ? hidden + " pruned" : count + " completed"));
+        if (hidden) actions.child(h_flex().id("restore-subagents").role("button")
+          .accessibility_label("Restore pruned subagents").tooltip("Restore pruned subagents")
+          .h(24).px(6).rounded(5).items_center().text_color(t.accent).cursor_pointer()
+          .hover(s => s.bg(t.hover)).on_click(() => setShared(key, [])).child(rail ? "↶" : "Restore"));
+        if (count) actions.child(h_flex().id("prune-subagents").role("button")
+          .accessibility_label(label).tooltip(label + " from this space · Restore anytime")
+          .size(26).rounded(5).items_center().justify_center().cursor_pointer()
+          .hover(s => s.bg(t.hover)).on_click(() => setShared(key, completed))
+          .child(svg("mods/workspace-chrome/archive.svg").size(16).text_color(t.foreground)));
+        return el.child(actions);
+      })
       .when(rail, el => el.child(h_flex().id("expand-sidebar").h(28).flex_none()
         .justify_center().items_center().cursor_pointer().tooltip("Expand sidebar")
         .on_click(() => {

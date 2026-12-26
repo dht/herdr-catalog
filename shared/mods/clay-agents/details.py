@@ -1,4 +1,4 @@
-"""Bounded event header summaries. No messages, arguments, outputs or transcripts."""
+"""Bounded event headers and aggregate usage only. No messages or tool content."""
 from datetime import datetime
 import json
 import re
@@ -15,7 +15,7 @@ ADDRESS = re.compile(r"codex:(t[0-9]{1,12}):([a-f0-9]{24}|job-[0-9]{1,24})")
 HEADER = re.compile(
     rb'^\s*\{\s*"timestamp"\s*:\s*"([0-9TZ.+:-]{16,40})"\s*,\s*'
     rb'(?:"ordinal"\s*:\s*\d+\s*,\s*)?"type"\s*:\s*'
-    rb'(?:"event_msg"\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(task_started|task_complete|turn_aborted)"'
+    rb'(?:"event_msg"\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(task_started|task_complete|turn_aborted|token_count)"'
     rb'|"response_item"\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(?:function_call|custom_tool_call)"\s*,\s*'
     rb'(?:"(?:namespace|call_id|status|id)"\s*:\s*"[-.\w:/]{1,96}"\s*,\s*){0,4}'
     rb'"name"\s*:\s*"([.\w]{1,64})")'
@@ -26,7 +26,19 @@ TOOLS = {b"exec": "Tool run", b"exec_command": "Command requested", b"wait": "Wa
          b"wait_agent": "Wait for agent", b"followup_task": "Follow-up requested"}
 
 
-def recent(path):
+def usage(line):
+    """Allow only cumulative counters. Each snapshot replaces the prior one."""
+    try:
+        data = json.loads(line)["payload"]["info"]["total_token_usage"]
+        total, output = data["total_tokens"], data["output_tokens"]
+        if type(total) is int and type(output) is int and 0 <= output <= total < 2**53:
+            return {"total": total, "output": output}
+    except (KeyError, TypeError, ValueError, RecursionError):
+        pass
+    return None
+
+
+def recent(path, created=0):
     result = {"timeline": [], "runs": 0, "tools": 0, "status": "unknown"}
     if not path:
         return result
@@ -40,6 +52,7 @@ def recent(path):
             end = tail.find(b"\n", offset)
             if end == -1:
                 break
+            start_line = offset
             header = HEADER.match(tail[offset:min(end, offset + 320)])
             offset = end + 1
             if not header or tail[max(0, end - 2):end].rstrip()[-1:] != b"}":
@@ -51,7 +64,16 @@ def recent(path):
                 at = int(date.timestamp() * 1000)
             except (ValueError, OSError, OverflowError):
                 continue
+            # Forks may include lifecycle events from before the child existed.
+            if at < created:
+                continue
             event = header[2]
+            if event == b"token_count":
+                if end - start_line <= 16384:
+                    counts = usage(tail[start_line:end])
+                    if counts is not None:
+                        result["tokens"] = counts
+                continue
             if event:
                 label = EVENTS[event]
                 result["status"] = STATUS[event]
@@ -64,7 +86,7 @@ def recent(path):
                 history[-1].update(at=at, count=history[-1]["count"] + 1)
             else:
                 history.append(dict(at=at, label=label, count=1))
-                del history[:-12]
+                del history[:-128]
     return result
 
 
@@ -87,7 +109,7 @@ def details(address, created, home=None):
         nonlocal result
         if row["owner"] == owner and row["id"] == key and row["created_ms"] == created:
             result = dict(kind="agent", name=row["name"], created=created,
-                          updates=reports(row, home)[-5:], **recent(path))
+                          updates=reports(row, home), **recent(path, created))
 
     _read(home, False, inspect)
     return result

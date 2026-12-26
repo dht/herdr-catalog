@@ -91,6 +91,22 @@ class ChildrenTest(unittest.TestCase):
         self.assertEqual(children(self.home), [])
         self.assertEqual(root_rollouts(self.home), {})
 
+    def test_usage_is_latest_child_snapshot_and_never_includes_other_fields(self):
+        def usage(total, output):
+            return json.dumps({"timestamp": "2026-12-24T07:04:00Z", "type": "event_msg",
+                "payload": {"type": "token_count", "info": {"total_token_usage": {
+                    "total_tokens": total, "output_tokens": output, "private": "private"}}}}) + "\n"
+        from datetime import datetime
+        created = int(datetime.fromisoformat("2026-12-24T07:01:00+00:00").timestamp()*1000)
+        log = event("task_complete") + usage(100, 1) + usage(280, 20)
+        log += usage(0, 9) + usage(True, 0) + usage("private", 5) + usage(900, 4)[:-1]
+        self.thread(self.root, "/root/usage", log, created)
+        row, = children(self.home)
+        data = details("codex:t2:" + row["id"], created, self.home)
+        self.assertEqual(data["tokens"], {"total": 280, "output": 20})
+        self.assertEqual(data["timeline"], [])
+        self.assertNotIn("private", json.dumps(data))
+
     def test_activity_headers_are_bounded_and_ignore_private_data(self):
         def request(kind, name):
             return json.dumps({"timestamp": "2026-12-24T07:04:00Z", "type": "response_item",

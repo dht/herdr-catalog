@@ -1,18 +1,18 @@
 # Clay agent activity
 
-The check box beside **Meta** and **Life** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions.
+The check box beside **Meta** and **Life** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions. The archive icon below the tree prunes completed internal subagents in this space. **Restore** reveals them again. Pruning preserves their history, active descendants and new completions.
 
 The left tree shows each named subagent’s latest public assignment and reported stage when available. Compact rows keep the full label in their tooltip. The status dot comes from the session lifecycle and may differ from a previous report.
 
 Click a child in the left tree or its status dot in the focus card. Like the built-in Herdr agent list, Clay focuses a listed child’s pane or uses the built-in terminal peek for an unlisted live child terminal.
 
-Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** below the main workspace. The left sidebar keeps its full height. Time advances from left to right. The timeline refreshes about every four seconds. Use the arrows to page through events. Use **×** to dismiss it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
+Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** below the main workspace. The left sidebar keeps its full height. Time advances from left to right. The timeline refreshes about every four seconds. Scroll up to move left and down to move right. Horizontal swipes work directly. The virtual list renders the visible range and follows new events while you are at the end. Use **×** to dismiss it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
 
 ## Reading the activity
 
-- A subagent shows its published work, run starts, tool request counts and recent events with local times. Adjacent tool requests of the same type share a marker with the most recent time. The counts cover only the latest 2 MiB of the local event file. Tool requests alone cannot establish which commands succeeded. A completed run can still leave work unfinished.
+- The header shows the latest public assignment and reported passing tests when available. Hover the assignment for scope and counts. The total and output token figures come from the most recent valid cumulative usage snapshot. Output is a subset of total tokens. Missing counters stay hidden. The reader covers the latest 2 MiB, keeping up to 128 grouped events and 12 public updates. The timeline groups low-level requests between milestones. Tool requests alone cannot establish which commands succeeded. A completed run can still leave work unfinished.
 - Background processes show a numeric command label and the first observation available in the recent process snapshots. A process disappears when it exits. Command text and output stay private.
-- Only children descended from a live, explicitly mapped local Herdr Codex terminal qualify. The reader matches approved event headers and public report fields. It never displays conversation content, private reasoning, raw logs, tool inputs or outputs. The tree and timeline share an opaque selection. Work reports stay outside the repository in owner-only files in `~/.local/state/clay-agents/`.
+- Only children descended from a live, explicitly mapped local Herdr Codex terminal qualify. The reader matches approved event headers, numeric token counters and public report fields. It never displays conversation content, private reasoning, raw logs, tool inputs or outputs. The tree and timeline share an opaque selection. Work reports stay outside the repository in owner-only files in `~/.local/state/clay-agents/`.
 
 ## Linking an interactive Codex session
 

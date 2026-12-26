@@ -149,6 +149,17 @@ test('bottom activity follows selection, discards stale work and closes without 
   const pending = [], timers = new Map(), requests = []
   const cx = {notify(){}, spawn(fn){pending.push(fn(this))}, timer:{every(ms, fn){timers.set(ms, fn)}}}
   const drain = async () => { while (pending.length) await pending.shift() }
+  let visible, target, total
+  const scroll = {offset:()=>({x:0}),viewport_size:()=>({width:640}),content_size:()=>({width:640}),
+    scroll_to_item:i=>{target=i},release(){}}
+  Object.assign(host, {VirtualListScrollHandle:{new:()=>scroll}, Scrollbar:{horizontal:()=>element()},
+    h_virtual_list:(id,n,width,key,draw)=>{
+      total=n
+      const range=visible??{start:0,end:n}
+      const slice=draw(range)
+      assert.equal(slice.length,range.end-range.start)
+      return element().id(id).children(slice)
+    }})
   let status = 'working'
   Object.assign(host, {props: () => ({part:'activity',nativePreview:true}), settings:()=>({zoom:1}), appHome: () => '/test', window:()=>({}),
     readTextFile:async () => '', exec: async (bin, args) => {
@@ -156,8 +167,9 @@ test('bottom activity follows selection, discards stale work and closes without 
       requests.push([bin, ...args])
       const task = args[2].endsWith('job-9')
       return {code: 0, stdout: JSON.stringify({kind: task ? 'task' : 'agent', created: +args[3], status,
-        name: task ? job.name : child.name, runs: 2, tools: 3, private: 'MUST STAY PRIVATE',
-        timeline: [{at: child.created_ms, count: 3, label: 'Tool run'}],
+        name: task ? job.name : child.name, runs: 2, tools: 3, tokens:task ? null : {total:12500,output:850}, private: 'MUST STAY PRIVATE',
+        timeline: [{at: child.created_ms, count: 3, label: 'Tool run'}, {at: child.created_ms, count: 2, label:'Agent update'},
+          ...Array.from({length: 60}, (_, i) => ({at: child.created_ms + 1000 * (60-i), label: 'Event ' + (60-i), count: 1}))],
         updates: [{at: child.created_ms, stage: 'Verifying', file: 'gantt.js', title: 'Gantt views', tests: 7}]})}
     }})
   const load = key => Function(...Object.keys(host), readFileSync(new URL('../shared/mods/clay-board/' + key + '.js', import.meta.url), 'utf8')
@@ -176,26 +188,33 @@ test('bottom activity follows selection, discards stale work and closes without 
   assert.match(text(), /Reading activity/)
   tick()
   await drain()
-  assert.match(text(), /Codex subagent.*scene.*working.*Gantt views.*gantt.js.*7 tests passed.*Tool run/)
-  assert.doesNotMatch(text(), /MUST STAY PRIVATE/)
+  assert.match(text(), /scene.*Gantt views.*7 tests passed.*12.5k tokens · 850 output.*5 requests/)
+  assert.doesNotMatch(text(), /MUST STAY PRIVATE|Tool run|Agent update/)
   assert.deepEqual(requests[0], ['/usr/bin/python3', '-B', '/test/mods/clay-agents/details.py', 'codex:t1:' + id, String(child.created_ms)])
-  const control = id => render().find(n => n.bindings?.id?.[0] === id)?.bindings
-  board.activity.record.timeline = Array.from({length: 10}, (_, i) => ({
-    at: child.created_ms + 1000 * (10-i), label: 'Event ' + (10-i), count: 1
-  }))
-  control('activity-rail').on_size_change[0]({width:640},cx)
-  assert.match(text(), /Event 7.*Event 8.*Event 9.*Event 10/)
-  assert.doesNotMatch(text(), /Event 6/)
-  control('activity-earlier').on_click[0]({},cx)
-  assert.match(text(), /Event 3.*Event 4.*Event 5.*Event 6/)
-  control('activity-later').on_click[0]({},cx)
-  assert.match(text(), /Event 10/)
-  control('activity-rail').on_size_change[0]({width:1120},cx)
+  assert.equal(target,total-1)
+  visible={start:total-4,end:total}
+  assert.match(text(), /Event 57.*Event 58.*Event 59.*Event 60/)
+  assert.doesNotMatch(text(), /Event 56/)
+  visible={start:2,end:6}
+  assert.match(text(), /Event 1.*Event 2.*Event 3.*Event 4/)
+  assert.doesNotMatch(text(), /Event 60/)
+  visible=null
+  scroll.offset = () => ({x:292})
+  const wheel = render().find(n => n.bindings?.id?.[0] === 'child-activity').bindings.on_scroll_wheel[0]
+  const wheelCx = {notify(){},stop_propagation(){}}
+  wheel({delta:{x:0,y:8},delta_lines:{y:1}},wheelCx)
+  assert.equal(target,1)
+  wheel({delta:{x:0,y:-18}},wheelCx)
+  assert.equal(target,1)
+  wheel({delta:{x:0,y:-18}},wheelCx)
+  assert.equal(target,6)
+  wheel({delta:{x:90,y:40}},wheelCx)
+  assert.equal(target,6)
   status = 'done'
   board.activity.next = 0
   tick()
   await drain()
-  assert.match(text(), /scene.*done/)
+  assert.match(text(), /scene.*Gantt views/)
   board.activity.next = 0
   tick()
   click('focus', 'preview-parent')
@@ -204,7 +223,7 @@ test('bottom activity follows selection, discards stale work and closes without 
   assert.doesNotMatch(text(), /scene/)
   tick()
   await drain()
-  assert.match(text(), /Background process.*Command 9/)
+  assert.match(text(), /Command 9.*Background process/)
   assert.doesNotMatch(text(), /Gantt views/)
   render().find(n => n.bindings?.id?.[0] === 'close-activity').bindings.on_click[0]()
   assert.equal(text(), '')

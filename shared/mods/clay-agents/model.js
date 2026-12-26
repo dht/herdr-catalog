@@ -118,11 +118,13 @@ export function overview(terminals, agents, panes, tabs, focus) {
 
 /** Drop only finished child agents. Keep running descendants under their nearest
  * visible ancestor, preserving creation order and all real top-level tabs.
- * @param {ReturnType<typeof overview>} model */
-export function hideCompleted(model) {
+ * @param {ReturnType<typeof overview>} model
+ * @param {Set<string>} [addresses] Limit a one-time prune to the captured children. */
+export function hideCompleted(model, addresses) {
   const roots = new Set(model.roots);
   const hidden = new Set([...model.entries.values()].filter(e =>
-    !roots.has(e) && e.agent && e.parent && (e.status === "done" || e.status === "completed")));
+    !roots.has(e) && e.agent && e.parent && (e.status === "done" || e.status === "completed")
+      && (!addresses || addresses.has(e.address))));
   if (!hidden.size) return;
   for (const entry of model.entries.values()) entry.children = [];
   for (const entry of [...model.entries.values()].sort(oldest)) {
@@ -138,6 +140,28 @@ export function hideCompleted(model) {
     }
   }
   for (const entry of hidden) model.entries.delete(entry.address);
+}
+
+/** Apply a snapshot of completed children of this space. Store only opaque
+ * identities bound to the original terminal generation, never labels or events.
+ * @param {ReturnType<typeof overview>} model @param {unknown} saved */
+export function pruneSnapshot(model, saved) {
+  const previous = new Set(Array.isArray(saved) ? saved : []);
+  const hidden = new Set();
+  const completed = [];
+  for (const entry of model.entries.values()) {
+    if (entry.internal !== "agent") continue;
+    const key = previewKey(entry, model.entries);
+    if (!key) continue;
+    if (entry.status === "done" || entry.status === "completed") {
+      completed.push(key);
+      if (previous.has(key)) hidden.add(entry.address);
+    } else if (entry.status === "working" || entry.status === "blocked" || entry.status === "idle") {
+      previous.delete(key); // A resumed child can complete again.
+    }
+  }
+  if (hidden.size) hideCompleted(model, hidden);
+  return {completed, hidden: hidden.size, retained: [...previous]};
 }
 
 /** @param {Entry} entry @returns {Entry[]} */

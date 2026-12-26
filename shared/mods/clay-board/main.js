@@ -96,10 +96,11 @@ export default class ClayBoard extends View {
     const part = props()?.part;
     if (checking()) return;
     if (part === "activity") {
+      this.activity = new Details();
       cx.timer.every(400, tick => {
         const key = shared("clay.agent.preview");
-        if (!key) this.activity = null;
-        else if (window()?.visible !== false) (this.activity ??= new Details()).poll(String(key), tick);
+        if (!key) this.activity?.clear();
+        else if (window()?.visible !== false) this.activity?.poll(String(key), tick);
       });
       return;
     }
@@ -114,6 +115,8 @@ export default class ClayBoard extends View {
       if (window()?.visible !== false) this.reload(tick);
     });
   }
+
+  close() { this.activity?.scroll.release(); }
 
   /** @param {string} action @param {Async} cx */
   scenes(action, cx) {
@@ -309,10 +312,11 @@ export default class ClayBoard extends View {
     const sidebar = part === "sidebar";
     if (part === "activity") {
       const key = shared("clay.agent.preview");
-      if (key) return (this.activity ??= new Details()).render(t, String(key));
-      this.activity = null;
+      if (checking() || !this.activity) return div();
+      if (key) return this.activity.render(t, String(key));
+      this.activity.clear();
       // Selection also clears on focus changes and when a child disappears.
-      if (!checking()) run("layout.hide", {id: "clay-activity"});
+      run("layout.hide", {id: "clay-activity"});
       return div();
     }
     const timeline = part === "Gantt";
