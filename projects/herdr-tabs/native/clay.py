@@ -22,7 +22,7 @@ def install(root=ROOT):
     target = root / "app"
     layout = read(CATALOG / "layouts/clay/webkit.json")
     keys = read(target / "keys.json")
-    names = ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage"]
+    names = ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage", "clay-library"]
     paths = ["clay-data", "layouts/clay.json", "layouts/.state/clay.json",
              "themes/slack-purple.json", "themes/dark-2026.json", *("mods/" + name for name in names)]
     for name in paths:

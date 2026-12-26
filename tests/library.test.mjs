@@ -1,0 +1,86 @@
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import * as library from '../shared/mods/clay-library/library.js'
+
+const read = file => readFileSync(new URL('../shared/mods/clay-library/' + file, import.meta.url), 'utf8')
+const catalog = library.parseCatalog(read('catalog.json'))
+const ids = (...args) => library.search(catalog, ...args).map(item => item.id)
+
+test('fuzzy search supports ordered letters, mixed tags and category filters', () => {
+  assert.equal(ids('GrlDcs')[0], 'grill-with-docs')
+  assert.equal(ids('spwrs tdd')[0], 'superpowers-inspired')
+  assert.equal(ids('PR-rv')[0], 'pr-reviewer')
+  assert.equal(ids('swarm 50')[0], 'roster-size')
+  assert.equal(ids('test', 'role')[0], 'tester')
+  assert.equal(ids('test', 'workflow')[0], 'superpowers-inspired')
+  assert.deepEqual(ids('PR reviewer', 'experiment'), [])
+  assert.deepEqual(ids('notfoundxxxx'), [])
+})
+
+test('relevance outranks stars, recent use and catalog order', () => {
+  const favorites = ['superpowers-inspired']
+  const recent = ['grill-with-docs', 'builder']
+  assert.deepEqual(ids('', 'all', favorites, recent).slice(0,4), [...favorites, ...recent, 'pr-reviewer'])
+  assert.equal(ids('test', 'all', favorites, recent)[0], 'tester')
+  assert.deepEqual(ids(''), catalog.map(item => item.id))
+})
+
+test('catalog rejects duplicate or invalid IDs, executable fields and hidden control characters', () => {
+  for (const patch of [{id:'../test'}, {kind:'unknown'}, {command:'no'}, {name:'test\u202e'},
+    {tags:[123]}, {brief:''}, {tags:[]}]) {
+    assert.throws(() => library.parseCatalog(JSON.stringify([{...catalog[0],...patch}])))
+  }
+  assert.throws(() => library.parseCatalog(JSON.stringify([catalog[0],catalog[0]])))
+  assert.throws(() => library.parseCatalog(null))
+})
+
+function element() {
+  const bindings = {}, children = []
+  const node = new Proxy({bindings, children}, {get(obj, key) {
+    if (key in obj) return obj[key]
+    if (key === 'child') return item => { children.push(item); return node }
+    if (key === 'when') return (enabled, fn) => enabled ? fn(node) : node
+    return (...args) => {bindings[key] = args; return node}
+  }})
+  return node
+}
+const flatten = node => [node, ...(node.children ?? []).flatMap(flatten)]
+
+test('the native library previews text, saves only IDs and copies on explicit request', async () => {
+  let source = read('catalog.json'), pending, value = ''
+  const events = {}, prefs = new Map(), copied = []
+  const input = {value: () => value, on(name, fn){events[name] = fn}, focus(){}, set_value(v){value = v}}
+  const host = {
+    ...library, View:class {}, Input:{new:element}, InputState:{new:()=>input},
+    h_flex:element, v_flex:element, div:element, checking:()=>false, theme:()=>({}),
+    appHome:()=>'/demo', localStorage:{getItem:k=>prefs.get(k),setItem:(k,v)=>prefs.set(k,v)},
+    readTextFile:async file => {assert.equal(file, '/demo/mods/clay-library/catalog.json');return source}
+  }
+  const cx = {spawn(fn){pending=fn(this)},notify(){},timer:{after(){}},write_to_clipboard:text=>copied.push(text)}
+  const Library = Function(...Object.keys(host), read('main.js')
+    .replace(/^import .*$/gm,'').replace('export default class','return class'))(...Object.values(host))
+  const view = new Library()
+  const list = () => flatten(view.render())
+  const click = id => list().find(n=>n.bindings?.id?.[0]==='library-'+id).bindings.on_click[0]({},cx)
+  view.init({},cx)
+  await pending
+  click('filter-workflow')
+  value='spwrs'
+  events.change({},cx)
+  click('star-superpowers-inspired')
+  click('clear')
+  click('item-grill-with-docs')
+  const expected = catalog.find(item=>item.id==='grill-with-docs').brief
+  assert.ok(list().includes(expected))
+  assert.deepEqual(copied,[])
+  click('copy')
+  assert.deepEqual(copied,[expected])
+  assert.deepEqual([...prefs.values()].map(v=>JSON.parse(v)),[['superpowers-inspired'],['grill-with-docs']])
+  source='{}'
+  click('reload')
+  await pending
+  assert.ok(view.failed)
+  assert.ok(list().includes(expected))
+  assert.deepEqual(copied,[expected])
+})

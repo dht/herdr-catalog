@@ -1,5 +1,5 @@
 {
-  "mods": ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage"],
+  "mods": ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage", "clay-library"],
   "themes": ["dark-2026", "slack-purple"],
   "clayData": true
 }

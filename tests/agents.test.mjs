@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { overview, descendants, spaceOverview, childSummary, withActivity, focusAction, treeRows } from '../shared/mods/clay-agents/model.js'
+import { overview, descendants, spaceOverview, childSummary, withActivity, focusAction, treeRows, pruneSnapshot } from '../shared/mods/clay-agents/model.js'
 
 const terminal = (address, created_ms, parent, status) => ({
   address, created_ms, parent, status, state: 'live'
@@ -75,7 +75,8 @@ test('Activity spans only the work column and preserves the full-height sidebar'
   assert.equal(layout.children.length, 1)
   const [workspace] = layout.children
   assert.equal(workspace.type, 'row')
-  assert.deepEqual(workspace.children.map(c => c.id), ['sidebar', 'work'])
+  assert.deepEqual(workspace.children.map(c => c.id), ['sidebar', 'work', 'clay-library'])
+  assert.equal(workspace.children[2].content.mod, 'clay-library')
   const work = workspace.children[1]
   assert.equal(work.type, 'column')
   assert.deepEqual(work.children.map(c => c.id), ['tabs', 'work-body', 'work-bottom', 'clay-activity'])
@@ -195,4 +196,40 @@ test('Markdown stays in both palettes without a toolbar shortcut or project side
     const palette = JSON.parse(source(mod + '/mod.json')).palette
     assert.ok(palette.some(item => item.title === 'New Markdown tab' && item.command === 'tab.new'))
   }
+})
+
+
+test('pruning captures only current internal completions and preserves children, tasks and real terminals', () => {
+  const agents = [{address:'t1', app:'codex'}]
+  const item = {owner:'t1', id:'a', kind:'agent', name:'Private title', assignment:'Private task', status:'done', created_ms:15}
+  const read = (extra=[],start=1) => overview(withActivity([terminal('t1',start),terminal('t3',19,'t1','done')],agents,
+    [item,{...item,id:'b',created_ms:17,parent:'a',status:'working'}, {...item,id:'c',kind:'task',created_ms:18}, ...extra]),
+    agents, [], [], {terminal:'t1'})
+  const {completed} = pruneSnapshot(read(), [])
+  assert.equal(completed.length,1)
+  assert.doesNotMatch(JSON.stringify(completed), /Private/)
+  const extra = [{...item,id:'later',created_ms:22}]
+  const model = read(extra)
+  const pruned = pruneSnapshot(model,completed)
+  assert.equal(pruned.hidden,1)
+  assert.equal(pruned.completed.length,2)
+  assert.deepEqual(ids(model.selected.children), ['codex:t1:b','codex:t1:c','t3','codex:t1:later'])
+  assert.equal(model.entries.get('codex:t1:b').parent,'t1')
+  assert.equal(pruneSnapshot(read(extra,2),completed).hidden,0)
+  const restored = read(extra)
+  assert.equal(pruneSnapshot(restored,[]).hidden,0)
+  assert.equal(restored.entries.get('codex:t1:b').parent,'codex:t1:a')
+})
+
+test('resumed subagents reappear and stay visible on a subsequent completion', () => {
+  const agents = [{address:'t9',app:'codex'}]
+  const read = status => overview(withActivity([],agents,[{id:'agent',owner:'t9',kind:'agent',status,created_ms:13}]),
+    agents,[],[],{terminal:'t9'})
+  const saved = pruneSnapshot(read('done'),null).completed
+  assert.equal(saved.length,1)
+  const running = read('working')
+  const {retained} = pruneSnapshot(running,saved)
+  assert.deepEqual(ids(running.selected.children), ['codex:t9:agent'])
+  assert.deepEqual(retained,[])
+  assert.equal(pruneSnapshot(read('done'),retained).hidden,0)
 })

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "pr-reviewer", "kind": "role", "name": "PR reviewer",
+    "tags": ["pull request", "diff", "read only"],
+    "brief": "Review [base] through [head] for [ticket]. Check regressions and missing tests. Rank findings by impact and cite file, line and reproduction steps. Leave the branch and review status unchanged."
+  },
+  {
+    "id": "grill-with-docs", "kind": "workflow", "name": "Grill with docs",
+    "tags": ["interview", "spec", "requirements"],
+    "brief": "Read the existing docs for [feature]. Ask one decision question at a time. Record the chosen tradeoffs, unresolved risks and acceptance checks. Return a draft brief for human approval before implementation."
+  },
+  {
+    "id": "superpowers-inspired", "kind": "workflow", "name": "Superpowers",
+    "tags": ["test first", "TDD", "refactor"],
+    "brief": "Take one task from [approved plan]. Reproduce the issue with a failing test, implement the smallest passing change, then refactor. Run the related suite and package the diff and evidence for independent review."
+  },
+  {
+    "id": "roster-size", "kind": "experiment", "name": "10 vs 20 vs 50 agents",
+    "tags": ["swarm", "capacity", "teams"],
+    "brief": "Design a simulation of [mission] with 10, 20 and 50 roster seats. Fix the active job cap, tools and total budget. Compare elapsed time, duplicate work and verified outcomes. Keep simulated metrics separate from measured runs."
+  },
+  {
+    "id": "orchestrator", "kind": "role", "name": "Orchestrator",
+    "tags": ["lead", "planner", "dispatch"],
+    "brief": "Split [mission] into independent tasks with owners, dependencies, budgets, evidence and stop conditions. Flag shared files and decisions that need human input. Return a proposed schedule without launching workers."
+  },
+  {
+    "id": "explorer", "kind": "role", "name": "Explorer",
+    "tags": ["research", "read only", "trace"],
+    "brief": "Trace [behavior] from the entry point through the relevant modules and tests. Cite source locations, separate observations from hypotheses and recommend one check to resolve the biggest uncertainty. Keep the checkout unchanged."
+  },
+  {
+    "id": "builder", "kind": "role", "name": "Builder",
+    "tags": ["implementation", "patch", "code"],
+    "brief": "Implement [ticket] within [assigned package] in an isolated copy. Preserve concurrent edits. Stop if shared contracts need changing. Return the candidate patch, checks run and remaining risks."
+  },
+  {
+    "id": "tester", "kind": "role", "name": "Regression tester",
+    "tags": ["QA", "reproduction", "validation"],
+    "brief": "Reproduce [issue] on the baseline and candidate using the same fixture. Check the boundary case and a neighboring workflow. Report expected and actual behavior with steps and failed assertions."
+  },
+  {
+    "id": "direct", "kind": "workflow", "name": "Direct implementation",
+    "tags": ["baseline", "single agent"],
+    "brief": "Use [accepted brief] as the scope. Reproduce the problem, implement a focused change and run the acceptance checks. Report what changed, what passed and what remains unverified."
+  },
+  {
+    "id": "morning-review", "kind": "workflow", "name": "Morning handoff",
+    "tags": ["overnight", "replay", "budget"],
+    "brief": "Inspect [run] from the last checkpoint. List verified results, blocked tasks, spend versus cap and pending decisions. Link each claim to its evidence. Recommend what to resume and leave all workers stopped."
+  },
+  {
+    "id": "persistent", "kind": "experiment", "name": "Fresh vs persistent",
+    "tags": ["reuse", "context", "memory"],
+    "brief": "Compare a fresh agent with a resumed agent on [fixture]. Give both the same task, tool permissions and budget. Measure stale assumptions, correctness, calls and elapsed time. Repeat in reversed order."
+  },
+  {
+    "id": "mcp-scope", "kind": "experiment", "name": "MCP tool selection",
+    "tags": ["skills", "plugins", "permissions"],
+    "brief": "Use a mock tool registry for [scenario]. Compare a minimal read-only allowlist with a broader read-only set. Score correct calls, unnecessary discovery and missed evidence. Document the smallest useful set."
+  }
+]
