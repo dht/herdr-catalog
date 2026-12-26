@@ -474,25 +474,25 @@
               "content": {
                 "mod": "clay-status"
               }
+            },
+            {
+              "id": "clay-activity",
+              "type": "block",
+              "hidden": true,
+              "size": {
+                "px": 156
+              },
+              "background": "chrome",
+              "content": {
+                "mod": "clay-board",
+                "props": {
+                  "part": "activity"
+                }
+              }
             }
           ]
         }
       ]
-    },
-    {
-      "id": "clay-activity",
-      "type": "block",
-      "hidden": true,
-      "size": {
-        "px": 156
-      },
-      "background": "chrome",
-      "content": {
-        "mod": "clay-board",
-        "props": {
-          "part": "activity"
-        }
-      }
     }
   ],
   "theme": "slack-purple"

@@ -32,6 +32,12 @@ function dot(item, t) {
 
 const selection = "clay.agent.preview";
 
+/** @typedef {{id:string,hidden?:boolean,children?:LayoutNode[]}} LayoutNode */
+/** @param {LayoutNode} node @returns {boolean} */
+function activityHidden(node) {
+  return node?.id === "clay-activity" ? !!node.hidden : !!node?.children?.some(activityHidden);
+}
+
 /** The tree and TLDR run in separate mod instances. Only share an opaque
  * selection. Each view uses its own fresh, read-only activity snapshot.
  * @param {ReturnType<typeof spaceOverview>} model @param {string} space
@@ -55,8 +61,7 @@ function navigation(model, space, focus, sampledAt) {
       const key = previewKey(item, model.entries);
       if (key) {
         setShared(selection, JSON.stringify({address: item.address, created: item.created, key, context, at: Date.now()}));
-        const root = /** @type {{children?: {id:string,hidden?:boolean}[]}} */ (layout());
-        if (root?.children?.find(c => c.id === "clay-activity")?.hidden)
+        if (activityHidden(/** @type {LayoutNode} */ (layout())))
           run("layout.show", {id: "clay-activity"});
       }
       return;

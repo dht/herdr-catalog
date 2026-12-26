@@ -6,7 +6,7 @@ The left tree shows each named subagent’s latest public assignment and reporte
 
 Click a child in the left tree or its status dot in the focus card. Like the built-in Herdr agent list, Clay focuses a listed child’s pane or uses the built-in terminal peek for an unlisted live child terminal.
 
-Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** across the bottom of the window. Time advances from left to right. The timeline refreshes about every four seconds. Use the arrows to page through events. Use **×** to dismiss it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
+Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** below the main workspace. The left sidebar keeps its full height. Time advances from left to right. The timeline refreshes about every four seconds. Use the arrows to page through events. Use **×** to dismiss it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
 
 ## Reading the activity
 

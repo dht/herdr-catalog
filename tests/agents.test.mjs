@@ -69,13 +69,17 @@ test('explicit labels override generic titles without including arguments', () =
   assert.ok(!JSON.stringify(selected).includes('do not display'))
 })
 
-test('Clay places Mac free space between the focus card and Codex credits', () => {
+test('Activity spans only the work column and preserves the full-height sidebar', () => {
   const layout = JSON.parse(readFileSync(new URL('../layouts/clay/layout.json', import.meta.url)))
   assert.equal(layout.type, 'column')
-  const [workspace, activity] = layout.children
+  assert.equal(layout.children.length, 1)
+  const [workspace] = layout.children
   assert.equal(workspace.type, 'row')
   assert.deepEqual(workspace.children.map(c => c.id), ['sidebar', 'work'])
-  assert.equal(activity.id, 'clay-activity')
+  const work = workspace.children[1]
+  assert.equal(work.type, 'column')
+  assert.deepEqual(work.children.map(c => c.id), ['tabs', 'work-body', 'work-bottom', 'clay-activity'])
+  const activity = work.children.at(-1)
   assert.equal(activity.hidden, true)
   assert.deepEqual(activity.content, {mod: 'clay-board', props: {part: 'activity'}})
   const left = workspace.children.find(item => item.id === 'sidebar').children

@@ -39,7 +39,8 @@ function harness() {
     terminals: () => [data.owner, ...data.terms], panes: () => [], focused: () => data.focus,
     spaces: () => [{id: 's', active: data.space === 's', tabs: [{id: 'tab'}]}, {id: 'other', active: data.space !== 's', tabs: []}],
     checking: () => false, props: () => ({part: data.part}), layoutOptions: () => ({}),
-    layout: () => ({children: [{id:'clay-workspace', children:[{id: 'sidebar', size: {px: data.width}}]}, {id: 'clay-activity', hidden: data.hidden}]}),
+    layout: () => ({children: [{id:'clay-workspace', children:[{id: 'sidebar', size: {px: data.width}},
+      {id:'work', children:[{id: 'clay-activity', hidden: data.hidden}]}]}]}),
     theme: () => ({selected: '#facade'}), setAgentOrder: a => orders.push(a),
     shared: key => state.get(key), setShared: (key, value) => state.set(key, value), run: (...args) => commands.push(args)
   }
