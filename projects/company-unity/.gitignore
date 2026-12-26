@@ -1,0 +1,13 @@
+/Library/
+/Logs/
+/Temp/
+/UserSettings/
+/obj/
+/web/
+/Builds/
+/MemoryCaptures/
+/Recordings/
+*.csproj
+*.sln*
+/smoke/
+/Assets/Clay.generated.unity*
