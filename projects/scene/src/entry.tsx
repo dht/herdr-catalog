@@ -3,7 +3,8 @@ import './companySwitcher.css'
 
 const routes = new Map([
   ['balance', { title: 'Balance v1', load: () => import('./versions/balance-v1/main') }],
-  ['company', { title: 'Active Sites', load: () => import('./Company') }],
+  ['company', { title: 'Command Center', load: () => import('./Company') }],
+  ['sqlite', { title: 'SQLite reader', load: () => import('./SQLiteViewer') }],
   ['scenes', { title: 'Scene studies', load: () => import('./Gallery') }],
   ['gantt', { title: 'Gantt', load: () => import('./Gantt') }],
   ['studio', { title: 'Agent studio', load: () => import('./AgentStudio') }],

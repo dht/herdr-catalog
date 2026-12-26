@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import source from '../../../herdr/data/state.json'
+import source from '../../../herdr/data/state.example.json'
 import { readOverview, type Overview } from './companyOverview'
 
 const fallback:Overview={board:source,assignments:[],revision:0}

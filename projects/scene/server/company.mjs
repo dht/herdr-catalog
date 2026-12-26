@@ -8,6 +8,7 @@ import {sceneControl} from './control.mjs'
 import {ticketApi} from './tickets.mjs'
 import {openCompanyStore} from './company-store.mjs'
 import {readSettings, updateSettings} from './settings.mjs'
+import {sqliteRequest} from './sqlite-reader.mjs'
 import {queueRequest} from './pa-queue.mjs'
 import {renderSpeech,streamSpeech} from './pa-voice.mjs'
 import {readSites} from './sites.mjs'
@@ -27,7 +28,8 @@ const names = 'Ada Kit Sol Mira Leo Rue Tai Nyx Jay Noa Pax Iris Lux Tess Kai Ju
 const eventPath = '/api/company/events'
 const overviewPath='/api/company/overview', speechPath='/api/company/pa'
 const queuePath=speechPath+'/queue'
-const companyPath = url => [queuePath,'/api/company',eventPath,overviewPath,speechPath].includes(url)
+const readerPath = url => url==='/api/company/sqlite' || url?.startsWith('/api/company/sqlite?')
+const companyPath = url => readerPath(url) || [queuePath,'/api/company',eventPath,overviewPath,speechPath].includes(url)
 const refresh = 'data: refresh\n\n'
 function replayStart(at) {
   // Last night's 22:00 can be more than 24 hours ago. Use calendar time
@@ -254,6 +256,7 @@ export function createCompany({root, port=5173, speech=renderSpeech, stream=stre
       return respond(res,403,{error:'Use the local Company page.'})
     try {
       if(closed) fail('Company is closing.',503)
+      if(readerPath(req.url))return sqliteRequest(root,req,res,port,store.inspect)
       if(req.url===eventPath) {
         if(req.method!=='GET') fail('Unsupported method.',405)
         return subscribe(res)
@@ -319,12 +322,14 @@ export function companyPlugin(root) {
       // Vite configures a replacement server before closing the old one. Acquire
       // the database on demand so a hot restart cannot strand the new server.
       const assets=engines(root)
-      if(port===5173) server.middlewares.use(ticketApi(root))
+      if(port===5173) server.middlewares.use(ticketApi(root,()=>readSites(root).board))
       if(port===5173 || host==='127.0.0.1') sceneControl(server,{busy:()=>api?.busy()??false,close},port)
       server.middlewares.use((req,res,next)=>{
         if(!companyPath(req.url)) return assets.handle(req,res,next)
         if(closed) return respond(res,503,{error:'Company is closing.'})
         if(!api) {
+          // A reader opened before the city must not initialize a roster or recover jobs.
+          if(readerPath(req.url))return sqliteRequest(root,req,res,port)
           if(req.url===eventPath || req.method!=='GET' || !localRequest(req,port) || req.headers['x-clay-company']!=='1')
             return respond(res,403,{error:'Open the local Company page first.'})
           try {api=createCompany({root,port})}

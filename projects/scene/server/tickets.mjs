@@ -13,7 +13,7 @@ function validFilters(params, keys) {
   return true
 }
 
-export function ticketApi(root) {
+export function ticketApi(root, snapshot) {
   const file = join(root, 'herdr/data/state.json')
   return async (req, res, next) => {
     if (!req.url.startsWith('/api/clay/')) return next()
@@ -29,7 +29,7 @@ export function ticketApi(root) {
     if (!validFilters(searchParams, keys)) return respond(res, 400, { error: 'Unsupported filter.' })
     try {
       // Only select public board fields. Read a single fresh snapshot per request.
-      const state = JSON.parse(await readFile(file, 'utf8'))
+      const state = snapshot ? await snapshot() : JSON.parse(await readFile(file, 'utf8'))
       const projects = state.goals.map(({id, title, emoji, codename, kind}) => ({id, title, emoji, codename, kind}))
       const efforts = state.efforts.map(({id, title, goal}) => ({id, title, goal}))
       const tickets = state.tickets.map(({id, title, effort, status, doneWhen, next, phases, completedPhases}) =>

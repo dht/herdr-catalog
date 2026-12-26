@@ -40,7 +40,7 @@ test('the dev server serves every scene, source module and shared data import', 
     optimizeDeps:{ noDiscovery:true, include:[] }
   })
   t.after(() => server.close())
-  for (const path of ['/', '/?view=balance', '/?view=company', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=studio', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
+  for (const path of ['/', '/?view=balance', '/?view=company', '/?view=sqlite', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=studio', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
     assert.match(await request(server, path), /src\/entry\.tsx/)
   }
   const entry = await request(server, '/src/entry.tsx')
@@ -58,7 +58,7 @@ test('the dev server serves every scene, source module and shared data import', 
       assert.match(await request(server,shared), /function schedule/)
     }
     if (file === 'useOverview.tsx') {
-      const path = module.match(/["'](\/[^"']*?herdr\/data\/state.json[^"']*)["']/)?.[1]
+      const path = module.match(/["'](\/[^"']*?herdr\/data\/state.example.json[^"']*)["']/)?.[1]
       assert.ok(path)
       assert.match(await request(server,path), /tickets/)
     }
