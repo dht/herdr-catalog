@@ -48,7 +48,7 @@ function element() {
 const flatten = node => [node, ...(node.children ?? []).flatMap(flatten)]
 
 function makeLibrary({InputState, localStorage, ...herdr}) {
-  const host = {...library, View:class {}, Input:{new:element}, h_flex:element, v_flex:element, div:element, InputState, localStorage}
+  const host = {...library, Connections:class {init(){} render(){return element()}}, View:class {}, Input:{new:element}, h_flex:element, v_flex:element, div:element, InputState, localStorage}
   const Library = Function('herdr', ...Object.keys(host), read('main.js')
     .replace(/^import .*$/gm,'').replace('export default class','return class'))(herdr, ...Object.values(host))
   return new Library()

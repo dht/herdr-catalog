@@ -1,5 +1,6 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
+import { Connections } from "./connections.js";
 import * as herdr from "herdr";
 import { filters, parseCatalog, search } from "./library.js";
 
@@ -37,6 +38,7 @@ function action(t, id, label) {
 export default class Library extends View {
   /** @type {Template[]} */
   catalog = [];
+  connections = new Connections();
   /** @type {string[]} */
   favorites = [];
   /** @type {string[]} */
@@ -50,6 +52,7 @@ export default class Library extends View {
 
   /** @param {unknown} _props @param {Async} cx */
   init(_props, cx) {
+    this.connections.init(cx);
     this.favorites = load("favorites");
     this.recent = load("recent");
     this.input = InputState.new({placeholder: "Search names or tags…"});
@@ -165,6 +168,7 @@ export default class Library extends View {
       .child(this.loading ? "Loading templates…" : "No matches. Try a shorter search or choose All."));
     root.child(list);
     if (choice) root.child(this.preview(t, choice));
+    root.child(this.connections.render(t));
     return root;
   }
 }
