@@ -1,3 +1,6 @@
+import { companyPanel, companySwitcher } from './companySwitcher'
+import './companySwitcher.css'
+
 const routes = new Map([
   ['balance', { title: 'Balance v1', load: () => import('./versions/balance-v1/main') }],
   ['company', { title: 'Company', load: () => import('./Company') }],
@@ -7,8 +10,10 @@ const routes = new Map([
   ['graph', { title: 'Work graph', load: () => import('./Graph') }],
   ['spatial', { title: 'Spatial graph', load: () => import('./SpatialGraph') }],
 ])
-const view = new URLSearchParams(location.search).get('view') ?? ''
-const page = routes.get(view || 'company') ?? routes.get('scenes')!
+const query = new URLSearchParams(location.search)
+const panel = companyPanel(query)
+if (panel) document.getElementById('root')!.before(companySwitcher(document, panel))
+const page = routes.get(panel ?? (query.get('view') || 'company')) ?? routes.get('scenes')!
 document.title = page.title + ' · Clay'
 void page.load().catch(error => {
   console.error(error)
