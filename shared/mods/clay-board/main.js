@@ -3,7 +3,6 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, checking, exec, props, readTextFile, run, shared, terminals, theme, window, writeTextFile } from "herdr";
 import { gantt } from "./gantt.js";
 import { Details } from "./details.js";
-import { Inbox } from "./inbox.js";
 import { byEffort, indexBoard, liveSessions, readState, snapshot } from "./board.js";
 
 /** @typedef {Record<string, `#${string}`>} Palette */
@@ -65,24 +64,19 @@ function serverButton(t, board) {
 /** @param {Palette} t @param {ClayBoard} board */
 function actions(t, board) {
   const row = h_flex().size_full().items_center().justify_center().gap(1).px(6).pt(10).text_size(11.5);
-  if (props()?.nativePreview) {
-    row.child(button(t, "scene-tab", "Tab", "Open Scenes in a Herdr tab · starts the local server if needed")
-      .bg(t.surface).text_color(t.accent).on_click((_e, cx) => board.scenes("start", cx, true)));
-  }
   row.child(launch(t, "Scenes", "?view=scenes"))
     .child(h_flex().id("scene-list").role("button").accessibility_label("Show or hide scene shortcuts")
       .tooltip("Show or hide scene shortcuts").cursor_pointer().size(28).flex_none().rounded(6)
       .items_center().justify_center().hover(s => s.bg(t.hover)).child(chevron(t, board.showScenes))
       .on_click((_e, cx) => { board.showScenes = !board.showScenes; cx.notify(); }))
-    .child(serverButton(t, board))
-    .child(launch(t, "OpenUI", "?view=openui").ml(6));
+    .child(serverButton(t, board));
   return row;
 }
 
 export default class ClayBoard extends View {
-  inbox = new Inbox();
   /** @type {Details | null} */
   activity = null;
+  filter = "all";
   showScenes = false;
   sceneState = "checking";
   sceneRequest = 0;
@@ -101,12 +95,13 @@ export default class ClayBoard extends View {
   init(_props, cx) {
     const part = props()?.part;
     if (checking()) return;
-    if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
     if (part === "sidebar") {
-      this.scenes("status", cx);
-      cx.timer.every(5000, tick => {
-        if (window()?.visible !== false && !shared("clay.agent.preview")) this.scenes("status", tick);
-      });
+      if (!props()?.nativePreview) {
+        this.scenes("status", cx);
+        cx.timer.every(5000, tick => {
+          if (window()?.visible !== false && !shared("clay.agent.preview")) this.scenes("status", tick);
+        });
+      }
       cx.timer.every(400, tick => {
         const key = shared("clay.agent.preview");
         if (!key) this.activity = null;
@@ -120,8 +115,8 @@ export default class ClayBoard extends View {
   }
 
   /** @param {string} action @param {Async} cx */
-  scenes(action, cx, openTab = false) {
-    if (checking() || this.sceneState === "starting" || this.sceneState === "stopping") return;
+  scenes(action, cx) {
+    if (checking() || props()?.nativePreview || this.sceneState === "starting" || this.sceneState === "stopping") return;
     const id = ++this.sceneRequest;
     if (action !== "status") {
       this.sceneState = action === "start" ? "starting" : "stopping";
@@ -136,9 +131,6 @@ export default class ClayBoard extends View {
         if (result.code === 0 && ["running", "stopped", "busy", "occupied"].includes(state)) next = state;
       } catch { /* Keep command output and paths out of the sidebar. */ }
       if (id !== this.sceneRequest) return;
-      if (openTab && (next === "running" || next === "busy")) {
-        run("tab.new", { name: "Scenes", mod: "local-scenes" });
-      }
       if (this.sceneState === next) return;
       this.sceneState = next;
       ctx.notify();
@@ -219,10 +211,33 @@ export default class ClayBoard extends View {
     return block.child(body.pb(6));
   }
 
-  /** @param {Palette} t @param {Board} data @param {Links} links */
-  goals(t, data, links) {
+  /** @param {Palette} t @param {Board} data */
+  filters(t, data) {
+    const group = h_flex().id("project-filters").gap(4).flex_none();
+    for (const [key, label] of [["all","All"],["blocked","Blocked"],["active","Active"],["open","Open"]]) {
+      const count = data.tickets.filter(item => item.status === key).length;
+      const text = key === "all" ? label : label + " " + count;
+      const selected = this.filter === key;
+      group.child(h_flex().id("projects-" + key).role("button").accessibility_label(text).aria_selected(selected)
+        .tooltip(key === "all" ? "Show all projects" : "Show " + label.toLowerCase() + " tickets")
+        .cursor_pointer().items_center().justify_center().h(26).px(7).rounded(6).text_size(11).font_medium()
+        .bg(selected ? t.selected : t.surface).text_color(selected ? t.foreground : t.muted)
+        .hover(s => s.bg(t.hover)).child(text)
+        .on_click((_e,cx) => { this.filter = key; cx.notify(); }));
+    }
+    return group;
+  }
+
+  /** @param {Palette} t @param {Board} data @param {Links} links @param {boolean} sidebar */
+  goals(t, data, links, sidebar) {
     const live = byEffort(data, links);
-    return data.goals.map(goal => {
+    const filter = sidebar ? this.filter : "all";
+    const order = ["blocked", "active", "open"];
+    return data.goals.flatMap(goal => {
+      const tickets = data.tickets.filter(item => data.path(item.id)[0] === goal.id &&
+        (filter === "all" || item.status === filter));
+      if (filter !== "all" && !tickets.length) return /** @type {ReturnType<typeof div>[]} */ ([]);
+      const next = order.map(status => tickets.find(item => item.status === status)).find(Boolean);
       const { done, total, fraction } = data.progress(goal.id);
       const open = this.expanded.has(goal.id);
       const card = v_flex().relative().flex_none().p(10).rounded(10).gap(6).bg(t.surface)
@@ -230,14 +245,31 @@ export default class ClayBoard extends View {
           .when(!!goal.emoji, el => el.pr(42).min_h(34)))
         .when(!!goal.emoji, el => el.child(h_flex().absolute().top(8).right(10).size(36)
           .items_center().justify_center().text_size(28).child(goal.emoji)))
-        .when(!!goal.codename, el => el.child(div().px(5).text_size(12).text_color(t.muted).whitespace_normal().child(goal.title)))
+        .when(!!goal.codename && (!sidebar || open), el => el.child(div().px(5).text_size(12).text_color(t.muted).whitespace_normal().child(goal.title)))
         .child(h_flex().items_center().gap(10).px(4).pb(3)
           .when(!!goal.kind, el => el.child(div().text_color(t.muted).text_size(10.5).child(goal.kind)))
           .child(div().flex_1().h(5).bg(t.border).rounded(3).overflow_hidden()
             .when(fraction > 0, el => el.child(div().h(5).w(`${100 * fraction}%`).bg(t.done).rounded(3))))
           .child(div().text_size(11).text_color(t.muted).child(total ? done + "/" + total + " tickets" : "No tickets")));
+      if (sidebar && !open && next) {
+        const state = next.status === "blocked" ? "Blocked" : next.status === "active" ? "Active" : "Open";
+        const color = next.status === "blocked" ? t.blocked : t.accent;
+        card.child(v_flex().id("next-" + goal.id).role("button").accessibility_label("Inspect " + next.title)
+          .tooltip("Expand the ticket and its effort").cursor_pointer().rounded(6).p(6).gap(5)
+          .bg(t.chrome).hover(s => s.bg(t.hover))
+          .child(h_flex().gap(6).items_start()
+            .child(div().text_size(11).font_semibold().text_color(color).child(state))
+            .child(div().flex_1().min_w(0).text_size(12).font_medium().whitespace_normal().child(next.title)))
+          .child(div().text_size(12).line_height("17px").whitespace_normal().text_color(t.muted).child(next.next))
+          .on_click((_e, cx) => {
+            for (const id of data.path(next.id)) this.expanded.add(id);
+            cx.notify();
+          }));
+      }
       for (const effort of data.efforts.filter(e => e.goal === goal.id)) {
-        const sessions = live.get(effort.id) ?? [];
+        const matches = tickets.filter(item => item.effort === effort.id);
+        if (filter !== "all" && !matches.length) continue;
+        const sessions = (live.get(effort.id) ?? []).filter(link => matches.some(item => item.id === link.ticket));
         if (!open && !sessions.length) continue;
         const progress = data.progress(effort.id);
         const group = v_flex().border_t(1).border_color(t.border).pt(4);
@@ -261,7 +293,7 @@ export default class ClayBoard extends View {
             }));
         }
         if (open && this.expanded.has(effort.id)) {
-          group.child(v_flex().pl(10).children(data.tickets.filter(ticket => ticket.effort === effort.id)
+          group.child(v_flex().pl(10).children(matches
             .map(ticket => this.ticket(t, ticket, data))));
         }
         card.child(group);
@@ -270,43 +302,16 @@ export default class ClayBoard extends View {
     });
   }
 
-  /** @param {Palette} t */
-  examples(t) {
-    const visible = this.expanded.has("examples");
-    const area = v_flex().flex_none().gap(6).mt(12).pt(8).border_t(1).border_color(t.border);
-    area.child(button(t, "legacy-examples", visible ? "Hide samples" : "Legacy samples", "Read-only examples from state.json")
-      .on_click((_e, cx) => {
-        if (visible) this.expanded.delete("examples");
-        else {
-          this.expanded.add("examples");
-          this.reload(cx);
-        }
-        cx.notify();
-      }));
-    if (!visible) return area;
-    area.child(div().text_color(t.muted).text_size(11).whitespace_normal()
-      .child(this.error || (!this.board ? "Loading…" : "Examples only · Read-only")));
-    for (const entry of this.board?.attention || []) {
-      const target = this.board.targets.get(entry.target);
-      area.child(v_flex().id("sample-" + entry.id).flex_none().gap(4).p(8).text_size(12).rounded(7).bg(t.surface)
-        .child(div().text_color(t.muted).truncate().child([entry.kind, entry.status, entry.due].filter(Boolean).join(" · ")))
-        .child(div().whitespace_normal().child(entry.title))
-        .child(div().text_color(t.muted).whitespace_normal().child(target?.title || entry.target)));
-    }
-    return area;
-  }
-
   render() {
     const t = /** @type {Palette} */ (theme());
     const part = props()?.part;
-    if (part === "Inbox" || part === "Attention") return this.inbox.render(t, this.examples(t));
     const sidebar = part === "sidebar";
     const key = sidebar && shared("clay.agent.preview");
     if (key) return (this.activity ??= new Details()).render(t, String(key));
     const timeline = part === "Gantt";
     const root = v_flex().size_full().min_h(0).bg(sidebar ? t.chrome : t.background)
       .text_color(t.foreground).text_size(sidebar ? 12.5 : 14);
-    if (sidebar) {
+    if (sidebar && !props()?.nativePreview) {
       root.child(div().h(46).flex_none().child(actions(t, this)));
       if (this.showScenes) {
         root.child(v_flex().px(12).gap(2).flex_none().text_size(12)
@@ -318,6 +323,13 @@ export default class ClayBoard extends View {
     }
     const board = this.board;
     const panel = v_flex().flex_1().min_h(0).px(sidebar ? 12 : 28).pt(sidebar ? 6 : 24).gap(12);
+    if (sidebar) {
+      panel.child(h_flex().items_center().flex_none().h(32)
+        .child(div().flex_1().font_semibold().text_size(15).child("Project work"))
+        .when(!!board, el => el.child(div().text_size(11).text_color(t.muted)
+          .child(board.sample ? "Sample data" : board.tickets.filter(item => item.status !== "done").length + " remaining"))));
+      if (board) panel.child(this.filters(t, board));
+    }
     if (this.error) panel.child(div().text_color(t.blocked).text_size(11).child(this.error));
     const list = v_flex().id(timeline ? "items-Gantt" : "items-Goals").flex_1().min_h(0).gap(10)
       .when(!timeline, el => el.overflow_y_scrollbar().mode("hover"));
@@ -327,10 +339,11 @@ export default class ClayBoard extends View {
       let links = {};
       try { links = JSON.parse(String(shared("clay.work") || "{}"))?.links ?? {}; }
       catch { /* Explicit ticket labels remain usable while shared state is unavailable. */ }
-      const cards = this.goals(t, board, liveSessions(terminals(), agents(), links));
-      if (!cards.length) list.child(div().text_color(t.muted).child("No epics yet"));
+      const cards = this.goals(t, board, liveSessions(terminals(), agents(), links), sidebar);
+      if (!cards.length) list.child(div().text_color(t.muted).child(this.filter === "all" ? "No epics yet" : "No " + this.filter + " tickets"));
       else list.children(cards);
     } else if (!this.error) list.child("Loading Clay…");
+    if (sidebar) return root.child(panel.pb(10).child(list));
     const footer = h_flex().h(44).flex_none().items_center().border_t(1).border_color(t.border)
       .gap(5).text_size(11).text_color(t.muted)
       .child(div().flex_1().min_w(0).truncate().child([board ? board.sample ? "Sample data" : "Workspace" : "", this.saved].filter(Boolean).join(" · ")))

@@ -1,0 +1,205 @@
+--- a/shared/mods/clay-board/main.js
++++ b/shared/mods/clay-board/main.js
+@@ -2,6 +2,7 @@
+ import { h_flex, v_flex } from "gpui-base";
+ import { agents, appHome, checking, exec, props, readTextFile, run, shared, terminals, theme, window, writeTextFile } from "herdr";
+ import { gantt } from "./gantt.js";
++import { Inbox } from "./inbox.js";
+ import { Details } from "./details.js";
+ import { byEffort, indexBoard, liveSessions, readState, snapshot } from "./board.js";
+
+@@ -74,6 +75,7 @@
+ }
+
+ export default class ClayBoard extends View {
++  inbox = new Inbox();
+   /** @type {Details | null} */
+   activity = null;
+   filter = "all";
+@@ -95,6 +97,7 @@
+   init(_props, cx) {
+     const part = props()?.part;
+     if (checking()) return;
++    if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
+     if (part === "sidebar") {
+       if (!props()?.nativePreview) {
+         this.scenes("status", cx);
+@@ -302,9 +305,36 @@
+     });
+   }
+
++  /** @param {Palette} t */
++  examples(t) {
++    const visible = this.expanded.has("examples");
++    const area = v_flex().flex_none().gap(6).mt(12).pt(8).border_t(1).border_color(t.border);
++    area.child(button(t, "legacy-examples", visible ? "Hide samples" : "Legacy samples", "Read-only examples from state.json")
++      .on_click((_e, cx) => {
++        if (visible) this.expanded.delete("examples");
++        else {
++          this.expanded.add("examples");
++          this.reload(cx);
++        }
++        cx.notify();
++      }));
++    if (!visible) return area;
++    area.child(div().text_color(t.muted).text_size(11).whitespace_normal()
++      .child(this.error || (!this.board ? "Loading…" : "Examples only · Read-only")));
++    for (const entry of this.board?.attention || []) {
++      const target = this.board.targets.get(entry.target);
++      area.child(v_flex().id("sample-" + entry.id).flex_none().gap(4).p(8).text_size(12).rounded(7).bg(t.surface)
++        .child(div().text_color(t.muted).truncate().child([entry.kind, entry.status, entry.due].filter(Boolean).join(" · ")))
++        .child(div().whitespace_normal().child(entry.title))
++        .child(div().text_color(t.muted).whitespace_normal().child(target?.title || entry.target)));
++    }
++    return area;
++  }
++
+   render() {
+     const t = /** @type {Palette} */ (theme());
+     const part = props()?.part;
++    if (part === "Inbox" || part === "Attention") return this.inbox.render(t, this.examples(t));
+     const sidebar = part === "sidebar";
+     const key = sidebar && shared("clay.agent.preview");
+     if (key) return (this.activity ??= new Details()).render(t, String(key));
+--- a/shared/mods/clay-spaces/main.js
++++ b/shared/mods/clay-spaces/main.js
+@@ -1,6 +1,6 @@
+ import { View, div, svg } from "gpui-kit";
+ import { h_flex, v_flex } from "gpui-base";
+-import { agents, appHome, checking, home, layout, notify, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
++import { agents, appHome, checking, exec, home, layout, panes, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
+ import { choices, destination, localWork } from "./spaces.js";
+
+ const completedKey = "clay.showCompleted";
+@@ -14,11 +14,31 @@
+ export default class ClaySpaces extends View {
+   config = {};
+   reading = false;
++  count = "…";
++  counting = false;
++
++  /** @param {import("gpui-kit").AsyncContext} cx */
++  refreshCount(cx) {
++    if (this.counting || window()?.visible === false) return;
++    this.counting = true;
++    cx.spawn(async ctx => {
++      let next = "!";
++      try {
++        const result = await exec("/usr/bin/python3", ["-I", "-B", appHome() + "/clay-data/inbox/native.py", "count"], { timeout: 4000 });
++        const n = JSON.parse(result.stdout);
++        if (result.code === 0 && Number.isSafeInteger(n) && n >= 0) next = String(n);
++      } catch { /* The Inbox tab offers a retry and setup guidance. */ }
++      finally { this.counting = false; }
++      if (next !== this.count) { this.count = next; ctx.notify(); }
++    });
++  }
++
+   /** @param {unknown} _props @param {import("gpui-kit").AsyncContext} cx */
+   init(_props, cx) {
+     if (checking()) return;
+     /** @param {import("gpui-kit").AsyncContext} tick */
+     const load = tick => {
++      this.refreshCount(tick);
+       if (this.reading) return;
+       this.reading = true;
+       tick.spawn(async ctx => {
+@@ -54,26 +74,13 @@
+     run(command, args);
+   }
+
+-  /** @param {string} name @param {string} mod */
+-  openView(name, mod) {
++  /** @param {"Inbox" | "Gantt"} part */
++  openBoard(part) {
+     const current = spaces().find(s => s.active);
+-    const local = mod !== "clay-board";
+-    if (local && current?.machine) {
+-      notify({ title: "Select a local space to open " + name });
+-      return;
+-    }
+-    const existing = current?.tabs.find(tab => tab.panes === 1 && (local || tab.name === name)
+-      && panes().some(p => p.tab === tab.id && p.mod === mod));
+-    if (existing) {
+-      run("tab.select", { id: existing.id });
+-      return;
+-    }
+-    const key = [current?.id, mod, name].join("/");
+-    if (this.pending === key && Date.now() < this.until) return;
+-    this.pending = key;
+-    this.until = Date.now() + 1000;
+-    const part = name === "Epics" ? "Goals" : name;
+-    run("tab.new", local ? { name, mod } : { name, mod, props: { part } });
++    const existing = current?.tabs.find(tab => (tab.name === part || (part === "Inbox" && tab.name === "Attention"))
++      && tab.panes === 1 && panes().some(p => p.tab === tab.id && p.mod === "clay-board"));
++    if (existing) run("tab.select", { id: existing.id });
++    else run("tab.new", { name: part, mod: "clay-board", props: { part } });
+   }
+
+   render() {
+@@ -114,33 +121,42 @@
+       .child(h_flex().size(15).items_center().justify_center().rounded(4).border(1)
+         .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
+         .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
+-    const native = props()?.nativePreview;
+-    const views = native ? [["Company", "local-company"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
+-      : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
+-    const stack = width < 96;
+-    const compact = width < (native ? 340 : 220);
+-    const gap = narrow ? 3 : 7;
++    const tip = this.count === "!" ? "Inbox unavailable · Check Node and the Clay link" : "Inbox · " + this.count + " pending";
++    const stack = width < 80;
++    const compact = width < 286;
++    const gap = narrow ? 4 : 8;
+     const rowHeight = 60;
+-    const actionHeight = stack ? (rowHeight + gap) / views.length - gap : rowHeight;
+-    const navigation = (stack ? v_flex() : h_flex()).h(rowHeight).flex_none().gap(gap);
+-    for (const [name, mod] of views) {
+-      const key = name.toLowerCase();
+-      const icon = name === "Epics" ? "company" : key;
+-      const selected = all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
+-        && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
+-      const action = (width < 440 ? v_flex() : h_flex()).id("open-" + key).role("button")
+-        .accessibility_label(name).aria_selected(!!selected).tooltip("Open or focus " + name)
+-        .cursor_pointer().h(actionHeight).min_w(0).rounded(stack ? 5 : 9).items_center().justify_center()
+-        .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
+-        .gap(width < 440 ? 2 : 8).bg(selected ? t.selected : t.surface).text_color(t.foreground)
+-        .hover(s => s.bg(t.hover)).on_click(() => this.openView(name, mod))
+-        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 14 : 19).text_color(t.accent))
+-        .when(!compact, el => el.child(div().text_size(width < 440 ? 12 : 14).font_semibold().child(name)));
+-      navigation.child(action);
+-    }
++    const actionHeight = stack ? (rowHeight - gap) / 2 : rowHeight;
++    const actionWidth = compact ? 32 : 86;
++    const available = width - (narrow ? 4 : 24) - (stack ? 0 : actionWidth + gap);
++    const rail = available < 96;
++    const count = available < 185 && Number(this.count) > 99 ? "99+" : this.count;
++    const inbox = (rail && !stack ? v_flex() : h_flex()).id("open-inbox").role("button").accessibility_label(tip).tooltip(tip)
++      .cursor_pointer().h(actionHeight).flex_1().min_w(0).rounded(11).items_center().justify_center()
++      .px(rail ? 0 : available < 185 ? 6 : 12).gap(rail ? 3 : 9)
++      .bg(t.surface).text_color(t.foreground).hover(s => s.bg(t.hover))
++      .on_click(() => this.openBoard("Inbox"))
++      .when(!stack || width >= 65, el => el.child(div().flex_none().text_size(rail ? 18 : 22).line_height("26px").child("📥")))
++      .when(available >= 160, el => el.child(v_flex().flex_1().min_w(0).gap(1)
++        .child(div().font_semibold().text_size(17).line_height("21px").child("Inbox"))
++        .when(available >= 238, col => col.child(div().text_size(11.5).line_height("16px")
++          .text_color(t.muted).truncate().child("Decisions & overviews")))))
++      .child(h_flex().id("inbox-count").flex_none().bg(t.raised).rounded_full()
++        .h(rail ? 22 : 28).min_w(rail ? 25 : 30).px(rail ? 4 : 7)
++        .items_center().justify_center()
++        .child(div().text_center().line_height("18px").font_semibold().text_size(rail ? 11 : 13)
++          .text_color(Number(this.count) > 0 ? t.accent : t.muted).child(count)));
++    const gantt = h_flex().id("open-gantt").role("button").accessibility_label("Gantt")
++      .tooltip("Open or focus the Gantt timeline").cursor_pointer().flex_none()
++      .w(actionWidth).h(actionHeight).rounded(11).items_center().justify_center().gap(6)
++      .bg(t.surface).text_color(t.foreground).hover(s => s.bg(t.hover))
++      .child(svg("mods/clay-spaces/gantt.svg").size(17).text_color(t.accent))
++      .when(!compact, el => el.child(div().font_medium().child("Gantt")))
++      .on_click(() => this.openBoard("Gantt"));
+     return v_flex().size_full().bg(t.chrome).justify_center().px(narrow ? 2 : 12).gap(8)
+       .text_size(12.5).text_color(t.foreground)
+-      .child(navigation)
++      .child((stack ? v_flex() : h_flex()).h(rowHeight).flex_none().items_center().gap(gap)
++        .child(inbox.when(stack, el => el.w_full())).child(gantt))
+       .child(h_flex().items_center().gap(narrow ? 1 : 4)
+         .child(h_flex().flex_1().min_w(0).bg(t.surface).rounded(9).p(3).gap(3).children(buttons))
+         .child(toggle));

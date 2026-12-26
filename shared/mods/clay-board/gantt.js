@@ -36,9 +36,7 @@ export function gantt(t, data, ui) {
       .child("Fit to work").when(fit, el => el.bg(t.selected)).when(!dated, el => el.text_color(t.dim))
       .when(dated, el => el.cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e,cx) => { ui.fit = true; ui.focus = undefined; cx.notify(); })));
-  body.child(controls.child(div().flex_1()).child(div().id("gantt-web").role("button").cursor_pointer()
-    .text_size(12).text_color(t.accent).accessibility_label("Open full timeline in browser").child("Full timeline ↗").tooltip("Open in browser · requires pnpm dev")
-    .on_click((_e, cx) => cx.open_url("http://localhost:5173/?view=gantt"))));
+  body.child(controls);
   body.child(div().text_size(11.5).text_color(t.muted).whitespace_normal()
     .child("Estimated from first appearance · 1 calendar day per phase · status is current"));
   /** @param {string} id @param {string} label @param {string} arrow @param {number} target */

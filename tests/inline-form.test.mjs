@@ -63,7 +63,7 @@ async function fixture(t, extras = {}) {
       return {code,stdout}
     },
   }
-  const js=readFileSync(new URL('../shared/mods/clay-board/inbox.js',import.meta.url),'utf8')
+  const js=readFileSync(new URL('../archive/clay-inbox/native/inbox.js',import.meta.url),'utf8')
     .replace(/^import .*$/gm,'').replace('export class Inbox', 'return class Inbox')
   const Inbox=Function(...Object.keys(host),js)(...Object.values(host))
   const tab=new Inbox()

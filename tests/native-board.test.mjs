@@ -18,8 +18,7 @@ test('native ISO labels and clipped periods match the browser, including New Yea
   assert.equal(schedule.isoWeek(NaN,NaN,NaN),null)
 })
 
-// GPUI has no Node renderer. Simulate native primitives and externally tested
-// inbox content while running the board and timeline render/click handlers.
+// GPUI has no Node renderer. Simulate native primitives while running the board and timeline render/click handlers.
 function element() {
   const nodes=[], props={}
   let attached=false
@@ -39,16 +38,16 @@ const Scrollbar={vertical:target=>element().vertical(target)}
 const walk = node => [node,...(node.nodes??[]).flatMap(walk)]
 const find = (view,id) => walk(view.render()).find(n=>n.props?.id?.[0]===id)
 
-test('native launchers, palette, direct tabs, week navigation and isolated legacy examples', async () => {
+test('native launchers, WebKit tab reuse, project actions, palette and week navigation', async () => {
   const calls=[], tasks=[], tabs=[], panes=[]
   const sceneCalls=[]
-  let sceneStatus='stopped', nativePreview=false
+  let sceneStatus='stopped', nativePreview=false, width=536, machine=''
   const preferences=new Map(), sharedState=new Map()
   let part='sidebar'
   const cx={notify(){},open_url:url=>calls.push(url),timer:{every(){}},spawn(fn){tasks.push(fn(this))}}
   const host={...board,...schedule,Scrollbar,...spaces,View:class {},div:element,h_flex:element,v_flex:element,
-    svg:path=>element().path(path),checking:()=>false,props:()=>({part,nativePreview}),theme:()=>({}),layout:()=>null,
-    agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',folder:'/tmp/projects',named:true,active:true,tabs}],
+    svg:path=>element().path(path),checking:()=>false,props:()=>({part,nativePreview}),theme:()=>({}),layout:()=>({children:[{id:'sidebar',size:{px:width}}]}),notify:msg=>calls.push(msg),
+    agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',machine,folder:'/tmp/projects',named:true,active:true,tabs}],
     home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:key=>sharedState.get(key),setShared:(key,value)=>sharedState.set(key,value),
     localStorage:{getItem:key=>preferences.get(key)??null,setItem:(key,value)=>preferences.set(key,value)},
     readTextFile:async()=>source, appHome:()=>'/tmp',
@@ -57,7 +56,6 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
       sceneCalls.push(action)
       return {code:0,stdout:action==='start'?(sceneStatus==='occupied'?'occupied':'running'):action==='stop'?'stopped':sceneStatus}
     },
-    Inbox:class {init(){this.ready=true}render(t,examples){return element().id('incoming').child(examples)}}
   }
   const load=path=>Function(...Object.keys(host),read('mods/'+path+'.js')
     .replace(/^import .*$/gm,'').replace(/export (default )?(class|function) /,'return $2 '))(...Object.values(host))
@@ -73,20 +71,70 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
   assert.deepEqual(find(reopened,'show-completed').props.aria_selected,[false])
   click(reopened,'show-completed')
   assert.equal(preferences.get('clay.showCompleted'),'true')
-  for(const name of ['Gantt','Inbox']){
+  assert.equal(find(launcher,'open-inbox'),undefined)
+  for(const name of ['Gantt','Epics']){
     const id='open-'+name.toLowerCase()
     tabs.push({name,panes:1,id:'shell-'+name})
     click(launcher,id)
-    assert.deepEqual(calls.pop(),['tab.new',{name,mod:'clay-board',props:{part:name}}])
+    assert.deepEqual(calls.pop(),['tab.new',{name,mod:'clay-board',props:{part:name==='Epics'?'Goals':name}}])
     tabs.push({name,panes:1,id:name})
     panes.push({tab:name,mod:'clay-board'})
     click(launcher,id)
     assert.deepEqual(calls.pop(),['tab.select',{id:name}])
   }
+  nativePreview=true
+  for(width of [44,88,144,280,340,440,536,720]) {
+    for(const name of ['Company','Scenes','Gantt']) {
+      const action=find(launcher,'open-'+name.toLowerCase())
+      assert.equal(action.props.accessibility_label[0],name)
+      assert.equal(walk(action).includes(name),width>=340)
+      assert.equal(action.props.h[0],width<96?18:60)
+    }
+    assert.equal(find(launcher,'open-inbox'),undefined)
+  }
+  for(const name of ['Company','Scenes','Gantt']){
+    const id='open-'+name.toLowerCase()
+    const mod='local-'+name.toLowerCase()
+    const split='split-'+name
+    tabs.push({name,id:split,panes:2})
+    panes.push({tab:split,mod})
+    const count=calls.length
+    click(launcher,id)
+    click(launcher,id)
+    assert.deepEqual(calls.splice(count),[['tab.new',{name,mod}]])
+    tabs.push({name:'Renamed',id:mod,panes:1,active:true})
+    panes.push({tab:mod,mod})
+    assert.deepEqual(find(launcher,id).props.aria_selected,[true])
+    click(launcher,id)
+    assert.deepEqual(calls.pop(),['tab.select',{id:mod}])
+  }
+  machine='remote'
+  click(launcher,'open-company')
+  assert.match(calls.pop().title,/local space/)
+  machine=''
+  const webkit=new Board()
+  webkit.init({},cx)
+  await Promise.all(tasks)
+  assert.deepEqual(sceneCalls,[])
+  for(const id of ['scene-tab','scene-server','scene-list','view-Scenes','view-OpenUI','sync'])
+    assert.equal(find(webkit,id),undefined)
+  const needs=webkit.board.tickets.find(t=>t.status==='blocked')
+  const [goal,effort]=webkit.board.path(needs.id)
+  click(webkit,'projects-blocked')
+  assert.ok(walk(find(webkit,'next-'+goal)).includes(needs.next))
+  click(webkit,'next-'+goal)
+  assert.ok(find(webkit,'toggle-'+effort))
+  assert.ok(find(webkit,'toggle-'+needs.id))
+  assert.ok(walk(webkit.render()).includes('Done when · '+needs.doneWhen))
+  click(webkit,'projects-active')
+  assert.equal(find(webkit,'toggle-'+needs.id),undefined)
+  click(webkit,'projects-all')
+  assert.ok(find(webkit,'toggle-'+needs.id))
+  nativePreview=false
   const palette=JSON.parse(read('mods/clay-board/mod.json')).palette
   assert.deepEqual(palette.map(p=>[p.command,p.args.mod,p.args.props.part]),
     [['tab.new','clay-board','Goals'],['tab.new','clay-board','Gantt']])
-  for(part of ['sidebar','Goals','Gantt','Attention','Inbox']){
+  for(part of ['sidebar','Goals','Gantt']){
     const view=new Board()
     view.init({},cx)
     await Promise.all(tasks)
@@ -111,7 +159,8 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
       checkArrow('right')
       if(part==='sidebar'){
         const toolbar=walk(view.render()).find(n=>n.nodes?.some(child=>child.props?.id?.[0]==='view-Scenes'))
-        assert.ok(toolbar.nodes.some(child=>child.props?.id?.[0]==='view-OpenUI'))
+        assert.ok(toolbar)
+        assert.equal(find(view,'view-OpenUI'),undefined)
         const server=()=>find(view,'scene-server')
         assert.deepEqual(server().nodes,['Start'])
         view.scenes('status',cx)
@@ -131,19 +180,6 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
           assert.equal(server().props.on_click,undefined)
         }
         assert.equal(find(view,'scene-tab'),undefined)
-        nativePreview=true
-        sceneStatus='occupied'
-        const count=calls.length
-        click(view,'scene-tab')
-        await Promise.all(tasks)
-        assert.equal(calls.length,count)
-        sceneStatus='stopped'
-        click(view,'scene-tab')
-        click(view,'scene-tab')
-        await Promise.all(tasks)
-        assert.deepEqual(calls.pop(),['tab.new',{name:'Scenes',mod:'local-scenes'}])
-        assert.equal(calls.length,count)
-        nativePreview=false
         click(view,'view-Scenes')
         assert.equal(calls.pop(),'http://localhost:5173/?view=scenes')
         click(view,'scene-list')
@@ -152,8 +188,6 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
         assert.equal(calls.pop(),'http://localhost:5173/?view=studio')
         click(view,'view-Decision Flow')
         assert.equal(calls.pop(),'http://localhost:5173/?view=flow')
-        click(view,'view-OpenUI')
-        assert.equal(calls.pop(),'http://localhost:5173/?view=openui')
         assert.equal(find(view,'view-Gantt'),undefined)
       }
     } else if(part==='Gantt'){
@@ -183,18 +217,7 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
       click(view,'filter-blocked')
       assert.ok(find(view,'timeline-inbox'))
       assert.ok(plan.count>7)
-      click(view,'gantt-web')
-      assert.equal(calls.pop(),'http://localhost:5173/?view=gantt')
-    } else {
-      assert.ok(view.inbox.ready)
-      assert.equal(find(view,'sample-policy'),undefined)
-      click(view,'legacy-examples')
-      await Promise.all(tasks)
-      const sample=find(view,'sample-policy')
-      assert.ok(sample)
-      assert.equal(walk(sample).some(node=>node.props?.on_click),false)
-      click(view,'legacy-examples')
-      assert.equal(find(view,'sample-policy'),undefined)
+      assert.equal(find(view,'gantt-web'),undefined)
     }
   }
 })
