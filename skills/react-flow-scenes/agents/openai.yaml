@@ -1,0 +1,4 @@
+interface:
+  display_name: "React Flow Scenes"
+  short_description: "Build responsive diagrams with custom React Flow nodes"
+  default_prompt: "Use $react-flow-scenes to turn a decision and its evidence into an interactive diagram with reviewable outcomes."
