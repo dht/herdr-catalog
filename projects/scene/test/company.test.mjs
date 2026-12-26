@@ -64,6 +64,66 @@ test('company moves are revision-checked, replayable and survive reopening witho
   assert.equal(children.length,0)
 })
 
+test('library drops assign trusted roles, workflows and experiments once and replay after restart',async t=>{
+  const {send,open,children}=fixture(t)
+  const {revision,token,templates}=await send()
+  assert.deepEqual(templates.find(t=>t.id==='pr-reviewer'),{id:'pr-reviewer',name:'PR reviewer'})
+  const stream=await subscribe(send.handle,token)
+  const command={action:'assign',template:'pr-reviewer',project:0,revision,commandId:randomUUID()}
+  for(const invalid of [{template:'invented'},{template:['builder']},{project:-1},{project:3},
+    {project:'0'},{project:1.5},{commandId:undefined}]){
+    assert.equal((await send({...command,...invalid},token)).code,400)
+  }
+  assert.equal((await send(command,'wrong')).code,403)
+  const first=await send(command,token)
+  assert.equal(first.code,200)
+  const reviewer=first.history.at(-1).workers[1]
+  assert.deepEqual(reviewer,{...roster(10)[1],project:0,template:'pr-reviewer'})
+  assert.equal((await send(command,token)).revision,first.revision)
+  assert.equal((await send({...command,template:'builder'},token)).code,409)
+  assert.equal((await send({...command,commandId:randomUUID()},token)).code,409)
+  assert.deepEqual(stream.data,[refresh,refresh])
+  assert.equal((await send({action:'start',worker:reviewer.id,ticket:'clay-ui',revision:first.revision},token)).code,400)
+  const workflow=await send({...command,project:1,template:'grill-with-docs',revision:first.revision,commandId:randomUUID()},token)
+  const last=await send({...command,project:2,template:'persistent',revision:workflow.revision,commandId:randomUUID()},token)
+  assert.deepEqual(last.history.at(-1).workers.filter(w=>w.template).map(w=>[w.project,w.role,w.template]).sort(),
+    [[0,'PR reviewer','pr-reviewer'],[1,'Grill with docs','grill-with-docs'],[2,'Fresh vs persistent','persistent']])
+  assert.equal(children.length,0)
+  send.close()
+  const again=open()
+  const restored=await again()
+  assert.deepEqual(restored.history,last.history)
+  assert.equal((await again(command,restored.token)).revision,last.revision)
+  assert.equal(children.length,0)
+})
+
+test('library placements prefer local matching roles and protect reserved seats, jobs and completed answers',async t=>{
+  const {send,children}=fixture(t)
+  const {revision,token}=await send()
+  const start={action:'start',worker:'w4',ticket:'clay-ui',revision}
+  const active=await send(start,token)
+  const drop=(template,project,revision)=>send({action:'assign',template,project,revision,commandId:randomUUID()},token)
+  const builder=await drop('builder',0,active.revision)
+  assert.equal(builder.history.at(-1).workers[4].status,'working')
+  assert.equal(builder.history.at(-1).workers[8].template,'builder')
+  children[0].stdout.write('{"type":"item.completed","item":{"type":"agent_message","text":"saved result"}}\n{"type":"turn.completed"}\n')
+  children[0].emit('close',0)
+  let current=await drop('tester',1,(await send()).revision)
+  assert.equal(current.history.at(-1).workers[9].role,'Regression tester')
+  for(let i=0;i<5;i++) {
+    current=await drop('direct',0,current.revision)
+    assert.equal(current.code,200)
+  }
+  const workers=current.history.at(-1).workers
+  assert.deepEqual(workers.slice(0,2),roster(10).slice(0,2))
+  assert.equal(workers[4].status,'done')
+  assert.equal(workers[8].template,'builder')
+  assert.equal(current.results.w4,'saved result')
+  assert.equal((await drop('builder',0,current.revision)).code,409)
+  assert.equal((await send()).revision,current.revision)
+  assert.equal(children.length,1)
+})
+
 test('ticket launch, stopping, slot limit and redacted history use fake workers',async t=>{
   const {send,children,signals,file,open}=fixture(t)
   const {revision,token}=await send()

@@ -22,10 +22,30 @@ The [Company service](server/company.mjs) owns one local SQLite connection throu
 
 ## Reading the records
 
-- **events** is the ordered timeline. Each revision captures a complete roster for fast playback. `at_ms` is Unix time in milliseconds. A worker has an ID, display name, team, role, zero-based project index and status, with optional ticket and commit range. IDs are local to a roster. The most recent event restores assignments. Version 2 adds a time index. Older events stay on disk and the API selects a time window without a frame count limit.
+- **events** is the ordered timeline. Each revision captures a complete roster for fast playback. `at_ms` is Unix time in milliseconds. A worker has an ID, display name, team, role, zero-based project index and status, with optional library template ID, ticket and commit range. IDs are local to a roster. The most recent event restores assignments. Version 2 adds a time index. Older events stay on disk and the API selects a time window without a frame count limit.
 - **jobs** records each attempted launch. Its start and latest revisions point to events. A worker can hold only one working or stopping job. A job stores its project ID, ticket, any pinned commit range and a copy of the [configuration](company.json) used for dispatch. The initial claim commits before the CLI is called. The three-slot limit applies to active jobs across the roster.
 - **results** holds the latest filtered CLI answer or generic error for each worker with its originating job. A new job, move or roster reset clears the corresponding answer. The timeline excludes answers. Treat the whole database as private. Filtering cannot guarantee removal of sensitive text.
 - **Retries** use the same command ID with the original action and parameters. The server compares a digest, returns the current state for a duplicate and rejects a different command reusing that ID. A fresh command must match the current revision. Session tokens and CLI process handles stay in memory.
+
+## Agent Library assignments
+
+The Company response includes `templates`, a list of ID and name pairs from the [validated catalog](../../shared/mods/clay-library/catalog.json). Restart the server after editing the catalog. A missing or invalid library disables new placements while the roster and stop command remain available.
+
+After the operator confirms a drop, send an `assign` command with the current revision and a fresh command UUID. The project index follows [company.json](company.json).
+
+```json
+{
+  "action": "assign",
+  "template": "pr-reviewer",
+  "project": 0,
+  "revision": 12,
+  "commandId": "9bef679c-7231-4c1c-a457-fb2b47839a56"
+}
+```
+
+The service resolves the role, workflow or experiment by ID. It prefers an idle seat matching the role, then another free seat. Within each group it prefers the destination project. It protects the owner, reserves the reviewer for PR reviews, and skips prior placements, jobs, tickets and answers. No available seat returns HTTP 409 without changing the roster.
+
+A successful assignment creates one `assign` event. Its worker snapshot retains the `template` ID and the display name in `role` for playback, including after a server restart. Moving the worker keeps the assignment. Resetting or resizing the roster releases all placements and clears current answers. The event contains no library brief and starts no process. Any subsequent launch still requires a separate read-only ticket command and PR reviewers require two local commits. Workflow and experiment names label the seat only.
 
 ## Live updates and replay
 
