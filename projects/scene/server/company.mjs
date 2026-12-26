@@ -3,8 +3,9 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {localRequest, parse, RequestError, respond} from './local.mjs'
-import {launch, signalGroup, track} from './orbit.mjs'
-import {registerCompany, sceneControl} from './control.mjs'
+import {launch, signalGroup, track} from './worker-runner.mjs'
+import {sceneControl} from './control.mjs'
+import {ticketApi} from './tickets.mjs'
 import {openCompanyStore} from './company-store.mjs'
 import {engines} from './engines.mjs'
 import {parseCatalog} from '../../../shared/mods/clay-library/library.js'
@@ -285,8 +286,8 @@ export function companyPlugin(root) {
       // Vite configures a replacement server before closing the old one. Acquire
       // the database on demand so a hot restart cannot strand the new server.
       const assets=engines(root)
-      registerCompany(server,{busy:()=>api?.busy()??false,close})
-      if(port===5186 && host==='127.0.0.1') sceneControl(server,{busy:()=>false,close(){}},port)
+      if(port===5173) server.middlewares.use(ticketApi(root))
+      if(port===5173 || host==='127.0.0.1') sceneControl(server,{busy:()=>api?.busy()??false,close},port)
       server.middlewares.use((req,res,next)=>{
         if(!companyPath(req.url)) return assets.handle(req,res,next)
         if(closed) return respond(res,503,{error:'Company is closing.'})

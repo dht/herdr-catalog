@@ -2,26 +2,19 @@ import { lstatSync, mkdirSync, unlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 
-// Each Vite server owns its own workers. Company can also run without Orbit.
-const companies = new WeakMap()
-export function registerCompany(server, api) {
-  companies.set(server, api)
-}
-
-export function sceneWorkers(server, orbit) {
-  return {
-    busy: () => orbit.busy() || Boolean(companies.get(server)?.busy()),
-    close() {
-      orbit.close()
-      companies.get(server)?.close()
-    },
-  }
+// The callback closes the exact Company instance attached to this server.
+export function controlCommand(command, workers) {
+  if (command !== '?' && command !== '!') return
+  if (workers.busy()) return 'busy'
+  if (command === '?') return 'running'
+  // Reject new launches before yielding to any in-flight requests.
+  workers.close()
+  return 'stopping'
 }
 
 // Only the Vite instance that acquired the fixed port exposes a control socket.
 // Keep shutdown off HTTP and never signal a process identified by port or PID.
-export function sceneControl(server, orbit, port=5173) {
-  const workers = sceneWorkers(server, orbit)
+export function sceneControl(server, workers, port) {
   const http = server.httpServer
   http.once('listening', () => {
     if (http.address()?.port !== port || process.platform === 'win32') return
@@ -40,13 +33,10 @@ export function sceneControl(server, orbit, port=5173) {
       socket.setTimeout(1000, () => socket.destroy())
       socket.setEncoding('utf8')
       socket.once('data', command => {
-        if (command === '?') return socket.end(workers.busy() ? 'busy' : 'running')
-        if (command !== '!') return socket.destroy()
-        if (workers.busy()) return socket.end('busy')
-        // Reject new launches before yielding to any in-flight Orbit requests.
-        workers.close()
-        socket.end('stopping')
-        void server.close()
+        const status = controlCommand(command, workers)
+        if (!status) return socket.destroy()
+        socket.end(status)
+        if (status === 'stopping') void server.close()
       })
     })
     control.on('error', warn)
