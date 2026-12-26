@@ -1,6 +1,7 @@
 import {DatabaseSync} from 'node:sqlite'
 import {closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync} from 'node:fs'
 import {dirname} from 'node:path'
+import {inspectCompany} from './sqlite-reader.mjs'
 
 // Append migrations only. Version N means the first N entries have committed.
 const migrations = [`
@@ -124,7 +125,8 @@ export function openCompanyStore(path,legacy) {
         }
       })
     }
-    return {current,timeline,results,append,previous:id=>previous.get(id)?.command_digest,close:()=>db.close()}
+    return {current,timeline,results,append,inspect:query=>inspectCompany(db,query),
+      previous:id=>previous.get(id)?.command_digest,close:()=>db.close()}
   } catch(error) {
     db.close()
     throw error
