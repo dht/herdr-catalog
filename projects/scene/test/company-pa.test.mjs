@@ -9,7 +9,7 @@ const voices=[
   {name:'Samantha',lang:'en-US',localService:true},
 ]
 
-function setup(t){
+function setup(t,options){
   t.mock.timers.enable({apis:['setTimeout']})
   t.mock.method(Math,'random',()=>0)
   const spoken=[], captions=[]
@@ -27,7 +27,7 @@ function setup(t){
   const calls=[]
   const pa=createCompanyPA(text=>captions.push(text),()=>({
     key(){calls.push('key')}, close(){calls.push('close')},
-  }))
+  }),options)
   t.after(()=>{pa.stop(); delete globalThis.window; delete globalThis.document})
   const hide=hidden=>{
     document.hidden=hidden
@@ -206,4 +206,139 @@ test('PA demo interrupts then restores an already enabled schedule without stale
   tick(300_000)
   assert.equal(finished,2)
   assert.equal(spoken.length,4)
+})
+
+const drain=()=>new Promise(resolve=>setImmediate(resolve))
+const voiceId='12345678901234567890'
+const miss={ok:false,status:404}
+const hit={ok:true,status:200,arrayBuffer:async()=>new ArrayBuffer(32)}
+
+function cloud(t,{reply=()=>hit,approve=()=>true}={}){
+  const requests=[],prompts=[],played=[]
+  const state=setup(t,{
+    token:'session',
+    pa:{voice:'elevenlabs',voiceId,volume:.31,minSeconds:18,maxSeconds:24},
+    confirm(line,signal){prompts.push({line,signal});return approve()},
+  })
+  window.fetch=async(path,init)=>{
+    const body=JSON.parse(init.body)
+    requests.push({path,init,body})
+    return reply(body)
+  }
+  window.AudioContext=class {
+    state='suspended'
+    async resume(){this.state='running'}
+    async close(){this.state='closed'}
+    async decodeAudioData(){return {duration:5}}
+    createGain(){return {gain:{},connect(){},disconnect(){}}}
+    createBufferSource(){
+      return {
+        context:this,
+        connect(node){this.node=node},disconnect(){},
+        start(){played.push(this)},stop(){this.stopped=true},
+      }
+    }
+  }
+  return {...state,requests,prompts,played}
+}
+
+test('Scheduled ElevenLabs speech reads saved clips only, with captions for misses',async t=>{
+  const {pa,requests,prompts,captions,played,spoken,tick}=cloud(t,{reply:()=>miss})
+  assert.equal(requests.length,0)
+  pa.start()
+  await drain()
+  const {path,init,body}=requests[0]
+  assert.equal(path,'/api/company/pa')
+  assert.equal(init.method,'POST')
+  assert.equal(init.redirect,'error')
+  assert.deepEqual(init.headers,{'content-type':'application/json','x-clay-token':'session','x-clay-company':'1'})
+  assert.deepEqual(body,{index:0,voiceId,cacheOnly:true})
+  assert.match(captions.at(-1),/^All robots/)
+  tick(9000)
+  assert.equal(captions.at(-1),'')
+  tick(8999)
+  assert.equal(requests.length,1)
+  tick(1)
+  await drain()
+  assert.deepEqual(requests[1].body,{index:1,voiceId,cacheOnly:true})
+  assert.equal(requests.length,2)
+  assert.deepEqual([prompts,played,spoken],[[],[],[]])
+})
+
+test('ElevenLabs demo confirms the exact line once on a miss and plays at the configured volume',async t=>{
+  const {pa,requests,prompts,captions,played,spoken,calls,tick}=cloud(t,{reply:body=>body.cacheOnly?miss:hit})
+  let done=0
+  pa.demo(()=>done++)
+  await drain()
+  assert.equal(prompts.length,1)
+  assert.equal(prompts[0].line,captions.at(-1))
+  assert.deepEqual(requests.map(r=>r.body),[{index:0,voiceId,cacheOnly:true},{index:0,voiceId,cacheOnly:false}])
+  assert.equal(played.length,1)
+  assert.equal(played[0].node.gain.value,.31)
+  assert.equal(spoken.length,0)
+  played[0].onended()
+  assert.equal(done,1)
+  assert.equal(played[0].context.state,'closed')
+  assert.equal(captions.at(-1),'')
+  assert.deepEqual(calls,['key','close'])
+  tick(600_000)
+  assert.equal(requests.length,2)
+})
+
+test('A saved demo skips confirmation and hiding the scene stops and closes playback',async t=>{
+  const {pa,requests,prompts,captions,played,hide}=cloud(t)
+  let done=0
+  pa.demo(()=>done++)
+  await drain()
+  assert.equal(requests.length,1)
+  assert.equal(requests[0].body.cacheOnly,true)
+  assert.deepEqual(prompts,[])
+  assert.equal(played.length,1)
+  hide(true)
+  assert.equal(requests[0].init.signal.aborted,true)
+  assert.equal(played[0].stopped,true)
+  assert.equal(played[0].context.state,'closed')
+  assert.equal(captions.at(-1),'')
+  assert.equal(done,1)
+})
+
+test('Declined or stale approval never produces a paid request',async t=>{
+  let resolve
+  const {pa,requests,prompts,played,hide}=cloud(t,{reply:()=>miss,approve:()=>new Promise(r=>{resolve=r})})
+  let done=0
+  pa.demo(()=>done++)
+  await drain()
+  resolve(false)
+  await drain()
+  assert.equal(done,1)
+  pa.demo(()=>done++)
+  await drain()
+  hide(true)
+  assert.equal(prompts[1].signal.aborted,true)
+  resolve(true)
+  await drain()
+  assert.equal(done,2)
+  assert.deepEqual(requests.map(r=>r.body.cacheOnly),[true,true])
+  assert.equal(played.length,0)
+})
+
+test('Stopping a pending request discards its late response and no other HTTP error prompts',async t=>{
+  let resolve
+  const {pa,requests,prompts,played,captions,tick}=cloud(t,{reply:()=>new Promise(r=>{resolve=r})})
+  pa.demo(()=>{})
+  await drain()
+  pa.stop()
+  assert.ok(requests[0].init.signal.aborted)
+  resolve(hit)
+  await drain()
+  assert.equal(captions.at(-1),'')
+  pa.demo(()=>{})
+  await drain()
+  resolve({ok:false,status:503})
+  await drain()
+  assert.match(captions.at(-1),/^Speech unavailable/)
+  tick(9000)
+  assert.equal(captions.at(-1),'')
+  assert.equal(requests.length,2)
+  assert.deepEqual([prompts,played],[[],[]])
 })

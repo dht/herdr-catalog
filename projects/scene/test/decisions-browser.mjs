@@ -194,13 +194,14 @@ async function run(view,savedTheme,empty=false,{query='',speech=false}={}){
         return
       }
       const page=await expect('.company.co-full')
-      assert.equal(page.querySelector('header, aside, .co-time, .co-projects, select, button:not(.co-pa-toggle,.co-pa-demo)'),null)
+      assert.equal(page.querySelector('header, aside, .co-time, .co-projects, select, button:not(.co-pa-toggle,.co-pa-demo,.co-pa-voice)'),null)
       assert.equal(dom.window.getComputedStyle(page).position,'fixed')
       const overlay=await expect('.co-overlay')
       assert.match(dom.window.getComputedStyle(overlay).left,/px$/)
       const toggle=await expect('.co-overlay button.co-pa-toggle[aria-pressed="false"]')
       const caption=await expect('.co-pa-caption')
-      assert.equal(overlay.children.length,4)
+      assert.equal(overlay.children.length,5)
+      assert.equal(overlay.querySelectorAll('.co-pa-voice').length,2)
       assert.equal(toggle.getAttribute('aria-label'),'Company announcements')
       assert.equal(dom.window.getComputedStyle(toggle).pointerEvents,'auto')
       assert.equal(caption.getAttribute('aria-live'),speech?'off':'polite')

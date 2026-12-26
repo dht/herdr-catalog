@@ -1,16 +1,19 @@
 // Fixed public lines only. Never read tickets, prompts or project names aloud.
-const announcements=[
-  'All robots are requested to return borrowed gravity to the lower deck.',
-  'A reminder from Facilities. The charging station is not a breakfast buffet.',
-  'Please keep the transit bridges clear. This includes invisible robots.',
-  'The lost and found has received a very small sense of purpose. Please claim it.',
-  'Attention, maintenance units. The squeak on platform two is now a protected feature.',
-  'All robots, please blink in shifts. The lights flicker when you do it together.',
-  'Please stop watering the server racks. The green lights mean they are fine.',
-  'A courtesy reminder. Floating three inches above the floor still counts as loitering.',
-  'Robots attending the silence workshop, please leave your notification sounds at the door.',
-  'Please return all spare minutes to the clock before leaving the facility.',
-]
+import announcements from './pa-lines.json' with {type:'json'}
+
+export type PASettings={
+  voice:'mac'|'elevenlabs'
+  voiceId:string
+  volume:number
+  minSeconds:number
+  maxSeconds:number
+}
+
+type Options={
+  pa?:PASettings
+  token?:string
+  confirm?:(line:string,signal:AbortSignal)=>Promise<boolean>
+}
 
 export function speechAvailable():boolean {
   return typeof window!=='undefined' && !!window.speechSynthesis &&
@@ -25,7 +28,12 @@ function englishVoice(synth:SpeechSynthesis) {
 
 type Intercom={key():void;close():void}
 
-export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:()=>Intercom) {
+export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:()=>Intercom,
+  {pa,token,confirm}:Options={}) {
+  const volume=pa?.volume??.65
+  const min=pa?.minSeconds??120, max=pa?.maxSeconds??300
+  let audio:AudioContext|undefined
+  let playback:AbortController|undefined
   let intercom:Intercom|undefined
   let enabled=false, previous=-1
   let next:ReturnType<typeof setTimeout>, clear:ReturnType<typeof setTimeout>
@@ -35,6 +43,8 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
 
   function hideCaption(){
     clearTimeout(clear)
+    playback?.abort()
+    playback=undefined
     if(waiting) window.speechSynthesis.removeEventListener('voiceschanged',waiting)
     waiting=undefined
     onCaption('')
@@ -62,7 +72,7 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
       line.lang=voice.lang
       line.pitch=.83
       line.rate=.94
-      line.volume=.65
+      line.volume=volume
       line.onend=()=>{
         if(active!==line)return
         active=undefined
@@ -90,11 +100,76 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
 
   function schedule(){
     clearTimeout(next)
-    next=setTimeout(announce,120_000+Math.floor(Math.random()*180_000))
+    next=setTimeout(announce,min*1000+Math.floor(Math.random()*(max-min)*1000))
+  }
+
+  async function playClip(index:number,voiceId:string){
+    if(!token || !voiceId || !volume || !window.AudioContext)return
+    const text=announcements[index]
+    const demo=!!demoDone
+    playback=new AbortController()
+    const {signal}=playback
+    const finish=demo?stopDemo:hideCaption
+    const request=(cacheOnly:boolean)=>{
+      return window.fetch('/api/company/pa',{
+        method:'POST',redirect:'error',cache:'no-store',signal,
+        headers:{'content-type':'application/json','x-clay-token':token,'x-clay-company':'1'},
+        body:JSON.stringify({index,voiceId,cacheOnly}),
+      })
+    }
+    try {
+      // Unlock audio from the initiating gesture and keep it for scheduled clips.
+      const context=audio??=new window.AudioContext()
+      if(context.state==='suspended')await context.resume()
+      if(signal.aborted)return
+      let response=await request(true)
+      if(signal.aborted)return
+      if(response.status===404 && demo && confirm){
+        clearTimeout(clear)
+        const approved=await confirm(text,signal)
+        if(signal.aborted)return
+        if(!approved)return stopDemo()
+        onCaption('Preparing the announcement…')
+        clear=setTimeout(stopDemo,25_000)
+        response=await request(false)
+      }
+      if(signal.aborted)return
+      if(!response.ok){
+        if(!demo && response.status===404)return
+        throw Error()
+      }
+      const clip=await context.decodeAudioData(await response.arrayBuffer())
+      if(signal.aborted)return
+      const source=context.createBufferSource()
+      const gain=context.createGain()
+      gain.gain.value=volume
+      source.buffer=clip
+      source.connect(gain)
+      gain.connect(context.destination)
+      source.onended=()=>{if(!signal.aborted)finish()}
+      signal.addEventListener('abort',()=>{
+        source.onended=null
+        source.stop()
+        source.disconnect()
+        gain.disconnect()
+      },{once:true})
+      onCaption(text)
+      clearTimeout(clear)
+      clear=setTimeout(finish,Math.ceil(clip.duration*1000)+1000)
+      intercom?.key()
+      source.start()
+    } catch {
+      if(signal.aborted)return
+      onCaption(demo?'Speech unavailable. '+text:text)
+      clearTimeout(clear)
+      clear=setTimeout(finish,9000)
+    }
   }
 
   function announce(){
     if(document.hidden || (!enabled && !demoDone))return
+    if(playback || active || waiting)return schedule()
+    clearTimeout(clear)
     // Draw from all but the last message, without retrying random choices.
     const pick=Math.floor(Math.random()*(announcements.length-(previous<0?0:1)))
     previous=previous>=0 && pick>=previous?pick+1:pick
@@ -102,7 +177,8 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     onCaption(text)
     clear=setTimeout(demoDone ? stopDemo : hideCaption,9000)
     if(!demoDone)schedule()
-    speak(text)
+    if(pa?.voice==='elevenlabs')void playClip(previous,pa.voiceId)
+    else if(volume)speak(text)
   }
 
   function silence(){
@@ -127,6 +203,8 @@ export function createCompanyPA(onCaption:(text:string)=>void, createIntercom?:(
     window.removeEventListener('pagehide',visibility)
     window.removeEventListener('pageshow',visibility)
     document.removeEventListener('visibilitychange',visibility)
+    if(audio && audio.state!=='closed')void audio.close().catch(()=>{})
+    audio=undefined
     intercom?.close()
     intercom=undefined
   }

@@ -38,6 +38,19 @@ body,h2,p{margin:0}
 .co-overlay .co-pa-demo{display:flex;align-items:center;justify-content:center;gap:5px;min-width:90px;height:28px;padding:0 8px;font-size:11px;font-weight:600}
 .co-overlay .co-pa-demo svg{color:var(--mint)}
 .co-pa-demo strong{font:inherit}
+.co-pa-voices{display:flex;gap:2px;padding:2px;border:1px solid #384c6377;background:#0b172ae8;border-radius:7px}
+.co-overlay .co-pa-voice{height:22px;padding:0 7px;font-size:11px;font-weight:600;border:0;border-radius:5px;background:transparent}
+.co-overlay .co-pa-voice[aria-pressed=true]{color:var(--mint);background:#14363a}
+.company .co-pa-confirm{pointer-events:auto;font-size:14px;color:#edf4fd}
+.co-pa-confirm h2{font-size:18px}
+.co-pa-confirm button:last-child{color:var(--mint);border-color:#62e6c466}
+@media(max-width:520px){
+  .co-full .co-overlay{display:grid;grid-template-columns:auto auto auto}
+  .co-pa-voices{grid-column:1/-1;justify-self:start}
+}
+@media(max-width:280px){
+  .co-pa-voices{margin-top:36px}
+}
 @media(max-width:400px){
   .co-overlay .co-pa-demo{min-width:30px}
   .co-pa-demo strong{display:none}
