@@ -1,7 +1,7 @@
 import {Component, useEffect, useRef, useState, type ReactNode} from 'react'
 import {mount} from './mount'
 import {CompanyCity, ticketMime, type CompanyWorker} from './CompanyCity'
-import {AnnouncementControl} from './AnnouncementControl'
+import {AnnouncementControl, type PASettings} from './AnnouncementControl'
 import {followCompany, replayWindow} from './companyLive'
 import './company.css'
 
@@ -10,7 +10,8 @@ type Frame={revision:number;at:number;label:string;workers:Worker[]}
 type Engine='three'|'godot'|'unity'
 type Ticket={id:string;title:string;doneWhen:string;project:number;status:string}
 type Command={action:string;[key:string]:unknown}
-type State={templates:{id:string;name:string}[];token:string;revision:number;first:number;projects:string[];tickets:Ticket[];history:Frame[]
+type State={settings?:{revision:number;pa:PASettings};progress?:{title:string;status:string}[][]
+  templates:{id:string;name:string}[];token:string;revision:number;first:number;projects:string[];tickets:Ticket[];history:Frame[]
   engines:Record<'godot'|'unity',string|null>;results:Record<string,string>;storageError:boolean;maxActive:number}
 const accents=['#54e6c0','#ffc375','#c5a6ff']
 const busy=(w:Worker)=>['working','stopping'].includes(w.status)
@@ -44,6 +45,7 @@ function useCompany(){
     if(prev && data.token===prev.token) {
       data.history=[...prev.history.filter(h=>h.revision>=data.first),...data.history]
       if(data.first===prev.first && data.storageError===prev.storageError && data.revision===prev.revision && JSON.stringify(data.engines)===JSON.stringify(prev.engines)
+        && data.settings?.revision===prev.settings?.revision && JSON.stringify(data.progress)===JSON.stringify(prev.progress)
         && JSON.stringify(data.templates)===JSON.stringify(prev.templates)
         && JSON.stringify(data.tickets)===JSON.stringify(prev.tickets) && JSON.stringify(data.projects)===JSON.stringify(prev.projects)) return
     }
@@ -246,11 +248,12 @@ function App(){
         <div className="co-viewport">
           <div className="co-overlay">
             <span className="co-fps">{fps||'—'} FPS</span>
-            {!controls&&<AnnouncementControl/>}
+            {!controls&&<AnnouncementControl pa={state.settings?.pa} disabled={!can || !state.settings} token={state.token}
+              onVoice={voice=>void send({action:'voice',voice,settingsRevision:state.settings?.revision})}/>}
             {controls&&<span>{live?'LIVE':'REPLAY'} · {running} / {state.maxActive} jobs</span>}
             {controls&&engine==='three'&&<button onClick={()=>pause(!paused)}>{paused?'Resume motion':'Pause motion'}</button>}
           </div>
-          {engine==='three'? <SceneBoundary><CompanyCity workers={workers} projects={projects} selected={worker?.id??''}
+          {engine==='three'? <SceneBoundary><CompanyCity workers={workers} projects={projects} progress={live?state.progress:undefined} selected={worker?.id??''}
             onWorker={select} onProject={i=>{const w=workers.find(w=>w.project===i);if(w)select(w.id)}}
             onFps={meter} paused={paused||(!live&&!playing)} onDropTemplate={can?assign:undefined}
             onDropWorker={controls&&can?move:undefined} onDropTicket={controls&&can?prepare:undefined}/></SceneBoundary>
@@ -258,10 +261,10 @@ function App(){
             : <p className="notice">No {engine} Web build found. See projects/company-{engine}/README.md.</p>}
           {engine==='unity'&&state.engines.unity==='smoke'&&<span className="co-sample">Unity FPS sample · independent of roster</span>}
         </div>
-        {controls&&<div className="co-projects">{projects.map((p,i)=><button key={i} style={{borderTopColor:accents[i]}}
+        {controls&&<div className="co-projects">{projects.map((p,i)=><button key={i} style={{borderTopColor:accents[i%accents.length]}}
           disabled={!can||!worker} title={can?'Move '+(teamMode?worker?.team:worker?.name)+' to '+p:undefined} onClick={()=>move(worker.id,i)} onDragOver={e=>e.preventDefault()}
           onDrop={e=>{e.preventDefault();move(e.dataTransfer.getData('text/plain'),i)}}>
-          <strong><i style={{background:accents[i]}}/>{p}</strong><span>{workers.filter(w=>w.project===i).length} assigned · {workers.filter(w=>w.project===i&&busy(w)).length} active{can&&worker?.project!==i?' · Move here':''}</span>
+          <strong><i style={{background:accents[i%accents.length]}}/>{p}</strong><span>{workers.filter(w=>w.project===i).length} assigned · {workers.filter(w=>w.project===i&&busy(w)).length} active{can&&worker?.project!==i?' · Move here':''}</span>
         </button>)}</div>}
         {controls&&<div className="co-time">
           <div><b>{!history.length?'No changes in this window':frame?time(frame.at)+' · '+frame.label:'No frame selected'}</b>
@@ -282,7 +285,7 @@ function App(){
         <div className="co-title"><h2>Roster</h2><label><input type="checkbox" checked={teamMode} disabled={!can} onChange={e=>setTeam(e.target.checked)}/> Move team</label></div>
         <div className="co-list">{workers.map(w=><button key={w.id} draggable={!!can} aria-pressed={w.id===worker.id}
           onClick={()=>{select(w.id);setTicket('')}} onDragStart={e=>{select(w.id);e.dataTransfer.setData('text/plain',w.id)}}>
-          <span className="co-avatar" style={{color:accents[w.project]}}>{w.name.slice(0,2)}</span>
+          <span className="co-avatar" style={{color:accents[w.project%accents.length]}}>{w.name.slice(0,2)}</span>
           <span><b>{w.name}</b> · {w.role}<small>{w.team} / {projects[w.project]}</small></span>
           <em className={w.status}>{w.status}</em></button>)}</div>
         {worker&&<section className="co-job">

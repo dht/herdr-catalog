@@ -8,10 +8,11 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {companyPlugin, createCompany, roster} from '../server/company.mjs'
+import {createSite,updateMilestone} from '../server/sites.mjs'
 import {engines} from '../server/engines.mjs'
 import {request} from './local-request.mjs'
 
-function fixture(t,{prepare=()=>{},launch,now}={}) {
+function fixture(t,{prepare=()=>{},launch,now,speech}={}) {
   const root=mkdtempSync(join(tmpdir(),'company-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   mkdirSync(join(root,'herdr/data'),{recursive:true})
@@ -27,7 +28,7 @@ function fixture(t,{prepare=()=>{},launch,now}={}) {
     return child
   })
   function open(){
-    const api=createCompany({root,file,start,now,signal:(_,s)=>signals.push(s)})
+    const api=createCompany({root,file,start,now,speech,signal:(_,s)=>signals.push(s)})
     t.after(api.close)
     const send=(body,token,headers={})=>request(api.handle,{url:'/api/company',body,token,headers:{'x-clay-company':'1',...headers}})
     send.handle=api.handle
@@ -411,4 +412,71 @@ test('v1 database gains the time index without losing the current revision',asyn
     assert.equal(db.prepare('PRAGMA user_version').get().user_version,2)
     assert.ok(db.prepare("SELECT 1 FROM sqlite_schema WHERE type='index' AND name='events_by_time'").get())
   } finally {db.close()}
+})
+
+test('a new site, milestones and assignment persist and agree across city and overview',async t=>{
+  const {root,send,children,open}=fixture(t)
+  const overview=api=>request(api.handle,{url:'/api/company/overview',headers:{'x-clay-company':'1'}})
+  const {revision,token}=await send()
+  const original=readFileSync(join(root,'herdr/data/state.json'))
+  assert.equal((await overview(send)).assignments.length,0)
+  assert.throws(()=>createSite(root,'clay','Duplicate'))
+  assert.throws(()=>createSite(root,'clay-ui','Ticket collision'))
+  createSite(root,'test-site','New build',['Foundation','Roof'])
+  assert.throws(()=>createSite(root,'test-site','Duplicate'))
+  assert.throws(()=>updateMilestone(root,'test-site',1,'invented'))
+  updateMilestone(root,'test-site',1,'done')
+  const current=await send()
+  assert.equal(current.projects[3],'New build')
+  assert.deepEqual(current.progress[3].map(m=>m.status),['done','open'])
+  const assigned=await send({action:'assign',project:3,template:'builder',revision,commandId:randomUUID()},token)
+  assert.equal(assigned.code,200)
+  assert.equal(children.length,0)
+  const view=await overview(send)
+  assert.equal(view.assignments.length,1)
+  assert.equal(view.assignments[0].goal,'test-site')
+  assert.equal(view.board.tickets.find(t=>t.id==='test-site-t1').status,'done')
+  assert.ok(view.board.history.some(h=>h.added.includes('test-site-t2')))
+  for(const key of ['token','results','history','settings'])assert.equal(key in view,false)
+  const worker=view.assignments[0].id
+  const launch=await send({action:'start',worker,ticket:'test-site-t2',revision:assigned.revision},token)
+  assert.equal(launch.code,200)
+  assert.equal((await overview(send)).assignments[0].status,'working')
+  assert.equal(children.length,1)
+  children[0].emit('close',0)
+  send.close()
+  const next=open()
+  assert.equal((await next()).projects[3],'New build')
+  assert.equal((await overview(next)).assignments[0].ticket,'test-site-t2')
+  assert.deepEqual(readFileSync(join(root,'herdr/data/state.json')),original)
+  assert.equal((await request(next.handle,{url:'/api/company/overview'})).code,403)
+})
+
+test('voice preferences have independent revisions and speech requires a local scoped request',async t=>{
+  const calls=[]
+  const {send,open}=fixture(t,{speech:async (_,index,pa,options)=>{
+    calls.push([index,pa.voice,options.cacheOnly])
+    return Buffer.from('mock')
+  }})
+  const {token,revision,settings}=await send()
+  assert.deepEqual(Object.keys(settings).sort(),['pa','revision'])
+  const change={action:'voice',voice:'elevenlabs',settingsRevision:settings.revision,revision}
+  const speak=(payload,auth=token)=>request(send.handle,{url:'/api/company/pa',token:auth,body:payload,headers:{'x-clay-company':'1'}})
+  const line={index:1,voiceId:settings.pa.voiceId,cacheOnly:true}
+  assert.equal((await speak(line)).code,409)
+  assert.equal((await send(change,'wrong')).code,403)
+  const after=await send(change,token)
+  assert.equal(after.revision,revision)
+  assert.equal(after.settings.pa.voice,'elevenlabs')
+  assert.equal((await send(change,token)).code,409)
+  assert.equal((await speak(line,'wrong')).code,403)
+  assert.equal((await speak({...line,text:'untrusted'})).code,400)
+  assert.equal((await speak({...line,cacheOnly:0})).code,400)
+  assert.equal((await speak({...line,voiceId:'untrusted'})).code,409)
+  assert.deepEqual(calls,[])
+  assert.equal((await speak(line)).audio.toString(),'mock')
+  assert.equal((await speak({...line,cacheOnly:false})).code,200)
+  assert.deepEqual(calls,[[1,'elevenlabs',true],[1,'elevenlabs',false]])
+  send.close()
+  assert.deepEqual((await open()()).settings,after.settings)
 })

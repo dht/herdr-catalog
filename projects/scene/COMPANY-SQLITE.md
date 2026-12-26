@@ -1,6 +1,6 @@
 # Clay Company storage
 
-The [Company service](server/company.mjs) owns one local SQLite connection through [Node’s built-in driver](https://nodejs.org/api/sqlite.html). Three.js, Godot and Unity share the same roster and timeline through the host page. Switching views never starts work.
+The [Company service](server/company.mjs) owns the exclusive runtime SQLite connection through [Node’s built-in driver](https://nodejs.org/api/sqlite.html). Three.js, Godot and Unity share the same roster and timeline through the host page. Switching views never starts work.
 
 ## How to keep this document current
 
@@ -20,6 +20,27 @@ The [Company service](server/company.mjs) owns one local SQLite connection throu
 
 **Direct connection for the service.** Use the existing API for renderers and clients. Only the service opens the database. An unrestricted SQL tool would allow an agent to bypass assignment rules or read another project’s answers. If another client needs [MCP tools](https://modelcontextprotocol.io/specification/latest/server/tools), expose project-scoped operations through the same service. Start with a roster summary and job status. Require authorization and the same confirmation flow before adding launch or stop tools. No SQLite MCP server is required or installed by this project.
 
+## Active Sites and the orchestrator
+
+For an explicit request such as “Start a new epic called Garden Studio, with survey, framing and inspection milestones”, run the following from Herdr Catalog. Check for a matching site before creation. These are examples, and the create and status commands write to the current checkout.
+
+```sh
+node scripts/sites.mjs list
+node scripts/sites.mjs create garden-studio "Garden Studio" "Survey" "Framing" "Inspection"
+node scripts/sites.mjs status garden-studio 1 active
+node scripts/sites.mjs list
+```
+
+The [CLI](../../scripts/sites.mjs) creates one site and up to twelve ordered milestones in one transaction. Omit milestones to start with **Define scope**. A milestone number starts at 1. Mark a milestone `done` only on verified completion. Other states are `open`, `active` and `blocked`. Creation never approves or starts a worker. The operator can drag a template to a site and confirm placement. Launching a job requires the separate dashboard flow.
+
+The [site store](server/sites.mjs) uses `private/company/sites.sqlite` so the orchestrator can create an epic while the runtime holds its exclusive lock. Keep both files together on backup and restore. Existing board entries still come from `herdr/data/state.json`. A new site projects to an epic, each milestone to an effort with one ticket. The creation date anchors the Gantt estimate. The shared read model merges these rows in memory, leaving the original JSON untouched. Slot order is append-only. Keep the existing project order and avoid reusing IDs across sources.
+
+Active Sites reads the roster and milestone counts from `/api/company`. The first three landmarks retain their geometry, and newer sites show one floor per milestone. Finished floors have glass and green lights. Amber means active and red means blocked. Counts summarize finished efforts, which require every underlying ticket to be done. Estimated dates alone never advance the structure. Roster replay hides current progress because past milestone states are not recorded.
+
+Gantt and both graphs poll the same-origin `GET /api/company/overview` with `x-clay-company: 1`. It returns the board, roster revision and explicitly placed or tasked agents. Unassigned roster seats, credentials, worker answers and command tokens are excluded. Visible panels refresh every five seconds, and the city also polls when no roster event was emitted. The native board, standalone samples and external sessions have separate data sources.
+
+The [settings guide](../../SETTINGS.md) covers the separate preferences database and JSON export. PA selection has its own revision. It never creates a job event. Run `pnpm company:schema` after changes to either the roster or site migrations to regenerate both structures below.
+
 ## Reading the records
 
 - **events** is the ordered timeline. Each revision captures a complete roster for fast playback. `at_ms` is Unix time in milliseconds. A worker has an ID, display name, team, role, zero-based project index and status, with optional library template ID, ticket and commit range. IDs are local to a roster. The most recent event restores assignments. Version 2 adds a time index. Older events stay on disk and the API selects a time window without a frame count limit.
@@ -31,7 +52,7 @@ The [Company service](server/company.mjs) owns one local SQLite connection throu
 
 The Company response includes `templates`, a list of ID and name pairs from the [validated catalog](../../shared/mods/clay-library/catalog.json). Restart the server after editing the catalog. A missing or invalid library disables new placements while the roster and stop command remain available.
 
-After the operator confirms a drop, send an `assign` command with the current revision and a fresh command UUID. The project index follows [company.json](company.json).
+After the operator confirms a drop, send an `assign` command with the current revision and a fresh command UUID. Project indexes begin with [company.json](company.json) and continue with the immutable site slots.
 
 ```json
 {
@@ -71,7 +92,7 @@ This version runs inside the development server. The browser can close while the
 The following SQL comes from a fresh in-memory database. It contains no live rows.
 
 <!-- begin schema -->
-### SQLite schema version 2
+### Company schema version 2
 
 ```sql
 CREATE TABLE events (
@@ -102,5 +123,18 @@ CREATE TABLE results (
 ) STRICT;
 CREATE UNIQUE INDEX active_worker ON jobs(worker) WHERE status IN ('working','stopping');
 CREATE INDEX events_by_time ON events(at_ms);
+```
+
+### Active Sites schema version 1
+
+```sql
+CREATE TABLE milestones (
+        site TEXT REFERENCES sites(id) NOT NULL, ordinal INTEGER NOT NULL,
+        title TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('open','active','blocked','done')),
+        PRIMARY KEY(site,ordinal)
+      ) STRICT;
+CREATE TABLE sites (
+        slot INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, title TEXT NOT NULL, created TEXT NOT NULL
+      ) STRICT;
 ```
 <!-- end schema -->

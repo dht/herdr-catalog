@@ -1,12 +1,12 @@
 # Clay scenes
 
-Open **Scenes** in Herdr WebKit for [Work graph and Spatial graph](http://127.0.0.1:5186/?view=scenes). The gallery also links to Agent studio and [Balance v1](src/versions/balance-v1/). Company opens by default. Gantt has a dedicated sidebar button.
+Open **Command Center** in Herdr WebKit. The icon group at the top right switches between Active Sites, Gantt, Work graph and Spatial graph. The separate [gallery](http://127.0.0.1:5186/?view=scenes) also links to Agent studio and [Balance v1](src/versions/balance-v1/).
 
 For standalone development with Node.js 22.13+ and pnpm 10, run `pnpm install --frozen-lockfile`, `pnpm prepare:clay` and `pnpm dev` in the catalog root. Open the printed local address in a WebGL 2 browser. Run `pnpm build` to typecheck and bundle.
 
-## Company
+## Active Sites
 
-The [Company view](http://127.0.0.1:5186/?view=company) opens a full-window Three.js scene with a small FPS counter. The [optional dashboard](http://127.0.0.1:5186/?view=company&controls=1) also provides roster controls, replay and the renderer selector.
+The [city](http://127.0.0.1:5186/?view=company) opens a full-window Three.js scene with a small FPS counter. The [optional dashboard](http://127.0.0.1:5186/?view=company&controls=1) also provides roster controls, replay and the renderer selector.
 
 | Renderer | What runs | Setup |
 | --- | --- | --- |
@@ -18,11 +18,11 @@ The local server reads exported players from each engine’s ignored `web/` dire
 
 ### Company announcements
 
-Use the speaker beside the FPS counter to turn on the facility PA for this visit. It plays one line immediately, then a different line every two to five minutes while Company is visible. The speaker button also stops playback. Each announcement has a short caption. A local English system voice reads the fixed lines when available. No microphone, remote voice service or project data is used.
+Use the speaker to enable announcements for this visit, or **PA demo** for a single preview. **Mac** and **ElevenLabs** update [Clay settings](../../SETTINGS.md). The [Relay Six guide](PA-VOICE.md) describes captions, the voice preset and the confirmation for generating a new clip. Scheduled playback only uses local or cached speech.
 
 ### Live control and replay
 
-Open **Company** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Drag a template by its name from **Agent Library** onto a project sign, platform or bot. Check the highlighted district and release to preview the assignment. Press Escape during the drag or cancel the confirmation to leave the roster unchanged. Confirming reserves one free seat and records the assignment in SQLite. It starts no agent process. Workflow and experiment templates are labels only. The native drag gesture requires the Herdr WebKit Company tab.
+Open **Command Center** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Drag a template by its name from **Agent Library** onto a project sign, platform or bot. Check the highlighted district and release to preview the assignment. Press Escape during the drag or cancel the confirmation to leave the roster unchanged. Confirming reserves one free seat and records the assignment in SQLite. It starts no agent process. Workflow and experiment templates are labels only. The native drag gesture requires the Herdr WebKit Company tab.
 
 Open the [dashboard](http://127.0.0.1:5186/?view=company&controls=1) for the following controls.
 
@@ -42,7 +42,7 @@ The [Inbox and OpenUI demo](src/archive/README.md) remain available as source an
 
 ## Gantt
 
-Choose **Gantt** in the Herdr WebKit sidebar for the [full timeline](http://127.0.0.1:5186/?view=gantt). Pan horizontally or use the week arrows to continue past scheduled work into future and previous years. Use **Today** or the date field to jump directly. **Fit** returns to the schedule.
+Choose **Gantt** in Command Center for the [full timeline](http://127.0.0.1:5186/?view=gantt). Pan horizontally or use the week arrows to continue past scheduled work into future and previous years. Use **Today** or the date field to jump directly. **Fit** returns to the schedule.
 
 Fold epics and efforts, filter for unfinished or blocked work, and select a ticket for its details. The first entry for a ticket in `state.history` anchors its estimated schedule. Each phase takes one calendar day in this estimate. Tickets without a recorded date stay unscheduled. Statuses reflect the current records.
 

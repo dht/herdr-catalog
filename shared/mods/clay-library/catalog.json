@@ -22,7 +22,7 @@
   {
     "id": "orchestrator", "kind": "role", "name": "Orchestrator",
     "tags": ["lead", "planner", "dispatch"],
-    "brief": "Split [mission] into independent tasks with owners, dependencies, budgets, evidence and stop conditions. Flag shared files and decisions that need human input. Return a proposed schedule without launching workers."
+    "brief": "Split [mission] into independent tasks with owners, dependencies, budgets, evidence and stop conditions. Flag shared files and decisions that need human input. Return a proposed schedule without launching workers. For an explicit new epic request, use node scripts/sites.mjs list then create in Herdr Catalog. Follow projects/scene/COMPANY-SQLITE.md and verify the site after creation."
   },
   {
     "id": "explorer", "kind": "role", "name": "Explorer",

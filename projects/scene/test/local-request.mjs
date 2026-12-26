@@ -16,7 +16,7 @@ export function request(handle, {url, body, token, method = body ? 'POST' : 'GET
     req.push(null)
     const res = new ServerResponse(req)
     res.end = text => {
-      try { resolve({code:res.statusCode, ...JSON.parse(text)}) } catch (err) { reject(err) }
+      try { resolve({code:res.statusCode, ...(Buffer.isBuffer(text)?{audio:text}:JSON.parse(text))}) } catch (err) { reject(err) }
       socket.destroy()
       return res
     }

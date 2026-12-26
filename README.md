@@ -10,6 +10,10 @@ Edit Clay’s layouts, themes, shortcuts, mods and WebKit integration here. Scra
 | Tab tools and desktop build | [Markdown, Web, WebKit, Godot and Unity](projects/herdr-tabs/README.md) |
 | Scene versions | [Gallery, Balance v1 and three Company renderers](projects/scene/README.md) |
 
+## Run Clay
+
+Use **Command Center** for [Active Sites, Gantt and the graphs](projects/scene/README.md). To create an epic through the orchestrator, use the [site commands and milestone guide](projects/scene/COMPANY-SQLITE.md#active-sites-and-the-orchestrator). Run `pnpm settings dump` to inspect [PA voice and workspace provider settings](SETTINGS.md) in a private JSON snapshot.
+
 ## WebKit desktop build
 
 On macOS, run `projects/herdr-tabs/native/build.sh` once in a fresh checkout. It creates the ignored `herdr-app-webkit/` directory at the pinned upstream revision, applies [the desktop patch](projects/herdr-tabs/native/host.patch), and builds the native host. Install the Catalog mods separately with the [profile installer](projects/herdr-tabs/native/clay.py). For an existing WebKit profile run `python3 -B projects/herdr-tabs/native/clay.py --panes-only` before the first launch after upgrading. Make changes in the catalog and keep the build directory local. Use `./herdr-app-webkit/run-webkit` to launch that build with its isolated profile. Use `./herdr-app-webkit/run-webkit --version` to check it without opening a window. See the [build guide](projects/herdr-tabs/README.md) for tool requirements and packaging.
