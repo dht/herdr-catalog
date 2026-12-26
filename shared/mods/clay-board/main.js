@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, appHome, checking, props, readTextFile, run, shared, terminals, theme, window, writeTextFile } from "herdr";
+import { agents, appHome, checking, exec, props, readTextFile, run, shared, terminals, theme, window, writeTextFile } from "herdr";
 import { gantt } from "./gantt.js";
 import { Details } from "./details.js";
 import { Inbox } from "./inbox.js";
@@ -26,7 +26,7 @@ function mark(t, status) {
 
 /** @param {Palette} t @param {string} name @param {string} path */
 function launch(t, name, path) {
-  return button(t, "view-" + name, name + " ↗", "Open " + name + " in the browser · requires pnpm dev")
+  return button(t, "view-" + name, name + " ↗", "Open " + name + " in the browser · requires the Scenes server")
     .on_click((_e, cx) => cx.open_url("http://localhost:5173/" + path));
 }
 
@@ -38,14 +38,44 @@ function chevron(t, open) {
       .size(14).text_color(t.muted));
 }
 
+/** @type {Record<string, [string, string, string]>} */
+const serverStates = {
+  checking: ["…", "Checking Scenes server", ""],
+  stopped: ["Start", "Start Scenes server on localhost:5173", "start"],
+  running: ["Stop", "Stop Scenes server · clears Orbit results and disconnects browser views", "stop"],
+  starting: ["Starting…", "Starting Scenes server", ""],
+  stopping: ["Stopping…", "Stopping Scenes server", ""],
+  busy: ["In use", "Scenes is running · finish active Orbit jobs before stopping", ""],
+  occupied: ["Port busy", "Another server is using localhost:5173", ""],
+  error: ["Retry", "Check Scenes server again · run pnpm dev in Scratchpad for diagnostics", "status"],
+};
+
+/** @param {Palette} t @param {ClayBoard} board */
+function serverButton(t, board) {
+  const [label, tip, action] = serverStates[board.sceneState];
+  const color = board.sceneState === "error" || board.sceneState === "occupied" ? t.blocked
+    : board.sceneState === "running" || board.sceneState === "busy" ? t.done : t.accent;
+  const control = h_flex().id("scene-server").role("button").accessibility_label(tip).tooltip(tip)
+    .h(26).px(8).rounded(6).items_center().bg(t.surface).text_color(color).font_medium().child(label);
+  if (action) control.cursor_pointer().hover(s => s.bg(t.hover))
+    .on_click((_e, cx) => board.scenes(action, cx));
+  return control;
+}
+
 /** @param {Palette} t @param {ClayBoard} board */
 function actions(t, board) {
-  const row = h_flex().size_full().items_center().gap(1).px(6).pt(10).text_size(11.5);
-  row.child(launch(t, "Scenes", "?view=scenes").px(4).flex_1())
+  const row = h_flex().size_full().items_center().justify_center().gap(1).px(6).pt(10).text_size(11.5);
+  if (props()?.nativePreview) {
+    row.child(button(t, "scene-tab", "Tab", "Open Scenes in a Herdr tab · starts the local server if needed")
+      .bg(t.surface).text_color(t.accent).on_click((_e, cx) => board.scenes("start", cx, true)));
+  }
+  row.child(launch(t, "Scenes", "?view=scenes"))
     .child(h_flex().id("scene-list").role("button").accessibility_label("Show or hide scene shortcuts")
       .tooltip("Show or hide scene shortcuts").cursor_pointer().size(28).flex_none().rounded(6)
       .items_center().justify_center().hover(s => s.bg(t.hover)).child(chevron(t, board.showScenes))
-      .on_click((_e, cx) => { board.showScenes = !board.showScenes; cx.notify(); }));
+      .on_click((_e, cx) => { board.showScenes = !board.showScenes; cx.notify(); }))
+    .child(serverButton(t, board))
+    .child(launch(t, "OpenUI", "?view=openui").ml(6));
   return row;
 }
 
@@ -54,6 +84,8 @@ export default class ClayBoard extends View {
   /** @type {Details | null} */
   activity = null;
   showScenes = false;
+  sceneState = "checking";
+  sceneRequest = 0;
   timeline = { folded: new Set(), selection: "", filter: "all" };
   /** @type {Board | null} */
   board = null;
@@ -70,14 +102,46 @@ export default class ClayBoard extends View {
     const part = props()?.part;
     if (checking()) return;
     if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
-    if (part === "sidebar") cx.timer.every(400, tick => {
-      const key = shared("clay.agent.preview");
-      if (!key) this.activity = null;
-      else if (window()?.visible !== false) (this.activity ??= new Details()).poll(String(key), tick);
-    });
+    if (part === "sidebar") {
+      this.scenes("status", cx);
+      cx.timer.every(5000, tick => {
+        if (window()?.visible !== false && !shared("clay.agent.preview")) this.scenes("status", tick);
+      });
+      cx.timer.every(400, tick => {
+        const key = shared("clay.agent.preview");
+        if (!key) this.activity = null;
+        else if (window()?.visible !== false) (this.activity ??= new Details()).poll(String(key), tick);
+      });
+    }
     this.reload(cx);
     cx.timer.every(2000, tick => {
       if (window()?.visible !== false) this.reload(tick);
+    });
+  }
+
+  /** @param {string} action @param {Async} cx */
+  scenes(action, cx, openTab = false) {
+    if (checking() || this.sceneState === "starting" || this.sceneState === "stopping") return;
+    const id = ++this.sceneRequest;
+    if (action !== "status") {
+      this.sceneState = action === "start" ? "starting" : "stopping";
+      cx.notify();
+    }
+    cx.spawn(async ctx => {
+      let next = "error";
+      try {
+        const script = appHome() + "/clay-data/scenes.py";
+        const result = await exec("/usr/bin/python3", ["-I", "-B", script, action], { timeout: action === "status" ? 3000 : 10000 });
+        const state = result.stdout.trim();
+        if (result.code === 0 && ["running", "stopped", "busy", "occupied"].includes(state)) next = state;
+      } catch { /* Keep command output and paths out of the sidebar. */ }
+      if (id !== this.sceneRequest) return;
+      if (openTab && (next === "running" || next === "busy")) {
+        run("tab.new", { name: "Scenes", mod: "local-scenes" });
+      }
+      if (this.sceneState === next) return;
+      this.sceneState = next;
+      ctx.notify();
     });
   }
 
@@ -244,17 +308,6 @@ export default class ClayBoard extends View {
       .text_color(t.foreground).text_size(sidebar ? 12.5 : 14);
     if (sidebar) {
       root.child(div().h(46).flex_none().child(actions(t, this)));
-      root.child(v_flex().h(72).flex_none().px(12).justify_center()
-        .child(h_flex().id("try-openui").role("button").accessibility_label("Try OpenUI in your browser")
-          .tooltip("Explore example decisions and interactive charts in your browser")
-          .w_full().h(60).flex_none().cursor_pointer().items_center().px(12).gap(9).rounded(11)
-          .bg(t.surface).text_color(t.foreground).hover(s => s.bg(t.hover))
-          .child(div().flex_none().text_size(22).line_height("26px").child("🎨"))
-          .child(v_flex().flex_1().min_w(0).gap(1)
-            .child(div().font_semibold().text_size(17).line_height("21px").truncate().child("Try OpenUI"))
-            .child(div().text_size(11.5).line_height("16px").text_color(t.muted).truncate().child("Explore sample decisions")))
-          .child(div().flex_none().text_size(17).text_color(t.muted).child("↗"))
-          .on_click((_e, cx) => cx.open_url("http://localhost:5173/?view=openui"))));
       if (this.showScenes) {
         root.child(v_flex().px(12).gap(2).flex_none().text_size(12)
           .child(h_flex().child(launch(t, "Agent Studio", "?view=studio").flex_1()))

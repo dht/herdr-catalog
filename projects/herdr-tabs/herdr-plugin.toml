@@ -1,0 +1,17 @@
+id = "local.interface-tabs"
+name = "Markdown and Web"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+platforms = ["macos", "linux"]
+
+[[panes]]
+id = "markdown"
+title = "Markdown"
+placement = "tab"
+command = ["node", "markdown.mjs"]
+
+[[panes]]
+id = "web"
+title = "Web"
+placement = "tab"
+command = ["node", "web.mjs"]

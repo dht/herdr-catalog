@@ -1,0 +1,14 @@
+{
+  "name": "herdr-tabs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "web": "node web.mjs",
+    "markdown": "node markdown.mjs",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.55.0",
+    "sharp": "^0.34.3"
+  }
+}

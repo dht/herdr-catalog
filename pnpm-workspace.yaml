@@ -1,3 +1,4 @@
 packages:
   - 'projects/scene'
   - 'packages/*'
+  - 'projects/herdr-tabs'

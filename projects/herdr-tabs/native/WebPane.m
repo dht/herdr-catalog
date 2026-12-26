@@ -1,0 +1,362 @@
+// Local macOS preview. No script messages, file URLs, persistent profile or
+// automatic URLs from saved or remotely supplied pane props.
+#import <AppKit/AppKit.h>
+#import <WebKit/WebKit.h>
+#import <objc/runtime.h>
+
+static BOOL localPage(NSURL *url) {
+    NSString *host = url.host.lowercaseString;
+    return [@[@"http", @"https"] containsObject:url.scheme.lowercaseString ?: @""] &&
+           [@[@"localhost", @"127.0.0.1", @"::1", @"[::1]"] containsObject:host ?: @""] &&
+           !url.user && !url.password && (!url.port || (url.port.integerValue > 0 && url.port.integerValue <= 65535));
+}
+
+enum { WebPane, GodotPane, UnityPane, ScenesPane };
+
+static NSString *fpsLabel(NSNumber *sample) {
+    if (![sample isKindOfClass:NSNumber.class] || !isfinite(sample.doubleValue)) return @"— FPS";
+    double fps = sample.doubleValue;
+    // A negative sample encodes -(browser FPS + 1), including zero.
+    return fps < 0 ? [NSString stringWithFormat:@"Web %.0f FPS", -fps-1]
+                   : [NSString stringWithFormat:@"Render %.0f FPS", fps];
+}
+
+@interface HerdrWebPane : NSView <WKNavigationDelegate, WKUIDelegate, NSOpenSavePanelDelegate>
+@property(strong) WKWebView *page;
+@property(strong) NSTextField *address;
+@property(strong) NSTextField *notice;
+@property(copy) NSString *origin;
+@property(strong) NSTask *game;
+@property(strong) NSFileHandle *control;
+@property(strong) NSURL *project;
+@property(strong) NSButton *rebuild, *restart, *stop;
+@property BOOL gamePane, unity;
+@property(strong) NSTextField *fps;
+@property(strong) NSTimer *meter;
+@property BOOL sampling;
+@end
+
+static NSString *pageOrigin(NSURL *url) {
+    return [NSString stringWithFormat:@"%@://%@:%@",url.scheme.lowercaseString,url.host.lowercaseString,
+            url.port ?: ([url.scheme.lowercaseString isEqual:@"https"] ? @443 : @80)];
+}
+
+@implementation HerdrWebPane
+- (instancetype)initWithFrame:(NSRect)frame kind:(unsigned char)kind {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    _gamePane = kind == GodotPane || kind == UnityPane;
+    _unity = kind == UnityPane;
+    WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+    config.websiteDataStore = WKWebsiteDataStore.nonPersistentDataStore;
+    config.preferences.javaScriptCanOpenWindowsAutomatically = NO;
+    _page = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+    _page.navigationDelegate = self;
+    _page.UIDelegate = self;
+    _address = [NSTextField textFieldWithString:@"http://localhost:5173/"];
+    _address.target = self;
+    _address.action = @selector(loadAddress:);
+    _address.bezelStyle = NSTextFieldRoundedBezel;
+    [_address setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    _notice = [NSTextField labelWithString:@"Enter a local HTTP or HTTPS address and press Return."];
+    _notice.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSStackView *bar = [NSStackView stackViewWithViews:@[
+        [NSButton buttonWithTitle:@"Back" target:self action:@selector(back:)],
+        [NSButton buttonWithTitle:@"Forward" target:self action:@selector(forward:)],
+        _address, [NSButton buttonWithTitle:@"Load" target:self action:@selector(loadAddress:)],
+        [NSButton buttonWithTitle:@"Reload" target:self action:@selector(reload:)]]];
+    if (_gamePane) {
+        _notice.stringValue = _unity ? @"Choose index.html from a trusted Unity WebGL build." : @"Open a trusted project.godot file to play a temporary Web export.";
+        _rebuild = [NSButton buttonWithTitle:(_unity ? @"Play Again" : @"Rebuild & Play") target:self action:@selector(play:)];
+        _restart = [NSButton buttonWithTitle:@"Restart" target:self action:@selector(reload:)];
+        _stop = [NSButton buttonWithTitle:@"Stop" target:self action:@selector(stopGame:)];
+        _rebuild.enabled = _restart.enabled = _stop.enabled = NO;
+        bar = [NSStackView stackViewWithViews:@[
+            [NSButton buttonWithTitle:(_unity ? @"Open Build…" : @"Open Project…") target:self action:@selector(chooseProject:)],
+            _rebuild, _restart, _stop, [NSView new]]];
+        bar.spacing = 4;
+        for (NSView *button in bar.arrangedSubviews) {
+            if ([button isKindOfClass:NSButton.class]) [(NSButton *)button setControlSize:NSControlSizeSmall];
+        }
+    }
+    _fps = [NSTextField labelWithString:@"— FPS"];
+    _fps.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
+    _fps.toolTip = @"Render measures scene or game frames. Web measures browser animation callbacks.";
+    [_fps setContentCompressionResistancePriority:NSLayoutPriorityRequired forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [_notice setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+    for (NSView *view in @[bar,_page,_notice,_fps]) {
+        view.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:view];
+    }
+    [NSLayoutConstraint activateConstraints:@[
+        [bar.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:8],
+        [bar.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-8],
+        [bar.topAnchor constraintEqualToAnchor:self.topAnchor constant:6],
+        [_notice.leadingAnchor constraintEqualToAnchor:bar.leadingAnchor],
+        [_fps.trailingAnchor constraintEqualToAnchor:bar.trailingAnchor],
+        [_fps.centerYAnchor constraintEqualToAnchor:_notice.centerYAnchor],
+        [_notice.trailingAnchor constraintEqualToAnchor:_fps.leadingAnchor constant:-8],
+        [_notice.topAnchor constraintEqualToAnchor:bar.bottomAnchor constant:4],
+        [_page.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_page.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [_page.topAnchor constraintEqualToAnchor:_notice.bottomAnchor constant:4],
+        [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
+    ]];
+    if (!_gamePane) [self prepareGallery:kind == ScenesPane];
+    return self;
+}
+
+// A restored tab has no browser history. Only auto-load a gallery identified
+// by Clay's own control socket. A generic WebKit tab never starts a server.
+- (void)prepareGallery:(BOOL)start {
+    NSString *home = NSProcessInfo.processInfo.environment[@"HERDR_APP_HOME"];
+    NSString *helper = [home stringByAppendingPathComponent:@"clay-data/scenes.py"];
+    if (!home.length || ![NSFileManager.defaultManager isReadableFileAtPath:helper]) {
+        if (start) self.notice.stringValue = @"Install Clay in the WebKit profile to use Scenes.";
+        return;
+    }
+    if (start) self.notice.stringValue = @"Starting Scenes…";
+    NSString *initial = self.address.stringValue;
+    __weak HerdrWebPane *weakPane = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSTask *task = [NSTask new];
+        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
+        task.arguments = @[@"-I", @"-B", helper, start ? @"start" : @"status"];
+        NSPipe *pipe = [NSPipe pipe];
+        task.standardOutput = pipe;
+        task.standardError = NSFileHandle.fileHandleWithNullDevice;
+        NSString *state = nil;
+        if ([task launchAndReturnError:nil]) {
+            NSData *output = pipe.fileHandleForReading.readDataToEndOfFile;
+            [task waitUntilExit];
+            if (task.terminationStatus == 0)
+                state = [[NSString alloc] initWithData:output encoding:NSUTF8StringEncoding];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HerdrWebPane *pane = weakPane;
+            if (!pane || pane.origin || pane.address.currentEditor ||
+                ![pane.address.stringValue isEqual:initial]) return;
+            if ([state isEqual:@"running\n"] || [state isEqual:@"busy\n"]) {
+                pane.address.stringValue = @"http://localhost:5173/?view=scenes";
+                [pane loadAddress:nil];
+            } else if (start) {
+                pane.notice.stringValue = [state isEqual:@"occupied\n"] ?
+                    @"Port 5173 is occupied. Scenes did not open." : @"Scenes failed to start. Check the Clay sidebar.";
+            }
+        });
+    });
+}
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self.meter invalidate];
+    self.meter = nil;
+    self.fps.stringValue = @"— FPS";
+    if (!self.window) return;
+    __weak HerdrWebPane *weakPane = self;
+    self.meter = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+        HerdrWebPane *pane = weakPane;
+        if (!pane) { [timer invalidate]; return; }
+        if (!pane.origin || pane.sampling || pane.page.loading ||
+            !(pane.window.occlusionState & NSWindowOcclusionStateVisible)) return;
+        pane.sampling = YES;
+        // Only a bounded number is read. No native handler is exposed to page scripts.
+        // Stop the fallback frame loop automatically when polling stops.
+        [pane.page evaluateJavaScript:
+            @"(()=>{const game=window.__herdrGameFPS;"
+             "if(Number.isFinite(game)&&game>=0&&game<=10000)return game;"
+             "const now=performance.now();let m=window.__herdrWebMeter;"
+             "if(!m||now-m.last>2000){m=window.__herdrWebMeter={last:now,n:0};"
+             "requestAnimationFrame(function tick(t){if(m!==window.__herdrWebMeter||t-m.last>2000)return;"
+             "m.n++;requestAnimationFrame(tick)});return null;}"
+             "const rate=m.n*1000/(now-m.last);m.last=now;m.n=0;return -1-rate})()"
+            completionHandler:^(id result, NSError *error) {
+                HerdrWebPane *owner = weakPane;
+                owner.sampling = NO;
+                if (owner.meter == timer && owner.origin) owner.fps.stringValue = fpsLabel(result);
+            }];
+    }];
+}
+- (void)chooseProject:(id)sender {
+    NSOpenPanel *picker = [NSOpenPanel openPanel];
+    picker.prompt = @"Play";
+    picker.message = self.unity ? @"Choose index.html in a trusted Unity WebGL export." : @"Choose project.godot from a trusted local project. Exporting can run project code.";
+    picker.canChooseDirectories = NO;
+    picker.allowsMultipleSelection = NO;
+    picker.delegate = self;
+    picker.directoryURL = self.project.URLByDeletingLastPathComponent;
+    [picker beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        if (result != NSModalResponseOK || ![picker.URL.lastPathComponent isEqual:(self.unity ? @"index.html" : @"project.godot")]) return;
+        self.project = picker.URL;
+        self.rebuild.enabled = YES;
+        [self play:nil];
+    }];
+}
+- (BOOL)panel:(id)sender shouldEnableURL:(NSURL *)url {
+    return url.hasDirectoryPath || [url.lastPathComponent isEqual:(self.unity ? @"index.html" : @"project.godot")];
+}
+- (void)stopGame:(id)sender {
+    [self.control closeFile];
+    self.control = nil;
+    self.game = nil;
+    self.stop.enabled = NO;
+    self.restart.enabled = NO;
+    self.origin = nil;
+    self.fps.stringValue = @"— FPS";
+    self.address.stringValue = @"";
+    [self.page stopLoading];
+    [self.page loadHTMLString:@"" baseURL:nil];
+    self.notice.stringValue = @"Stopped. Choose a build or play again.";
+}
+- (void)dealloc {
+    [_meter invalidate];
+    [_control closeFile];
+}
+- (void)play:(id)sender {
+    if (!self.project) return;
+    [self stopGame:nil];
+    self.notice.stringValue = [NSString stringWithFormat:(self.unity ? @"Serving %@…" : @"Exporting %@…"),self.project.URLByDeletingLastPathComponent.lastPathComponent];
+    NSString *folder = NSProcessInfo.processInfo.arguments.firstObject.stringByDeletingLastPathComponent;
+    NSString *helper = [folder stringByAppendingPathComponent:(self.unity ? @"unity.py" : @"godot.py")];
+    NSTask *task = [NSTask new];
+    task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
+    task.arguments = @[@"-I",@"-B",helper,self.project.path];
+    task.currentDirectoryURL = [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
+    NSPipe *input = [NSPipe pipe], *output = [NSPipe pipe];
+    task.standardInput = input;
+    task.standardOutput = output;
+    task.standardError = [NSFileHandle fileHandleWithNullDevice];
+    NSError *error = nil;
+    if (![task launchAndReturnError:&error]) {
+        self.notice.stringValue = error.localizedDescription;
+        return;
+    }
+    self.game = task;
+    self.control = input.fileHandleForWriting;
+    self.stop.enabled = YES;
+    __weak HerdrWebPane *weakPane = self;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        // Helper emits a single short line, then lives until the pane closes its pipe.
+        NSData *data = output.fileHandleForReading.availableData;
+        NSString *line = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+                          stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HerdrWebPane *pane = weakPane;
+            if (pane.game != task) return;
+            if (![line hasPrefix:@"http://127.0.0.1:"] || !localPage([NSURL URLWithString:line])) {
+                [pane stopGame:nil];
+                pane.notice.stringValue = line.length ? line : @"Could not launch the game helper. Check Python 3.";
+                pane.notice.toolTip = pane.notice.stringValue;
+                return;
+            }
+            pane.address.stringValue = line;
+            pane.restart.enabled = YES;
+            [pane loadAddress:nil];
+        });
+    });
+}
+- (void)back:(id)sender { [self.page goBack]; }
+- (void)forward:(id)sender { [self.page goForward]; }
+- (void)reload:(id)sender { [self loadAddress:sender]; }
+- (void)loadAddress:(id)sender {
+    NSString *s = [self.address.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (![s containsString:@"://"]) s = [@"http://" stringByAppendingString:s];
+    NSURL *url = [NSURL URLWithString:s];
+    if (!localPage(url)) {
+        self.notice.stringValue = @"Use localhost or a loopback IP with no credentials.";
+        return;
+    }
+    self.fps.stringValue = @"— FPS";
+    self.origin = pageOrigin(url);
+    self.notice.stringValue = @"Loading…";
+    [self.page loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15]];
+}
+- (void)webView:(WKWebView *)view decidePolicyForNavigationAction:(WKNavigationAction *)a
+    decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
+    NSURL *url = a.request.URL;
+    if (self.gamePane && !self.origin && [url.absoluteString isEqual:@"about:blank"]) {
+        reply(WKNavigationActionPolicyAllow);
+        return;
+    }
+    BOOL allow = a.targetFrame && !a.shouldPerformDownload && localPage(url) && [self.origin isEqual:pageOrigin(url)];
+    if (!allow) self.notice.stringValue = @"Navigation blocked. Enter the new local address in the bar.";
+    reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+- (void)webView:(WKWebView *)view decidePolicyForNavigationResponse:(WKNavigationResponse *)r
+    decisionHandler:(void (^)(WKNavigationResponsePolicy))reply {
+    NSURL *url = r.response.URL;
+    if (self.gamePane && !self.origin && [url.absoluteString isEqual:@"about:blank"]) {
+        reply(WKNavigationResponsePolicyAllow);
+        return;
+    }
+    BOOL allow = r.canShowMIMEType && localPage(url) && [self.origin isEqual:pageOrigin(url)];
+    reply(allow ? WKNavigationResponsePolicyAllow : WKNavigationResponsePolicyCancel);
+}
+- (void)webView:(WKWebView *)view requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin
+    initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(void (^)(WKPermissionDecision))reply {
+    reply(WKPermissionDecisionDeny);
+}
+- (void)webView:(WKWebView *)view didFinishNavigation:(WKNavigation *)navigation {
+    if (self.gamePane) {
+        if (!self.origin || ![pageOrigin(view.URL) isEqual:self.origin]) return;
+        self.notice.stringValue = view.title ?: self.project.URLByDeletingLastPathComponent.lastPathComponent;
+        if (self.superview) [self.window makeFirstResponder:view];
+        return;
+    }
+    self.address.stringValue = view.URL.absoluteString ?: @"";
+    self.notice.stringValue = view.title ?: @"Local preview";
+}
+- (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) self.notice.stringValue = error.localizedDescription;
+}
+- (void)webView:(WKWebView *)view didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    [self webView:view didFailProvisionalNavigation:navigation withError:error];
+}
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
+    self.notice.stringValue = @"Page stopped. Click Reload to try again.";
+}
+- (void)detach {
+    if (!self.superview) return;
+    NSResponder *first = self.window.firstResponder;
+    if (([first isKindOfClass:NSView.class] && [(NSView *)first isDescendantOf:self]) ||
+        (first && first == self.address.currentEditor)) [self.window makeFirstResponder:self.superview];
+    [self removeFromSuperview];
+    [self.page pauseAllMediaPlaybackWithCompletionHandler:nil];
+}
+@end
+
+// The GPUI window owns these views. Each tab retains its own browsing history.
+static char panesKey;
+void herdr_web_sync(void *parent, const char *current, const char *const *ids, size_t count) {
+    NSView *root = (__bridge NSView *)parent;
+    NSMutableDictionary *panes = objc_getAssociatedObject(root,&panesKey);
+    if (!panes.count) return;
+    NSString *shown = current ? @(current) : nil;
+    for (NSString *key in panes.allKeys) {
+        if ([key isEqual:shown]) continue;
+        HerdrWebPane *pane = panes[key];
+        [pane detach];
+        BOOL found = NO;
+        for (size_t i = 0; i < count; i++) if (!strcmp(key.UTF8String,ids[i])) { found = YES; break; }
+        if (!found) {
+            if (pane.gamePane) [pane stopGame:nil];
+            [pane.page stopLoading];
+            [panes removeObjectForKey:key];
+        }
+    }
+}
+
+void herdr_web_place(void *parent, const char *identifier, double x, double y, double w, double h, unsigned char kind) {
+    NSView *root = (__bridge NSView *)parent;
+    NSMutableDictionary *panes = objc_getAssociatedObject(root,&panesKey);
+    if (!panes) {
+        panes = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(root,&panesKey,panes,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSString *key = @(identifier);
+    NSRect frame = NSMakeRect(x, root.isFlipped ? y : NSHeight(root.bounds)-y-h, w,h);
+    frame = NSIntersectionRect(frame,root.bounds);
+    if (frame.size.width < 350 || frame.size.height < 100) { [panes[key] detach]; return; }
+    HerdrWebPane *pane = panes[key];
+    if (!pane) panes[key] = pane = [[HerdrWebPane alloc] initWithFrame:frame kind:kind];
+    if (!NSEqualRects(pane.frame,frame)) pane.frame = frame;
+    if (!pane.superview) [root addSubview:pane];
+}

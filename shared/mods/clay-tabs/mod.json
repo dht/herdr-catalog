@@ -1,1 +1,8 @@
-{ "place": "none", "title": "Clay tabs" }
+{
+  "place": "none",
+  "title": "Clay tabs",
+  "palette": [
+    { "title": "New Markdown tab", "command": "tab.new", "args": { "mod": "clay-tabs", "name": "Markdown", "props": { "reader": "markdown" } }, "words": "file preview split" },
+    { "title": "New Web tab", "command": "clay-tabs.web", "words": "browser chrome localhost html" }
+  ]
+}

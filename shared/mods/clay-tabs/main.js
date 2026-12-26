@@ -1,7 +1,8 @@
 // Adapted from Herdr 0.1.21 sheet-tabs. Clay can hide panel buttons without changing shared preferences.
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
+import { Markdown } from "./markdown.js";
+import { appHome, nextCommand, notify, spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 
@@ -83,14 +84,35 @@ function savedPanels() {
   return {};
 }
 
+function openWeb() {
+  if (spaces().find(s => s.active)?.machine) {
+    notify({ title: "Use a local space for Web tabs" });
+    return;
+  }
+  if (props()?.nativePreview) {
+    run("tab.new", { name: "WebKit", mod: "local-webkit" });
+    return;
+  }
+  run("tab.new", { name: "Web", argv: ["/bin/sh", appHome() + "/mods/clay-tabs/web.sh"] });
+}
+
 export default class Tabs extends View {
+  async close() { this.markdown?.close(); }
+
   init(_props, cx) {
+    if (props()?.reader === "markdown") {
+      this.markdown = new Markdown();
+      return;
+    }
     // Opened as the popup listing tabs scrolled out of view.
     if (props()?.hidden) {
       this.menu = { ids: props().hidden, at: 0, focus: cx.focus_handle(), scroll: ScrollHandle.new() };
       this.menu.focus.focus();
       return;
     }
+    if (!checking()) cx.spawn(async () => {
+      for (;;) if (await nextCommand() === "web") openWeb();
+    });
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
@@ -267,6 +289,7 @@ export default class Tabs extends View {
   }
 
   render(cx) {
+    if (this.markdown) return this.markdown.render();
     const t = /** @type {Record<string, `#${string}`>} */ (theme());
     if (this.menu) return this.renderMenu(t);
     const space = spaces().find(p => p.active);
@@ -307,7 +330,8 @@ export default class Tabs extends View {
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const tabWidth = tabRoom - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    const showReaders = tabRoom >= 240 + panelWidths;
+    const tabWidth = tabRoom - (showReaders ? 56 : 0) - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -423,6 +447,10 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+        .when(showReaders, el => el
+          .child(button("tab-markdown", svg("mods/workspace-chrome/file-text.svg").size(16), "New Markdown tab", () =>
+            run("tab.new", { name: "Markdown", mod: "clay-tabs", props: { reader: "markdown" } })))
+          .child(button("tab-web", svg("mods/workspace-chrome/monitor.svg").size(16), "New Web tab", openWeb)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()

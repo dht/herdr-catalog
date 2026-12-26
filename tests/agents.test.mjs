@@ -69,13 +69,15 @@ test('explicit labels override generic titles without including arguments', () =
   assert.ok(!JSON.stringify(selected).includes('do not display'))
 })
 
-test('Clay places the focus card between the tree and usage', () => {
+test('Clay places Mac free space between the focus card and Codex credits', () => {
   const layout = JSON.parse(readFileSync(new URL('../layouts/clay/layout.json', import.meta.url)))
   const left = layout.children.find(item => item.id === 'sidebar').children
   const usage = left.findIndex(item => item.id === 'codex-usage')
-  assert.deepEqual(left.slice(usage - 2, usage).map(item => item.content), [
+  assert.deepEqual(left.slice(usage - 3, usage + 1).map(item => item.content), [
     { mod: 'clay-agents', props: { part: 'tree' } },
-    { mod: 'clay-agents', props: { part: 'focus' } }
+    { mod: 'clay-agents', props: { part: 'focus' } },
+    { mod: 'clay-usage', props: { part: 'disk' } },
+    { mod: 'clay-usage' }
   ])
 })
 

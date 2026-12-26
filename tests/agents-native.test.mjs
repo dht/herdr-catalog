@@ -140,6 +140,7 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   let status = 'working'
   Object.assign(host, {props: () => ({part:'sidebar'}), Inbox:class {}, appHome: () => '/test', window:()=>({}),
     readTextFile:async () => '', exec: async (bin, args) => {
+      if (args[2] === '/test/clay-data/scenes.py') return {code: 0, stdout: 'stopped'}
       requests.push([bin, ...args])
       const task = args[2].endsWith('job-9')
       return {code: 0, stdout: JSON.stringify({kind: task ? 'task' : 'agent', created: +args[3], status,
@@ -182,7 +183,7 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   assert.match(text(), /Background process.*Command 9/)
   assert.doesNotMatch(text(), /Gantt views/)
   render().find(n => n.bindings?.id?.[0] === 'close-activity').bindings.on_click[0]()
-  assert.match(text(), /Try OpenUI/)
+  assert.match(text(), /Scenes ↗/)
   assert.equal(find('focus', 'preview-parent'), undefined)
   assert.deepEqual(commands, [['layout.show', {id:'clay-right'}], ['pane.focus', {terminal:'t1'}]])
 })
@@ -205,4 +206,45 @@ test('completed filter keeps parent tabs, active descendants, idle children and 
   state.set('clay.showCompleted', true)
   assert.ok(find('tree','entry-codex:t1:a'))
   assert.ok(find('focus','dot-codex:t1:a'))
+})
+
+test('Mac free space adapts to sidebar width and refreshes independently of credits', async () => {
+  const source = readFileSync(new URL('../shared/mods/clay-usage/main.js', import.meta.url), 'utf8')
+    .replace(/^import .*$/gm, '').replace('export default class', 'return class')
+  let width = 536, pending, tick, result = {free: 80e9, total: 250e9}
+  const readers = []
+  const host = {
+    View: class {}, div: element, v_flex: element, h_flex: element,
+    props: () => ({part: 'disk'}), checking: () => false, appHome: () => '/test', window: () => ({}),
+    layout: () => ({children: [{id: 'sidebar', size: {px: width}}]}),
+    theme: () => ({done: 'green', blocked: 'amber'}),
+    exec: async (_, [path]) => {
+      readers.push(path)
+      return {code: result ? 0 : 1, stdout: JSON.stringify(result)}
+    }
+  }
+  const Usage = Function(...Object.keys(host), source)(...Object.values(host))
+  const panel = new Usage()
+  const cx = {spawn(fn) { pending = fn(cx) }, notify() {},
+    timer: {every(ms, fn) { assert.equal(ms, 60000); tick = fn }}}
+  panel.init({}, cx)
+  await pending
+  const wide = items(panel.render())
+  assert.ok(wide.includes('Mac free space') && wide.includes('80.0 GB of 250.0 GB'))
+  assert.ok(wide.some(n => n.bindings?.w?.[0] === '32%' && n.bindings.bg[0] === 'green'))
+
+  width = 44
+  result = {free: 10e9, total: 250e9}
+  wide[0].bindings.on_click[0]({}, cx)
+  await pending
+  const narrow = items(panel.render())
+  assert.ok(narrow.includes('Mac') && narrow.includes('4%'))
+  assert.ok(narrow.some(n => n.bindings?.bg?.[0] === 'amber'))
+
+  width = 536
+  result = null
+  tick(cx)
+  await pending
+  assert.ok(items(panel.render()).includes('Disk unavailable'))
+  assert.deepEqual(readers, Array(3).fill('/test/mods/clay-usage/disk.py'))
 })

@@ -1,0 +1,1 @@
+{ "place":"none", "palette":[{ "title":"New Godot tab", "command":"tab.new", "args":{"name":"Godot","mod":"local-godot"} }] }

@@ -15,3 +15,6 @@ herdr/data/inbox/records/
 herdr/data/state.json
 shared/mods/*/jsconfig.json
 shared/mods/*/*.d.ts
+
+# Local pinned desktop checkout and its Rust build products
+/herdr-app-webkit/

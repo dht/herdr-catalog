@@ -1,0 +1,74 @@
+"""Install a new Clay layout in the private WebKit profile. Keep the two cores separate."""
+import json
+from pathlib import Path
+import shutil
+
+SOURCE = Path.home() / ".config/herdr-app"
+ROOT = Path.home() / ".local/share/herdr-webkit-lab"
+CATALOG = Path(__file__).resolve().parents[3]
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def write(path, data):
+    staged = path.with_suffix(".tmp")
+    staged.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    staged.replace(path)
+
+
+def install(root=ROOT):
+    target = root / "app"
+    layout = read(CATALOG / "layouts/clay/webkit.json")
+    keys = read(target / "keys.json")
+    names = ["clay-agents", "clay-board", "clay-spaces", "clay-status", "clay-tabs", "clay-usage"]
+    paths = ["clay-data", "layouts/clay.json", "layouts/.state/clay.json",
+             "themes/slack-purple.json", "themes/dark-2026.json", *("mods/" + name for name in names)]
+    for name in paths:
+        path = target / name
+        if path.exists() or path.is_symlink():
+            raise FileExistsError(path)
+    if "layout:clay" in keys:
+        raise ValueError("Clay shortcuts already exist")
+    keys["layout:clay"] = read(SOURCE / "keys.json")["layout:clay"]
+
+    for folder in ("layouts/.state", "themes", "mods", "clay-data"):
+        (target / folder).mkdir(parents=True, exist_ok=True)
+    for file in ("slack-purple.json", "dark-2026.json"):
+        (target / "themes" / file).symlink_to((SOURCE / "themes" / file).resolve())
+    for file in ("scenes.py", "state.json", "inbox"):
+        (target / "clay-data" / file).symlink_to((SOURCE / "clay-data" / file).resolve())
+    write(target / "clay-data/workspace.local.json", {})
+    for name in names:
+        src = CATALOG / "shared/mods" / name
+        dest = target / "mods" / name
+        dest.mkdir()
+        for file in src.iterdir():
+            if file.suffix not in (".js", ".json", ".svg", ".py") or file.name.startswith("test_") or file.name == "jsconfig.json":
+                continue
+            output = dest / file.name
+            if name == "clay-tabs" and file.name == "mod.json":
+                # The native client supplies both palette commands.
+                write(output, {"place": "none", "title": "Clay tabs"})
+            elif name == "clay-agents" and file.suffix == ".py":
+                # Python resolves symlinks before imports. Keep all helpers together.
+                text = file.read_text()
+                if file.name == "children.py":
+                    registry = root / "state/herdr-core" / root.name.removeprefix("herdr-") / "terminals.json"
+                    text = text.replace('home / ".local/state/herdr-core/default/terminals.json"', f"Path({str(registry)!r})")
+                    assert str(registry) in text
+                output.write_text(text)
+            else:
+                shutil.copyfile(file, output)
+    for name in ("local-scenes", "local-unity"):
+        if not (target / "mods" / name).exists():
+            shutil.copytree(CATALOG / "shared/mods" / name, target / "mods" / name)
+    shutil.copyfile(SOURCE / "layouts/.state/clay.json", target / "layouts/.state/clay.json")
+    shutil.copyfile(target / "keys.json", root / "keys.before-clay.json")
+    write(target / "keys.json", keys)
+    write(target / "layouts/clay.json", layout)
+
+
+if __name__ == "__main__":
+    install()

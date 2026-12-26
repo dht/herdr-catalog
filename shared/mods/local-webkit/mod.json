@@ -1,0 +1,1 @@
+{ "place":"none", "palette":[{ "title":"New WebKit tab", "command":"tab.new", "args":{"name":"WebKit","mod":"local-webkit"} }] }

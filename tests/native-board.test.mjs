@@ -41,15 +41,22 @@ const find = (view,id) => walk(view.render()).find(n=>n.props?.id?.[0]===id)
 
 test('native launchers, palette, direct tabs, week navigation and isolated legacy examples', async () => {
   const calls=[], tasks=[], tabs=[], panes=[]
+  const sceneCalls=[]
+  let sceneStatus='stopped', nativePreview=false
   const preferences=new Map(), sharedState=new Map()
   let part='sidebar'
   const cx={notify(){},open_url:url=>calls.push(url),timer:{every(){}},spawn(fn){tasks.push(fn(this))}}
   const host={...board,...schedule,Scrollbar,...spaces,View:class {},div:element,h_flex:element,v_flex:element,
-    svg:path=>element().path(path),checking:()=>false,props:()=>({part}),theme:()=>({}),layout:()=>null,
+    svg:path=>element().path(path),checking:()=>false,props:()=>({part,nativePreview}),theme:()=>({}),layout:()=>null,
     agents:()=>[],terminals:()=>[],spaces:()=>[{id:'local',name:'Meta',folder:'/tmp/projects',named:true,active:true,tabs}],
     home:()=>'/tmp',panes:()=>panes,run:(...args)=>calls.push(args),shared:key=>sharedState.get(key),setShared:(key,value)=>sharedState.set(key,value),
     localStorage:{getItem:key=>preferences.get(key)??null,setItem:(key,value)=>preferences.set(key,value)},
     readTextFile:async()=>source, appHome:()=>'/tmp',
+    exec:async (_bin,args)=>{
+      const action=args.at(-1)
+      sceneCalls.push(action)
+      return {code:0,stdout:action==='start'?(sceneStatus==='occupied'?'occupied':'running'):action==='stop'?'stopped':sceneStatus}
+    },
     Inbox:class {init(){this.ready=true}render(t,examples){return element().id('incoming').child(examples)}}
   }
   const load=path=>Function(...Object.keys(host),read('mods/'+path+'.js')
@@ -103,13 +110,50 @@ test('native launchers, palette, direct tabs, week navigation and isolated legac
       click(view,'toggle-clay')
       checkArrow('right')
       if(part==='sidebar'){
+        const toolbar=walk(view.render()).find(n=>n.nodes?.some(child=>child.props?.id?.[0]==='view-Scenes'))
+        assert.ok(toolbar.nodes.some(child=>child.props?.id?.[0]==='view-OpenUI'))
+        const server=()=>find(view,'scene-server')
+        assert.deepEqual(server().nodes,['Start'])
+        view.scenes('status',cx)
+        const start=server().props.on_click[0]
+        start({},cx)
+        start({},cx)
+        assert.equal(server().props.on_click,undefined)
+        await Promise.all(tasks)
+        assert.equal(sceneCalls.filter(action=>action==='start').length,1)
+        assert.deepEqual(server().nodes,['Stop'])
+        click(view,'scene-server')
+        await Promise.all(tasks)
+        assert.deepEqual(server().nodes,['Start'])
+        for (sceneStatus of ['occupied','busy']) {
+          view.scenes('status',cx)
+          await Promise.all(tasks)
+          assert.equal(server().props.on_click,undefined)
+        }
+        assert.equal(find(view,'scene-tab'),undefined)
+        nativePreview=true
+        sceneStatus='occupied'
+        const count=calls.length
+        click(view,'scene-tab')
+        await Promise.all(tasks)
+        assert.equal(calls.length,count)
+        sceneStatus='stopped'
+        click(view,'scene-tab')
+        click(view,'scene-tab')
+        await Promise.all(tasks)
+        assert.deepEqual(calls.pop(),['tab.new',{name:'Scenes',mod:'local-scenes'}])
+        assert.equal(calls.length,count)
+        nativePreview=false
+        click(view,'view-Scenes')
+        assert.equal(calls.pop(),'http://localhost:5173/?view=scenes')
         click(view,'scene-list')
         assert.ok(find(view,'view-Orbit'))
         click(view,'view-Agent Studio')
         assert.equal(calls.pop(),'http://localhost:5173/?view=studio')
         click(view,'view-Decision Flow')
         assert.equal(calls.pop(),'http://localhost:5173/?view=flow')
-        assert.ok(find(view,'try-openui'))
+        click(view,'view-OpenUI')
+        assert.equal(calls.pop(),'http://localhost:5173/?view=openui')
         assert.equal(find(view,'view-Gantt'),undefined)
       }
     } else if(part==='Gantt'){

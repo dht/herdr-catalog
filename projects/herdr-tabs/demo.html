@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Color study</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#17141f; color:#f7f6fc; font:16px/1.5 system-ui,sans-serif; }
+main { max-width:840px; padding:6vh 6vw; margin:auto }
+header { display:flex; align-items:center; justify-content:space-between; gap:1em }
+h1 { font:normal clamp(30px,5vw,54px)/1.1 Georgia,serif; letter-spacing:-.045em }
+p,small { color:#bdb6cc }
+button,input { color:inherit; border:1px solid #52465e; padding:10px 16px; font:inherit; border-radius:9px; background:#2b2337 }
+button { cursor:pointer; white-space:nowrap }
+button:hover,button:focus { background:#483662 }
+#palette { display:grid; grid-template-columns:repeat(5,1fr); height:clamp(125px,32vh,300px); overflow:hidden; border-radius:18px; margin:18px 0 }
+#palette span { display:grid; align-items:end; text-align:center; padding:12px 0; font:clamp(10px,1.4vw,15px) monospace }
+label { display:flex; align-items:center; gap:12px; margin:16px 0 30px }
+input { flex:1; min-width:0 }
+code { color:#e5caff }
+</style>
+<main>
+<small>HERDR &nbsp; / &nbsp; INTERACTIVE EXAMPLE</small>
+<header><h1>Color study</h1><button id="next">New palette</button></header>
+<div id="palette"></div>
+<label>Palette name <input maxlength="60" placeholder="Name your colors"></label>
+<p>Edit <code>projects/herdr-tabs/demo.html</code> and press <b>Ctrl+R</b> to reload.</p>
+<p>Press <b>Ctrl+L</b> to enter your own app’s address, such as <code>localhost:5173</code>. Type <code>demo</code> to come back.</p>
+</main>
+<script>
+let hue = 258
+function paint() {
+  palette.replaceChildren()
+  for (let i=0; i<5; i++) {
+    const cell = document.createElement("span")
+    cell.style.background = 'hsl(' + ((hue + i*22)%360) + ',76%,' + (32+i*13) + '%)'
+    cell.style.color = i > 1 ? "#17141f" : "white"
+    cell.textContent = "#" + cell.style.background.match(/\d+/g).map(n=>Number(n).toString(16).padStart(2,"0")).join("")
+    palette.appendChild(cell)
+  }
+}
+next.onclick = () => { hue = (hue+83)%360; paint() }
+paint()
+</script>
+</html>

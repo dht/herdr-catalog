@@ -1,0 +1,1 @@
+{ "place":"none", "palette":[{ "title":"New Markdown tab", "command":"tab.new", "args":{"name":"Markdown","mod":"local-markdown"} }] }
