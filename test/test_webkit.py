@@ -18,7 +18,7 @@ class WebKit(unittest.TestCase):
         layout = profile.read(folder / "layout.json")
 
         def enable(node):
-            if node["id"] in ("tabs", "clay-right"):
+            if node["id"] in ("tabs", "clay-space-buttons"):
                 node["content"]["props"]["nativePreview"] = True
             for child in node.get("children", []):
                 enable(child)
@@ -45,6 +45,8 @@ class WebKit(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     profile.install(root)
             self.assertEqual(profile.read(app / "layouts/clay.json"), profile.read(ROOT / "layouts/clay/webkit.json"))
+            self.assertTrue((app / "clay-data/company.py").is_file())
+            self.assertNotIn("Gantt", [row["title"] for row in profile.read(app / "mods/clay-board/mod.json")["palette"]])
             mods = {p.parent.name for p in (ROOT / "shared/mods").glob("*/mod.json")}
             self.assertEqual(mods, {p.name for p in (app / "mods").iterdir()})
             for mod in mods:

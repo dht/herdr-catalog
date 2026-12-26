@@ -95,17 +95,18 @@ export default class ClayBoard extends View {
   init(_props, cx) {
     const part = props()?.part;
     if (checking()) return;
-    if (part === "sidebar") {
-      if (!props()?.nativePreview) {
-        this.scenes("status", cx);
-        cx.timer.every(5000, tick => {
-          if (window()?.visible !== false && !shared("clay.agent.preview")) this.scenes("status", tick);
-        });
-      }
+    if (part === "activity") {
       cx.timer.every(400, tick => {
         const key = shared("clay.agent.preview");
         if (!key) this.activity = null;
         else if (window()?.visible !== false) (this.activity ??= new Details()).poll(String(key), tick);
+      });
+      return;
+    }
+    if (part === "sidebar" && !props()?.nativePreview) {
+      this.scenes("status", cx);
+      cx.timer.every(5000, tick => {
+        if (window()?.visible !== false) this.scenes("status", tick);
       });
     }
     this.reload(cx);
@@ -306,8 +307,14 @@ export default class ClayBoard extends View {
     const t = /** @type {Palette} */ (theme());
     const part = props()?.part;
     const sidebar = part === "sidebar";
-    const key = sidebar && shared("clay.agent.preview");
-    if (key) return (this.activity ??= new Details()).render(t, String(key));
+    if (part === "activity") {
+      const key = shared("clay.agent.preview");
+      if (key) return (this.activity ??= new Details()).render(t, String(key));
+      this.activity = null;
+      // Selection also clears on focus changes and when a child disappears.
+      if (!checking()) run("layout.hide", {id: "clay-activity"});
+      return div();
+    }
     const timeline = part === "Gantt";
     const root = v_flex().size_full().min_h(0).bg(sidebar ? t.chrome : t.background)
       .text_color(t.foreground).text_size(sidebar ? 12.5 : 14);

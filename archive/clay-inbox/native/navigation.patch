@@ -21,9 +21,9 @@
      const part = props()?.part;
      if (checking()) return;
 +    if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
-     if (part === "sidebar") {
-       if (!props()?.nativePreview) {
-         this.scenes("status", cx);
+     if (part === "activity") {
+       cx.timer.every(400, tick => {
+         const key = shared("clay.agent.preview");
 @@ -302,9 +305,36 @@
      });
    }
@@ -59,8 +59,8 @@
      const part = props()?.part;
 +    if (part === "Inbox" || part === "Attention") return this.inbox.render(t, this.examples(t));
      const sidebar = part === "sidebar";
-     const key = sidebar && shared("clay.agent.preview");
-     if (key) return (this.activity ??= new Details()).render(t, String(key));
+     if (part === "activity") {
+       const key = shared("clay.agent.preview");
 --- a/shared/mods/clay-spaces/main.js
 +++ b/shared/mods/clay-spaces/main.js
 @@ -1,6 +1,6 @@

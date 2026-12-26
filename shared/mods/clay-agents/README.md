@@ -2,15 +2,21 @@
 
 The check box beside **Meta** and **Life** shows completed subagents by default. Clear it to hide them in the tree and focus card. Any unfinished descendants stay visible under the nearest remaining ancestor. Herdr remembers the setting between sessions.
 
+The left tree shows each named subagent’s latest public assignment and reported stage when available. Compact rows keep the full label in their tooltip. The status dot comes from the session lifecycle and may differ from a previous report.
+
 Click a child in the left tree or its status dot in the focus card. Like the built-in Herdr agent list, Clay focuses a listed child’s pane or uses the built-in terminal peek for an unlisted live child terminal.
 
-Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** in the existing right sidebar. The sidebar refreshes about every four seconds. **Epics ×** dismisses it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
+Codex’s internal subagents and background processes share a parent terminal. Selecting one highlights its row and opens **Activity** across the bottom of the window. Time advances from left to right. The timeline refreshes about every four seconds. Use the arrows to page through events. Use **×** to dismiss it. **← Parent** in the left focus card returns one level up. Selection clears when the child disappears or the focused tab, terminal or space changes. Selecting an internal child never resumes an agent, sends input or opens a second terminal.
 
 ## Reading the activity
 
-- A subagent shows its published work, run starts, tool request counts and recent events with local times. Adjacent tool requests of the same type share a line with the most recent time. The counts cover only the latest 2 MiB of the local event file. Tool requests alone cannot establish which commands succeeded. A completed run can still leave work unfinished.
+- A subagent shows its published work, run starts, tool request counts and recent events with local times. Adjacent tool requests of the same type share a marker with the most recent time. The counts cover only the latest 2 MiB of the local event file. Tool requests alone cannot establish which commands succeeded. A completed run can still leave work unfinished.
 - Background processes show a numeric command label and the first observation available in the recent process snapshots. A process disappears when it exits. Command text and output stay private.
-- Only children descended from a live, explicitly mapped local Herdr Codex terminal qualify. The reader matches approved event headers and public report fields. It never displays conversation content, private reasoning, raw logs, tool inputs or outputs. The two sidebars share an opaque selection. Work reports stay outside the repository in owner-only files in `~/.local/state/clay-agents/`.
+- Only children descended from a live, explicitly mapped local Herdr Codex terminal qualify. The reader matches approved event headers and public report fields. It never displays conversation content, private reasoning, raw logs, tool inputs or outputs. The tree and timeline share an opaque selection. Work reports stay outside the repository in owner-only files in `~/.local/state/clay-agents/`.
+
+## Linking an interactive Codex session
+
+Resumed terminals are discovered through Herdr’s local mapping. For a fresh interactive Codex launch without that mapping, the parent agent can run `python3 -B "$HERDR_APP_HOME/mods/clay-agents/children.py" --bind` from the current WebKit terminal. If the WebKit lab profile is installed in its default location and the variable is unset, use `python3 -B ~/.local/share/herdr-webkit-lab/app/mods/clay-agents/children.py --bind`. The helper verifies a live matching terminal, foreground Codex process and root thread. Its owner-only mapping expires logically when the foreground process, terminal generation or profile changes. Subagents cannot bind themselves. Use the same profile’s `report.py` to publish work.
 
 ## Publishing a public work update
 

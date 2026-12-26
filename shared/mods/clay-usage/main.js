@@ -2,18 +2,21 @@ import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, checking, exec, layout, props, theme, window } from "herdr";
 
+/** @param {number} bytes */
 function storage(bytes) {
   if (bytes >= 1e12) return (bytes / 1e12).toFixed(2) + " TB";
   if (bytes >= 1e9) return (bytes / 1e9).toFixed(1) + " GB";
   return Math.floor(bytes / 1e6) + " MB";
 }
 
+/** @param {number} value */
 function balance(value) {
   if (value == null || !Number.isFinite(Number(value))) return "—";
   const [whole, fraction] = Number(value).toFixed(2).split(".");
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction;
 }
 
+/** @param {number} seconds */
 function duration(seconds) {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
   if (minutes >= 1440) return Math.floor(minutes / 1440) + "d " + Math.floor(minutes % 1440 / 60) + "h";
@@ -21,6 +24,7 @@ function duration(seconds) {
 }
 
 export default class Usage extends View {
+  /** @param {unknown} _props @param {import("gpui-kit").AsyncContext} cx */
   init(_props, cx) {
     this.disk = props()?.part === "disk";
     if (checking()) return;
@@ -30,6 +34,7 @@ export default class Usage extends View {
     });
   }
 
+  /** @param {import("gpui-kit").AsyncContext} cx */
   refresh(cx) {
     if (this.loading || checking()) return;
     this.loading = true;
@@ -53,13 +58,16 @@ export default class Usage extends View {
   render() {
     const t = /** @type {Record<string, `#${string}`>} */ (theme());
     const data = this.data;
-    const root = /** @type {{children?: {id: string, size?: {px?: number}}[]}} */ (layout());
-    const width = root?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
+    const root = /** @type {{children?: {id: string, children?: {id: string, size?: {px?: number}}[], size?: {px?: number}}[]}} */ (layout());
+    const workspace = root?.children?.find(c => c.id === "clay-workspace") ?? root;
+    const width = workspace?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
     const card = v_flex().id(this.disk ? "mac-free-space" : "clay-usage").size_full().justify_center().gap(7)
       .border_t(1).border_color(t.border).text_size(12).text_color(t.muted)
       .cursor_pointer().on_click((_event, cx) => this.refresh(cx));
+    /** @param {string} left @param {string} right */
     const row = (left, right) => h_flex().w_full().items_center().justify_between().gap(6)
       .child(div().truncate().child(left)).child(div().text_color(t.foreground).child(right));
+    /** @param {number} value @param {`#${string}`} color */
     const meter = (value, color) => div().w_full().h(5).rounded(3).bg(t.border).overflow_hidden()
       .child(div().h(5).rounded(3).bg(color).w(`${value ?? 0}%`));
 

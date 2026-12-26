@@ -330,8 +330,8 @@ export default class Tabs extends View {
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const showReaders = tabRoom >= 240 + panelWidths;
-    const tabWidth = tabRoom - (showReaders ? 56 : 0) - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    const showWeb = tabRoom >= 212 + panelWidths;
+    const tabWidth = tabRoom - (showWeb ? 28 : 0) - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -447,9 +447,7 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
-        .when(showReaders, el => el
-          .child(button("tab-markdown", svg("mods/workspace-chrome/file-text.svg").size(16), "New Markdown tab", () =>
-            run("tab.new", { name: "Markdown", mod: "clay-tabs", props: { reader: "markdown" } })))
+        .when(showWeb, el => el
           .child(button("tab-web", svg("mods/workspace-chrome/monitor.svg").size(16), "New Web tab", openWeb)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))

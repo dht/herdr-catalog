@@ -35,9 +35,6 @@ export default class ClayStatus extends View {
       .child(div().flex_1().min_w(0).truncate().child(grouped ? "Meta" : space?.name || "No space"))
       .child(badge("working", "working"))
       .child(badge("blocked", "blocked"))
-      .child(badge("done", "done"))
-      .child(div().id("clay-board-toggle").cursor_pointer().text_color(t.accent)
-        .tooltip("Toggle epics and attention").on_click(() => run("layout.toggle", { id: "clay-right" }))
-        .child("Board"));
+      .child(badge("done", "done"));
   }
 }

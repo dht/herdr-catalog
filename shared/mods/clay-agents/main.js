@@ -56,8 +56,8 @@ function navigation(model, space, focus, sampledAt) {
       if (key) {
         setShared(selection, JSON.stringify({address: item.address, created: item.created, key, context, at: Date.now()}));
         const root = /** @type {{children?: {id:string,hidden?:boolean}[]}} */ (layout());
-        if (root?.children?.find(c => c.id === "clay-right")?.hidden)
-          run("layout.show", {id: "clay-right"});
+        if (root?.children?.find(c => c.id === "clay-activity")?.hidden)
+          run("layout.show", {id: "clay-activity"});
       }
       return;
     }
@@ -174,8 +174,9 @@ export default class ClayAgents extends View {
 
   render() {
     const t = /** @type {Palette} */ (theme());
-    const root = /** @type {{children?: {id: string, size?: {px?: number}}[]}} */ (layout());
-    const width = root?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
+    const root = /** @type {{children?: {id: string, children?: {id: string, size?: {px?: number}}[], size?: {px?: number}}[]}} */ (layout());
+    const workspace = root?.children?.find(c => c.id === "clay-workspace") ?? root;
+    const width = workspace?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
     const rail = width < 185;
     const list = agents();
     const all = spaces(), focus = focused();

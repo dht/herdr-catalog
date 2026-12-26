@@ -71,7 +71,14 @@ test('explicit labels override generic titles without including arguments', () =
 
 test('Clay places Mac free space between the focus card and Codex credits', () => {
   const layout = JSON.parse(readFileSync(new URL('../layouts/clay/layout.json', import.meta.url)))
-  const left = layout.children.find(item => item.id === 'sidebar').children
+  assert.equal(layout.type, 'column')
+  const [workspace, activity] = layout.children
+  assert.equal(workspace.type, 'row')
+  assert.deepEqual(workspace.children.map(c => c.id), ['sidebar', 'work'])
+  assert.equal(activity.id, 'clay-activity')
+  assert.equal(activity.hidden, true)
+  assert.deepEqual(activity.content, {mod: 'clay-board', props: {part: 'activity'}})
+  const left = workspace.children.find(item => item.id === 'sidebar').children
   const usage = left.findIndex(item => item.id === 'codex-usage')
   assert.deepEqual(left.slice(usage - 3, usage + 1).map(item => item.content), [
     { mod: 'clay-agents', props: { part: 'tree' } },
@@ -174,4 +181,14 @@ test('Meta includes only linked home tabs and their children across focus change
   assert.deepEqual(ids(get('home','shell').roots), ['t1','t5'])
   assert.deepEqual(ids(get('meta', null, null).roots), ['t2'])
   assert.deepEqual(ids(get('meta', null, {...work, tabs: {}}).roots), ['t2'])
+})
+
+test('Markdown stays in both palettes without a toolbar shortcut or project sidebar toggle', () => {
+  const source = name => readFileSync(new URL('../shared/mods/' + name, import.meta.url), 'utf8')
+  assert.doesNotMatch(source('clay-tabs/main.js'), /tab-markdown/)
+  assert.doesNotMatch(source('clay-status/main.js'), /clay-right|clay-board-toggle/)
+  for (const mod of ['clay-tabs','local-markdown']) {
+    const palette = JSON.parse(source(mod + '/mod.json')).palette
+    assert.ok(palette.some(item => item.title === 'New Markdown tab' && item.command === 'tab.new'))
+  }
 })

@@ -39,7 +39,7 @@ function harness() {
     terminals: () => [data.owner, ...data.terms], panes: () => [], focused: () => data.focus,
     spaces: () => [{id: 's', active: data.space === 's', tabs: [{id: 'tab'}]}, {id: 'other', active: data.space !== 's', tabs: []}],
     checking: () => false, props: () => ({part: data.part}), layoutOptions: () => ({}),
-    layout: () => ({children: [{id: 'sidebar', size: {px: data.width}}, {id: 'clay-right', hidden: data.hidden}]}),
+    layout: () => ({children: [{id:'clay-workspace', children:[{id: 'sidebar', size: {px: data.width}}]}, {id: 'clay-activity', hidden: data.hidden}]}),
     theme: () => ({selected: '#facade'}), setAgentOrder: a => orders.push(a),
     shared: key => state.get(key), setShared: (key, value) => state.set(key, value), run: (...args) => commands.push(args)
   }
@@ -140,7 +140,7 @@ test('stock native agent navigation uses listed membership and peeks only at rea
   assert.deepEqual(commands, [['pane.focus', {terminal: 't3'}], ['terminal.peek', {terminal: 't4'}]])
 })
 
-test('a single live sidebar follows row and TLDR selection, refreshes, discards stale work, and closes to Epics', async () => {
+test('bottom activity follows selection, discards stale work and closes without a sidebar', async () => {
   const {host, data, commands, views, click, find} = harness()
   const id = 'a'.repeat(24)
   const job = {...child, kind: 'task', id: 'job-9', name: 'Command 9'}
@@ -149,7 +149,7 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   const cx = {notify(){}, spawn(fn){pending.push(fn(this))}, timer:{every(ms, fn){timers.set(ms, fn)}}}
   const drain = async () => { while (pending.length) await pending.shift() }
   let status = 'working'
-  Object.assign(host, {props: () => ({part:'sidebar'}), Inbox:class {}, appHome: () => '/test', window:()=>({}),
+  Object.assign(host, {props: () => ({part:'activity',nativePreview:true}), settings:()=>({zoom:1}), appHome: () => '/test', window:()=>({}),
     readTextFile:async () => '', exec: async (bin, args) => {
       if (args[2] === '/test/clay-data/scenes.py') return {code: 0, stdout: 'stopped'}
       requests.push([bin, ...args])
@@ -171,13 +171,25 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   data.hidden = true
   click('tree', 'entry-codex:t1:' + id)
   data.hidden = false
-  assert.deepEqual(commands, [['layout.show', {id:'clay-right'}]])
+  assert.deepEqual(commands, [['layout.show', {id:'clay-activity'}]])
   assert.match(text(), /Reading activity/)
   tick()
   await drain()
   assert.match(text(), /Codex subagent.*scene.*working.*Gantt views.*gantt.js.*7 tests passed.*Tool run/)
   assert.doesNotMatch(text(), /MUST STAY PRIVATE/)
   assert.deepEqual(requests[0], ['/usr/bin/python3', '-B', '/test/mods/clay-agents/details.py', 'codex:t1:' + id, String(child.created_ms)])
+  const control = id => render().find(n => n.bindings?.id?.[0] === id)?.bindings
+  board.activity.record.timeline = Array.from({length: 10}, (_, i) => ({
+    at: child.created_ms + 1000 * (10-i), label: 'Event ' + (10-i), count: 1
+  }))
+  control('activity-rail').on_size_change[0]({width:640},cx)
+  assert.match(text(), /Event 7.*Event 8.*Event 9.*Event 10/)
+  assert.doesNotMatch(text(), /Event 6/)
+  control('activity-earlier').on_click[0]({},cx)
+  assert.match(text(), /Event 3.*Event 4.*Event 5.*Event 6/)
+  control('activity-later').on_click[0]({},cx)
+  assert.match(text(), /Event 10/)
+  control('activity-rail').on_size_change[0]({width:1120},cx)
   status = 'done'
   board.activity.next = 0
   tick()
@@ -194,9 +206,9 @@ test('a single live sidebar follows row and TLDR selection, refreshes, discards 
   assert.match(text(), /Background process.*Command 9/)
   assert.doesNotMatch(text(), /Gantt views/)
   render().find(n => n.bindings?.id?.[0] === 'close-activity').bindings.on_click[0]()
-  assert.match(text(), /Scenes ↗/)
+  assert.equal(text(), '')
   assert.equal(find('focus', 'preview-parent'), undefined)
-  assert.deepEqual(commands, [['layout.show', {id:'clay-right'}], ['pane.focus', {terminal:'t1'}]])
+  assert.deepEqual(commands, [['layout.show', {id:'clay-activity'}], ['pane.focus', {terminal:'t1'}], ['layout.hide', {id:'clay-activity'}]])
 })
 
 test('completed filter keeps parent tabs, active descendants, idle children and background tasks', () => {

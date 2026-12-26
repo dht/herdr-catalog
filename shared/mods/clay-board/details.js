@@ -1,6 +1,6 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, exec, shared, setShared } from "herdr";
+import { appHome, exec, shared, setShared, settings } from "herdr";
 
 /** @typedef {Record<string, `#${string}`>} Palette */
 const selection = "clay.agent.preview";
@@ -12,22 +12,38 @@ function clock(at) {
   return [two(d.getHours()), two(d.getMinutes()), two(d.getSeconds())].join(":");
 }
 
-/** @param {Palette} t @param {string} text */
-function caption(t, text) {
-  return div().font_semibold().text_color(t.muted).text_size(11).child(text);
+/** @param {Palette} t @param {string} id @param {string} label @param {string} glyph @param {boolean} enabled */
+function button(t, id, label, glyph, enabled = true) {
+  return h_flex().id(id).role("button").accessibility_label(label).tooltip(label)
+    .size(26).flex_none().items_center().justify_center().rounded(6).text_size(17)
+    .text_color(enabled ? t.foreground : t.border)
+    .when(enabled, el => el.cursor_pointer().hover(s => s.bg(t.hover))).child(glyph);
 }
 
-/** @param {Palette} t @param {string} title @param {number} count */
-function metric(t, title, count) {
-  return v_flex().flex_1().min_w(0).p(10).gap(3).rounded(9).bg(t.surface)
-    .child(div().text_size(19).font_semibold().child(String(count)))
-    .child(caption(t, title));
+/** Keep reports distinct from lifecycle events. A reported completion can
+ * precede the actual end of a run.
+ * @param {Palette} t @param {Record<string,any>} row */
+function events(t, row) {
+  const reports = row.kind === "agent" ? row.updates ?? [] : [];
+  const items = row.timeline.map((/** @type {Record<string,any>} */ event) => ({
+    at: event.at,
+    title: event.label + (event.count > 1 ? " ×" + event.count : ""),
+    note: "",
+    color: event.label === "Run completed" ? t.done : event.label === "Run stopped" ? t.blocked : t.working,
+  }));
+  for (const report of reports) {
+    items.push({at: report.at, title: report.stage, note: report.title,
+      color: report.stage === "Blocked" ? t.blocked : report.stage === "Completed" ? t.done : t.accent});
+  }
+  return items.sort((/** @type {{at:number}} */ a, /** @type {{at:number}} */ b) => a.at - b.at);
 }
 
 export class Details {
   key = "";
   next = 0;
   busy = false;
+  width = 1120;
+  page = 0;
   /** @type {Record<string,any> | null} */
   record = null;
 
@@ -52,6 +68,7 @@ export class Details {
       finally {
         this.busy = false;
         if (key === shared(selection)) {
+          if (this.key !== key) this.page = 0;
           this.key = key;
           this.record = detail;
           this.next = Date.now() + 4000;
@@ -63,63 +80,77 @@ export class Details {
 
   /** @param {Palette} t @param {string} key */
   render(t, key) {
-    const root = v_flex().id("child-activity").size_full().min_h(0).bg(t.chrome)
-      .text_color(t.foreground).text_size(12.5)
-      .child(h_flex().h(46).px(12).flex_none().items_center().gap(6)
-        .child(div().font_semibold().text_size(14).flex_1().child("Activity"))
-        .child(h_flex().id("close-activity").role("button").accessibility_label("Close activity and return to Epics")
-          .h(28).items_center().rounded(6).px(8).text_color(t.muted).cursor_pointer()
-          .hover(s => s.bg(t.hover).text_color(t.foreground))
-          .on_click(() => setShared(selection, "")).child("Epics   ×")));
-    const list = v_flex().id("activity-scroll").flex_1().min_h(0).gap(10).px(12).pb(14).overflow_y_scrollbar().mode("hover");
+    const root = v_flex().id("child-activity").size_full().min_h(0).overflow_hidden()
+      .border_t(1).border_color(t.border).bg(t.chrome).text_color(t.foreground).text_size(12)
+      .px(14).pb(8);
+    const header = h_flex().h(38).flex_none().items_center().gap(8)
+      .child(div().font_semibold().text_size(14).child("Activity"));
+    const close = button(t, "close-activity", "Close activity timeline", "×")
+      .on_click(() => setShared(selection, ""));
     const row = this.record;
     if (key !== this.key || !row) {
-      list.child(div().text_color(t.muted).whitespace_normal().child(key !== this.key ?
-        "Reading activity…" : "Activity unavailable. The child may have ended or its session may have closed."));
-      return root.child(list);
+      return root.child(header.child(div().flex_1()).child(close))
+        .child(div().text_color(t.muted).whitespace_normal().child(key !== this.key ?
+          "Reading activity…" : "Activity unavailable. The child may have ended or its session may have closed."));
     }
 
     const task = row.kind === "task";
     const status = ["working", "idle", "done", "blocked"].includes(row.status) ? row.status : "unknown";
-    const title = task ? "Background process" : "Codex subagent";
-    const elapsed = Math.max(0, Math.floor((Date.now() - row.created) / 60000));
-    const age = elapsed < 1 ? "just now" : elapsed < 60 ? elapsed + "m ago" :
-      elapsed < 1440 ? Math.floor(elapsed / 60) + "h ago" : Math.floor(elapsed / 1440) + "d ago";
-    list.child(v_flex().flex_none().p(12).gap(6).rounded(10).bg(t.surface)
-      .child(caption(t, title))
-      .child(div().font_semibold().text_size(20).truncate().child(row.name))
-      .child(h_flex().gap(6).items_center()
-        .child(div().size(8).rounded_full().bg(t[status] || t.muted))
-        .child(div().text_color(t.foreground).child(status))
-        .when(row.created > 0, el => el.child(div().text_color(t.muted).child("· " + (task ? "Observed " : "Created ") + age)))));
-    if (!task) {
-      const reports = (row.updates ?? []).slice(-5).reverse();
-      list.child(caption(t, "REPORTED WORK"));
-      if (!reports.length) list.child(div().text_color(t.muted).whitespace_normal().child("No public work update yet."));
-      for (const update of reports.slice(0, 3)) {
-        const card = v_flex().flex_none().p(10).gap(5).rounded(8).bg(t.surface)
-          .child(h_flex().items_center().gap(6)
-            .child(div().flex_1().font_medium().text_color(t.accent).child(update.stage))
-            .child(div().text_color(t.muted).text_size(11).child(clock(update.at))))
-          .child(div().whitespace_normal().font_medium().child(update.title));
-        if (update.file) card.child(div().text_size(11).text_color(t.muted).truncate().child("Scope · " + update.file));
-        if (Number.isSafeInteger(update.tests)) card.child(div().text_color(t.foreground).child(update.tests + " tests passed"));
-        list.child(card);
-      }
-      list.child(h_flex().gap(8).flex_none().child(metric(t, "Run starts", row.runs)).child(metric(t, "Tool requests", row.tools)));
+    const latest = task ? null : row.updates?.[row.updates.length - 1];
+    const items = events(t, row);
+    const count = Math.max(1, Math.floor(this.width / 160));
+    const pages = Math.ceil(items.length / count);
+    const page = Math.max(0, Math.min(this.page, pages - 1));
+    const end = items.length - page * count;
+    const start = Math.max(0, end - count);
+    const compact = this.width < 840;
+    if (!compact) header.child(div().text_color(t.muted).child(task ? "Background process" : "Codex subagent"));
+    header.child(div().font_semibold().min_w(0).max_w(240).truncate().child(row.name))
+      .child(div().size(7).flex_none().rounded_full().bg(t[status] || t.muted))
+      .child(div().flex_none().text_color(t[status] || t.muted).child(status))
+      .child(div().flex_1());
+    if (!compact && !task) {
+      header.child(div().id("activity-counts").text_color(t.muted).text_size(11)
+        .tooltip("Counts cover the latest 2 MB of activity. A request does not confirm success.")
+        .child(row.runs + (row.runs === 1 ? " run start" : " run starts") + "   ·   " +
+          row.tools + (row.tools === 1 ? " tool request" : " tool requests")));
     }
-    list.child(caption(t, "RECENT ACTIVITY  ·  LOCAL TIME"));
-    for (const event of row.timeline.slice(-12).reverse()) {
-      list.child(h_flex().items_center().flex_none().gap(8)
-        .child(div().w(52).text_size(11).text_color(t.muted).child(clock(event.at)))
-        .child(div().size(5).rounded_full().bg(t.accent))
-        .child(div().flex_1().min_w(0).truncate().child(event.label))
-        .when(event.count > 1, el => el.child(div().text_color(t.muted).child("×" + event.count))));
+    if (!compact) header.child(div().text_size(11).text_color(t.muted).child("Local time"));
+    if (pages > 1) {
+      header.child(button(t, "activity-earlier", "Earlier events", "‹", page + 1 < pages)
+        .when(page + 1 < pages, el => el.on_click((_e, cx) => { this.page = page + 1; cx.notify(); })))
+        .child(div().text_size(11).text_color(t.muted).child((start + 1) + "–" + end + " of " + items.length))
+        .child(button(t, "activity-later", "Later events", "›", page > 0)
+          .when(page > 0, el => el.on_click((_e, cx) => { this.page = page - 1; cx.notify(); })));
     }
-    if (!row.timeline.length) list.child(div().text_color(t.muted).child("No recent events"));
-    list.child(div().text_size(11).text_color(t.muted).whitespace_normal()
-      .child(task ? "Live process metadata only. Command text and output stay private."
-        : "Counts cover the latest 2 MB of activity. Run starts and tool requests do not confirm success."));
-    return root.child(list);
+    root.child(header.child(close));
+
+    const summary = latest ? [latest.stage, latest.title, latest.file,
+      Number.isSafeInteger(latest.tests) ? latest.tests + " tests passed" : ""].filter(Boolean).join("   ·   ")
+      : task ? "Live process metadata only. Command text and output stay private." : "No public work update yet.";
+    root.child(div().id("activity-assignment").h(24).flex_none().text_color(t.muted).truncate()
+      .tooltip(summary).child(summary));
+    const rail = h_flex().id("activity-rail").flex_1().min_h(0).items_center().bg(t.surface).rounded(9)
+      .on_size_change((size, cx) => {
+        const width = Math.round(size.width / Number(settings().zoom));
+        if (width > 0 && width !== this.width) { this.width = width; cx.notify(); }
+      });
+    if (!items.length) rail.child(div().pl(14).text_color(t.muted).child("No recent events"));
+    for (let i = start; i < end; i++) {
+      const item = items[i];
+      const time = clock(item.at);
+      const label = [time, item.title, item.note].filter(Boolean).join(" · ");
+      const dot = h_flex().items_center().h(16)
+        .child(div().w(14).h(2).bg(i === 0 ? t.surface : t.border))
+        .child(div().size(9).rounded_full().bg(item.color))
+        .child(div().flex_1().h(2).bg(i + 1 === items.length ? t.surface : t.border));
+      rail.child(v_flex().id("activity-event-" + i).flex_1().min_w(0)
+        .accessibility_label(label).tooltip(label)
+        .child(div().px(14).text_size(11).text_color(t.muted).child(time))
+        .child(dot)
+        .child(div().px(14).font_semibold().truncate().child(item.title))
+        .child(div().px(14).h(16).text_size(11).text_color(t.muted).truncate().child(item.note)));
+    }
+    return root.child(rail);
   }
 }
