@@ -20,12 +20,12 @@ export function sceneWorkers(server, orbit) {
 
 // Only the Vite instance that acquired the fixed port exposes a control socket.
 // Keep shutdown off HTTP and never signal a process identified by port or PID.
-export function sceneControl(server, orbit) {
+export function sceneControl(server, orbit, port=5173) {
   const workers = sceneWorkers(server, orbit)
   const http = server.httpServer
   http.once('listening', () => {
-    if (http.address()?.port !== 5173 || process.platform === 'win32') return
-    const dir = relative(process.cwd(), join(server.config.root, 'node_modules/.clay-scenes'))
+    if (http.address()?.port !== port || process.platform === 'win32') return
+    const dir = relative(process.cwd(), join(server.config.root, port===5186?'node_modules/.clay-company':'node_modules/.clay-scenes'))
     const path = join(dir, 'control.sock')
     const warn = () => server.config.logger.warn('Clay Scenes control socket unavailable.')
     try {

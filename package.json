@@ -10,7 +10,9 @@
     "clay": "node scripts/prepare.mjs && node scripts/install.mjs clay",
     "clay:data": "node scripts/clay-data.mjs",
     "inbox": "node scripts/inbox.mjs",
-    "test": "node scripts/clay-data.mjs check && node --experimental-strip-types --test projects/herdr-tabs/*.test.mjs test/*.test.mjs tests/*.test.mjs projects/scene/test/*.test.mjs && python3 -B shared/mods/clay-usage/test_usage.py && python3 -B -m unittest discover -s shared/mods/clay-agents && python3 -B -m unittest discover -s test"
+    "company:schema": "node scripts/company-schema.mjs",
+    "company:schema:check": "node scripts/company-schema.mjs --check",
+    "test": "node scripts/company-schema.mjs --check && node scripts/clay-data.mjs check && node --experimental-strip-types --test projects/herdr-tabs/*.test.mjs test/*.test.mjs tests/*.test.mjs projects/scene/test/*.test.mjs && python3 -B shared/mods/clay-usage/test_usage.py && python3 -B -m unittest discover -s shared/mods/clay-agents && python3 -B -m unittest discover -s test"
   },
   "devDependencies": {"ajv":"^8.17.1"}
 }
