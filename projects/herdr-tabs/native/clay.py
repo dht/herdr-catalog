@@ -85,7 +85,7 @@ def install_panes(root=ROOT):
     record = target / "installed.json"
     installed = read(record) if record.exists() else {}
     original = installed.copy()
-    for name in ("local-gantt", "local-company", "local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
+    for name in ("local-gantt", "local-sqlite", "local-company", "local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
         dest = target / "mods" / name
         if dest.is_symlink():
             raise ValueError("Refusing redirected pane directory")

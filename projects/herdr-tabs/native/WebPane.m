@@ -11,12 +11,13 @@ static BOOL localPage(NSURL *url) {
            !url.user && !url.password && (!url.port || (url.port.integerValue > 0 && url.port.integerValue <= 65535));
 }
 
-enum { WebPane, GodotPane, UnityPane, ScenesPane, CompanyPane, GanttPane };
+enum { WebPane, GodotPane, UnityPane, ScenesPane, CompanyPane, GanttPane, SQLitePane };
 
 static NSString *clayPage(unsigned char kind) {
     switch (kind) {
         case CompanyPane: return @"http://127.0.0.1:5186/?view=company";
         case GanttPane: return @"http://127.0.0.1:5186/?view=gantt";
+        case SQLitePane: return @"http://127.0.0.1:5186/?view=sqlite";
         case ScenesPane: return @"http://127.0.0.1:5186/?view=scenes";
         default: return @"http://localhost:5173/?view=scenes";
     }
@@ -161,7 +162,7 @@ static BOOL viewportPoint(NSRect bounds, BOOL flipped, NSPoint point, NSPoint *r
 // A restored tab has no browser history. Only auto-load a gallery identified
 // by Clay's own control socket. A generic WebKit tab never starts a server.
 - (void)prepareClay:(unsigned char)kind {
-    BOOL catalog = kind == CompanyPane || kind == GanttPane || kind == ScenesPane;
+    BOOL catalog = kind == CompanyPane || kind == GanttPane || kind == ScenesPane || kind == SQLitePane;
     BOOL start = catalog;
     if (catalog) self.address.stringValue = clayPage(kind);
     NSString *home = NSProcessInfo.processInfo.environment[@"HERDR_APP_HOME"];
