@@ -39,7 +39,7 @@ static NSString *fpsLabel(NSNumber *sample) {
 @property(strong) NSFileHandle *control;
 @property(strong) NSURL *project;
 @property(strong) NSButton *rebuild, *restart, *stop;
-@property BOOL gamePane, unity;
+@property BOOL gamePane, unity, generic;
 @property(strong) NSTextField *fps;
 @property(strong) NSTimer *meter;
 @property BOOL sampling;
@@ -68,24 +68,45 @@ static NSString *pageOrigin(NSURL *url) {
     [_address setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
     _notice = [NSTextField labelWithString:@"Enter a local HTTP or HTTPS address and press Return."];
     _notice.lineBreakMode = NSLineBreakByTruncatingTail;
-    NSStackView *bar = [NSStackView stackViewWithViews:@[
-        [NSButton buttonWithTitle:@"Back" target:self action:@selector(back:)],
-        [NSButton buttonWithTitle:@"Forward" target:self action:@selector(forward:)],
-        _address, [NSButton buttonWithTitle:@"Load" target:self action:@selector(loadAddress:)],
-        [NSButton buttonWithTitle:@"Reload" target:self action:@selector(reload:)]]];
-    if (_gamePane) {
-        _notice.stringValue = _unity ? @"Choose index.html from a trusted Unity WebGL build." : @"Open a trusted project.godot file to play a temporary Web export.";
-        _rebuild = [NSButton buttonWithTitle:(_unity ? @"Play Again" : @"Rebuild & Play") target:self action:@selector(play:)];
-        _restart = [NSButton buttonWithTitle:@"Restart" target:self action:@selector(reload:)];
-        _stop = [NSButton buttonWithTitle:@"Stop" target:self action:@selector(stopGame:)];
-        _rebuild.enabled = _restart.enabled = _stop.enabled = NO;
-        bar = [NSStackView stackViewWithViews:@[
-            [NSButton buttonWithTitle:(_unity ? @"Open Build…" : @"Open Project…") target:self action:@selector(chooseProject:)],
-            _rebuild, _restart, _stop, [NSView new]]];
-        bar.spacing = 4;
-        for (NSView *button in bar.arrangedSubviews) {
-            if ([button isKindOfClass:NSButton.class]) [(NSButton *)button setControlSize:NSControlSizeSmall];
+    _generic = kind == WebPane;
+    if (!_gamePane) {
+        // Web content owns the whole pane. Show only transient loading and error text.
+        _page.translatesAutoresizingMaskIntoConstraints = NO;
+        _notice.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:_page];
+        [self addSubview:_notice];
+        [NSLayoutConstraint activateConstraints:@[
+            [_page.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+            [_page.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+            [_page.topAnchor constraintEqualToAnchor:self.topAnchor],
+            [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [_notice.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+            [_notice.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+            [_notice.widthAnchor constraintLessThanOrEqualToAnchor:self.widthAnchor constant:-24]
+        ]];
+        if (_generic) {
+            _address.translatesAutoresizingMaskIntoConstraints = NO;
+            [self addSubview:_address];
+            [NSLayoutConstraint activateConstraints:@[
+                [_address.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+                [_address.topAnchor constraintEqualToAnchor:_notice.bottomAnchor constant:8],
+                [_address.widthAnchor constraintEqualToAnchor:self.widthAnchor multiplier:0.72]
+            ]];
         }
+        [self prepareClay:kind];
+        return self;
+    }
+    _notice.stringValue = _unity ? @"Choose index.html from a trusted Unity WebGL build." : @"Open a trusted project.godot file to play a temporary Web export.";
+    _rebuild = [NSButton buttonWithTitle:(_unity ? @"Play Again" : @"Rebuild & Play") target:self action:@selector(play:)];
+    _restart = [NSButton buttonWithTitle:@"Restart" target:self action:@selector(reload:)];
+    _stop = [NSButton buttonWithTitle:@"Stop" target:self action:@selector(stopGame:)];
+    _rebuild.enabled = _restart.enabled = _stop.enabled = NO;
+    NSStackView *bar = [NSStackView stackViewWithViews:@[
+        [NSButton buttonWithTitle:(_unity ? @"Open Build…" : @"Open Project…") target:self action:@selector(chooseProject:)],
+        _rebuild, _restart, _stop, [NSView new]]];
+    bar.spacing = 4;
+    for (NSView *button in bar.arrangedSubviews) {
+        if ([button isKindOfClass:NSButton.class]) [(NSButton *)button setControlSize:NSControlSizeSmall];
     }
     _fps = [NSTextField labelWithString:@"— FPS"];
     _fps.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
@@ -110,7 +131,6 @@ static NSString *pageOrigin(NSURL *url) {
         [_page.topAnchor constraintEqualToAnchor:_notice.bottomAnchor constant:4],
         [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
     ]];
-    if (!_gamePane) [self prepareClay:kind];
     return self;
 }
 
@@ -162,7 +182,7 @@ static NSString *pageOrigin(NSURL *url) {
     [self.meter invalidate];
     self.meter = nil;
     self.fps.stringValue = @"— FPS";
-    if (!self.window) return;
+    if (!self.window || !self.gamePane) return;
     __weak HerdrWebPane *weakPane = self;
     self.meter = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
         HerdrWebPane *pane = weakPane;
@@ -265,8 +285,29 @@ static NSString *pageOrigin(NSURL *url) {
         });
     });
 }
-- (void)back:(id)sender { [self.page goBack]; }
-- (void)forward:(id)sender { [self.page goForward]; }
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if (self.window.isKeyWindow && !self.gamePane &&
+        (event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask) == NSEventModifierFlagCommand) {
+        if (self.generic && [event.charactersIgnoringModifiers isEqual:@"l"]) {
+            self.notice.hidden = self.address.hidden = NO;
+            self.notice.stringValue = @"Enter a local HTTP or HTTPS address and press Return.";
+            [self.window makeFirstResponder:self.address];
+            [self.address selectText:nil];
+            return YES;
+        }
+        if ([event.charactersIgnoringModifiers isEqual:@"r"] && self.origin) {
+            [self.page reload];
+            return YES;
+        }
+    }
+    return [super performKeyEquivalent:event];
+}
+- (void)cancelOperation:(id)sender {
+    if (self.generic && self.origin && !self.address.hidden) {
+        self.notice.hidden = self.address.hidden = YES;
+        [self.window makeFirstResponder:self.page];
+    } else [super cancelOperation:sender];
+}
 - (void)reload:(id)sender { [self loadAddress:sender]; }
 - (void)loadAddress:(id)sender {
     NSString *s = [self.address.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
@@ -277,6 +318,10 @@ static NSString *pageOrigin(NSURL *url) {
         return;
     }
     self.fps.stringValue = @"— FPS";
+    if (self.generic) {
+        self.address.hidden = YES;
+        [self.window makeFirstResponder:self.page];
+    }
     self.origin = pageOrigin(url);
     self.notice.stringValue = @"Loading…";
     [self.page loadRequest:[NSURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15]];
@@ -289,7 +334,7 @@ static NSString *pageOrigin(NSURL *url) {
         return;
     }
     BOOL allow = a.targetFrame && !a.shouldPerformDownload && localPage(url) && [self.origin isEqual:pageOrigin(url)];
-    if (!allow) self.notice.stringValue = @"Navigation blocked. Enter the new local address in the bar.";
+    if (!allow && self.gamePane) self.notice.stringValue = @"Navigation blocked.";
     reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 - (void)webView:(WKWebView *)view decidePolicyForNavigationResponse:(WKNavigationResponse *)r
@@ -313,17 +358,23 @@ static NSString *pageOrigin(NSURL *url) {
         if (self.superview) [self.window makeFirstResponder:view];
         return;
     }
+    self.notice.hidden = YES;
     self.address.stringValue = view.URL.absoluteString ?: @"";
     self.notice.stringValue = view.title ?: @"Local preview";
 }
 - (void)webView:(WKWebView *)view didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
-    if (error.code != NSURLErrorCancelled) self.notice.stringValue = error.localizedDescription;
+    if (error.code != NSURLErrorCancelled) {
+        self.notice.hidden = NO;
+        if (self.generic) self.address.hidden = NO;
+        self.notice.stringValue = error.localizedDescription;
+    }
 }
 - (void)webView:(WKWebView *)view didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
     [self webView:view didFailProvisionalNavigation:navigation withError:error];
 }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)view {
-    self.notice.stringValue = @"Page stopped. Click Reload to try again.";
+    self.notice.hidden = NO;
+    self.notice.stringValue = self.gamePane ? @"Game stopped. Click Restart to try again." : @"Page stopped. Press ⌘R to retry.";
 }
 - (void)detach {
     if (!self.superview) return;

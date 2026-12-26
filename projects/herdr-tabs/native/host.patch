@@ -42,7 +42,7 @@ index bb389a1..28e8c60 100644
      embed(&base, "defaults/mods", "DEFAULT_MODS", "default_mods.rs");
      embed(&base, "defaults/icons", "DEFAULT_ICONS", "default_icons.rs");
 diff --git a/defaults/AGENTS.md b/defaults/AGENTS.md
-index 927be0f..61ba581 100644
+index 927be0f..10ba665 100644
 --- a/defaults/AGENTS.md
 +++ b/defaults/AGENTS.md
 @@ -18,6 +18,14 @@ mod. Nothing in the default interface is special: the spaces sidebar, the
@@ -51,40 +51,17 @@ index 927be0f..61ba581 100644
  
 +## Local macOS build
 +
-+The palette offers New Company tab, New Gantt tab, New Scenes tab, New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
-+WebKit needs one unsplit local tab. Enter the loopback address in the
-+native bar and press Return. Only open trusted local apps. An overlay
++Use the Clay sidebar to open or focus Company, Gantt and Scenes. The palette offers New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
++WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
++to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.
 +Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Mods have no WebKit API or script bridge.
 +
  ## Two programs
  
  - **`herdr-app`**, the window: spaces, tabs, layouts, panels.
-diff --git a/defaults/mods/new-menu/main.js b/defaults/mods/new-menu/main.js
-index 7b1a20f..9de9ce1 100644
---- a/defaults/mods/new-menu/main.js
-+++ b/defaults/mods/new-menu/main.js
-@@ -86,7 +86,7 @@ export default class NewMenu extends View {
-     const startAgent = agent => run("tab.new", { space: space?.id, argv: agent.run });
-     const installed = this.agents.filter(a => a.installed);
-     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
--    return v_flex().min_h(0).w_full().h(Math.min(491, 167 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
-+    return v_flex().min_h(0).w_full().h(Math.min(553, 260 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 31)).bg(t.popover).p(5).text_size(12.8)
-       .id("new-menu").track_focus(this.handle)
-       .on_key_down((e) => {
-         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
-@@ -96,6 +96,9 @@ export default class NewMenu extends View {
-         startAgent(agent);
-       })
-       .child(this.row("terminal", svg("icons/shell.svg").size(14), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
-+      .when(Boolean(space && !space.machine), el => el.child(this.row("company", svg("mods/workspace-chrome/monitor.svg").size(14), "Company", () => run("tab.new", { space: space.id, name: "Company", mod: "local-company" }))))
-+      .when(Boolean(space && !space.machine), el => el.child(this.row("gantt", svg("mods/workspace-chrome/monitor.svg").size(14), "Gantt", () => run("tab.new", { space: space.id, name: "Gantt", mod: "local-gantt" }))))
-+      .when(Boolean(space && !space.machine), el => el.child(this.row("scenes", svg("mods/workspace-chrome/monitor.svg").size(14), "Scenes", () => run("tab.new", { space: space.id, name: "Scenes", mod: "local-scenes" }))))
-       .child(div().px(9).pt(8).pb(4).text_size(11).text_color(t.dim).child("Start an agent"))
-       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
-         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(14).text_color(t.foreground) : image(a.icon).size(14), a.name,
 diff --git a/src/SKILL.md b/src/SKILL.md
-index e4f654e..48dcfa6 100644
+index e4f654e..1f0b474 100644
 --- a/src/SKILL.md
 +++ b/src/SKILL.md
 @@ -6,6 +6,14 @@ what the person sees. For starting, reading, messaging, waiting on or cleaning
@@ -93,9 +70,9 @@ index e4f654e..48dcfa6 100644
  
 +## Local macOS build
 +
-+The palette offers New Company tab, New Gantt tab, New Scenes tab, New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
-+WebKit needs one unsplit local tab. Enter the loopback address in the
-+native bar and press Return. Only open trusted local apps. An overlay
++Use the Clay sidebar to open or focus Company, Gantt and Scenes. The palette offers New WebKit tab, New Godot tab, New Unity tab and New Markdown tab.
++WebKit needs one unsplit local tab. Use Cmd-L in a generic WebKit tab
++to enter a trusted loopback address and press Return. An overlay
 +temporarily hides the web view. Close the tab to discard page state.
 +Choose a trusted project.godot in Godot or a WebGL build’s index.html in Unity. Company opens the local team view in Herdr Catalog. Gantt and Scenes open the timeline and gallery in the same catalog. A WebKit tab opens it when already running. Herdr Scenes Login starts the server and opens this build hidden. Render FPS counts reported frames, Web FPS counts browser callbacks. Mods have no WebKit API or script bridge.
 +
@@ -149,7 +126,7 @@ index 0433378..5fb8d0e 100644
 +            if background { cx.hide(); } else { cx.activate(true); }
  }
 diff --git a/src/window.rs b/src/window.rs
-index bf7b432..925f2b2 100644
+index bf7b432..b2e13c0 100644
 --- a/src/window.rs
 +++ b/src/window.rs
 @@ -11,6 +11,8 @@ mod movable;
@@ -170,7 +147,16 @@ index bf7b432..925f2b2 100644
              Content::Mod { .. } => self.render_slot(&n.id, cx),
              Content::Agent { .. } => match self.shown_agent() {
                  Some(addr) => match self.agent_view(&n.id, &addr) {
-@@ -6491,6 +6495,8 @@ impl Render for AppWindow {
+@@ -5423,6 +5427,8 @@ impl AppWindow {
+                     Some(tab) => {
+                         let style = self.pane_style();
+                         let frame = style.and_then(|style| pane_size::TabFrame::for_tab(style, tab));
++                        #[cfg(target_os = "macos")]
++                        let frame = if self.native_page().is_some() { None } else { frame };
+                         let tab_scope = match (pane.as_ref(), style) {
+                             (Some(pane), Some(style)) if std::ptr::eq(pane, style) => scope.for_tab(n, &tab.root, style),
+                             _ => scope,
+@@ -6491,6 +6497,8 @@ impl Render for AppWindow {
              self.sync_terminal_padding(cx);
          }
          let focused = self.focused_path(window, cx);

@@ -17,8 +17,7 @@ h2{font-size:21px;font-weight:600;letter-spacing:-.035em}
 p{font-size:14px;line-height:1.45;color:#c2b9d1;margin-top:5px}
 .caption span{margin-left:auto;font-size:22px;color:#dcbaff}
 @media(max-width:760px){section{grid-template-columns:1fr}.caption{padding:14px 16px;gap:12px}}
-a:nth-child(5) svg{background:#f7f5fc}
-a:nth-child(6) svg{background:radial-gradient(#342454,#0c081a)}
+a:nth-child(5) svg{background:radial-gradient(#342454,#0c081a)}
 
 header{position:relative}
 header nav{display:flex;gap:10px;position:absolute;right:0;bottom:6px}
@@ -26,10 +25,3 @@ header nav a{font-size:14px;font-weight:550;padding:10px 16px;border-radius:12px
 header nav a:first-child{background:#dec2ff;color:#2b1d38}
 header nav a:first-child:hover{background:#efddff}
 @media(max-width:900px){header nav{flex-wrap:wrap;position:static;margin:-10px 0 20px}}
-
-@media(min-width:761px){
-  .flow-card{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}
-  .flow-card .caption{padding-inline:32px}
-  .flow-card h2{font-size:clamp(24px,2.6vw,34px)}
-  .flow-card p{max-width:38ch;font-size:16px}
-}

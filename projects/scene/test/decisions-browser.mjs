@@ -141,10 +141,10 @@ async function run(view,savedTheme,empty=false){
     if(view==='scenes'){
       const link=await expect('a[href="?view=flow"]')
       assert.ok(link.querySelector('svg'))
-      assert.equal(document.querySelectorAll('section>a').length,7)
+      assert.equal(document.querySelectorAll('section>a').length,6)
       assert.match(link.textContent,/Decision Flow/)
       assert.equal(document.querySelector('a[href*="view=inbox"],a[href*="view=openui"]'),null)
-      assert.ok(document.querySelector('a[href="?view=company"]'))
+      assert.equal(document.querySelector('a[href="?view=company"],a[href="?view=gantt"]'),null)
       assert.deepEqual(seen,[])
       console.log('gallery client OK')
       return

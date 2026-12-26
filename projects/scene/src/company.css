@@ -8,8 +8,6 @@ body,h2,p{margin:0}
 .company button:disabled,.company select:disabled{opacity:.55;cursor:default}
 .company button:enabled:hover{background:#21334b;border-color:#55708c}
 .company :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
-.company a{color:var(--muted);font-size:14px;text-decoration:none}
-.company a:hover{color:white}
 .co-head,.co-brand,.co-meta,.co-title,.co-time>div,.co-error,.co-overlay{display:flex;align-items:center;gap:12px}
 .co-head,.co-title,.co-time>div,.co-error{justify-content:space-between}
 .co-head{min-height:76px;flex-wrap:wrap;padding:12px 0}
@@ -21,7 +19,6 @@ body,h2,p{margin:0}
 .co-summary button{padding:4px 8px;color:#ffbc9b}
 .co-ticket{justify-content:space-between;margin-top:8px}
 .co-ticket span[draggable=true]{cursor:grab;color:var(--mint)}
-.co-ticket a{font-size:12px}
 .co-meta select{padding:6px 8px}
 .co-time button[aria-pressed=true]{background:#243950;color:white}
 .co-meta,.co-time,.co-overlay,.co-title label,.co-sample{font-size:12px;color:var(--muted)}

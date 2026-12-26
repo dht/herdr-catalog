@@ -79,18 +79,6 @@ function Nodes({depth}:{depth:boolean}) {
   </>
 }
 
-function Schedule() {
-  return <g transform="translate(54 30)">
-    {range(19).map(i=><path key={i} d={`M${i*25},0v160`} stroke="#dbd5ec"/>)}
-    {[0,0,3,5,2,8,10,12].map((offset,i)=>
-      <g key={i} transform={`translate(${offset*25} ${i*21})`}>
-        {i%4===0 ? <rect width="310" height="6" rx="3" fill="#6446b4"/> :
-          range(6).map(j=><rect key={j} x={j*25+1} width="23" height="15" rx="3"
-            fill={j<3?'#74cdb2':j===3?(i===6?'#ff9056':'#7353cf'):'#d7d2e4'}/>)}
-      </g>)}
-  </g>
-}
-
 function Planets() {
   return <>
     {[[204,108,66,'#ff774c'],[330,130,39,'#7767fc'],[397,55,24,'#e959a7']].map(([x,y,r,color],i)=>
@@ -153,7 +141,6 @@ const views = [
   ['Work graph', 'Trace a decision to its epic and replay the work over time.', 'graph', <Nodes depth={false}/>],
   ['Solstice', 'Split the image and tune the light, color and grain.', 'effects', <Sun/>],
   ['Spatial graph', 'Orbit the network and adjust the forces between nodes.', 'spatial', <Nodes depth/>],
-  ['Gantt', 'Follow ticket phases on an estimated calendar and inspect blockers.', 'gantt', <Schedule/>],
   ['Orbit', 'Explore epics as planets and inspect their crews.', 'orbit', <Planets/>],
   ['Decision Flow', 'Trace the evidence for a checkout release. Compare three rollout plans and see what happens next.', 'flow', <DecisionMap/>],
 ] as const
@@ -161,12 +148,12 @@ const views = [
 function Gallery() {
   return <main>
     <header><div><span>CLAY</span> / 01–{String(views.length).padStart(2, '0')}</div><h1>Scene studies</h1>
-      <nav><a href="?view=company">Company</a><a href="?view=gantt">Gantt</a><a href="?view=balance">Balance v1</a><a href="?view=studio">Agent studio</a></nav>
+      <nav><a href="?view=balance">Balance v1</a><a href="?view=studio">Agent studio</a></nav>
     </header>
     <section>{views.map(([name,copy,path,art],i)=>
-      <a className={path==='flow'?'flow-card':undefined} href={path ? '?view='+path : './'} key={name}>
+      <a href={path ? '?view='+path : './'} key={name}>
         <svg viewBox="0 0 560 220" aria-hidden="true">
-          {i>0 && path!=='gantt' && path!=='flow' && range(110).map(n=><circle key={n} cx={n*53.7%560} cy={n*n*11.3%220} r={n%3*.34+.25} fill="#c5d7ff" opacity=".46"/>)}
+          {i>0 && path!=='flow' && range(110).map(n=><circle key={n} cx={n*53.7%560} cy={n*n*11.3%220} r={n%3*.34+.25} fill="#c5d7ff" opacity=".46"/>)}
           {art}
         </svg>
         <div className="caption"><b>0{i+1}</b><div><h2>{name}</h2><p>{copy}</p></div><span>↗</span></div>

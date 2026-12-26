@@ -1,6 +1,3 @@
 {
-  "place": "none",
-  "palette": [
-    { "title": "New Scenes tab", "command": "tab.new", "args": { "name": "Scenes", "mod": "local-scenes" }, "words": "gallery clay 3d webgl" }
-  ]
+  "place": "none"
 }

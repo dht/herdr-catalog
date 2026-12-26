@@ -143,7 +143,7 @@ function App(){
     return ()=>window.removeEventListener('message',message)
   },[engine])
   useEffect(()=>{Reflect.set(window,'__herdrGameFPS',fps||undefined)},[fps])
-  if(!state || !last)return <main className="company"><p role="status">{error||'Connecting to Clay…'}</p><a href="?view=scenes">← Scenes</a></main>
+  if(!state || !last)return <main className="company"><p role="status">{error||'Connecting to Clay…'}</p></main>
   const {projects,revision,token}=state
   function ask(title:string,detail:string,command:object){
     if(can)setConfirm({title,detail,command,revision,token})
@@ -184,7 +184,7 @@ function App(){
   const reviewer=worker?.role==='PR reviewer'
   return <main className="company">
     <header className="co-head">
-      <div className="co-brand"><b>Clay <span>/</span> Company</b><a href="?view=gantt">Gantt</a><a href="?view=scenes">Scenes</a></div>
+      <div className="co-brand"><b>Clay <span>/</span> Company</b></div>
       <div className="co-summary">
         <strong>{running} running</strong><span>{completed} done</span>
         {attention.length>0&&<button onClick={()=>select(attention[0].id)}>{attention.length} need attention</button>}
@@ -250,9 +250,8 @@ function App(){
           {!live||busy(worker)? <p>{worker.ticket??'No assigned ticket'} · {worker.status}</p>:<>
             <label>Clay ticket<select value={chosen?.id??''} onChange={e=>setTicket(e.target.value)} disabled={!can}>
               {tickets.map(t=><option value={t.id} key={t.id}>{t.title}</option>)}</select></label>
-            {chosen&&<div className="co-ticket">
-              {engine==='three'&&<span draggable={can} onDragStart={e=>{e.dataTransfer.setData(ticketMime,chosen.id);e.dataTransfer.effectAllowed='copy'}}>⠿ Drag ticket to agent</span>}
-              <a href={'?view=gantt&ticket='+encodeURIComponent(chosen.id)}>Timeline ↗</a>
+            {chosen&&engine==='three'&&<div className="co-ticket">
+              <span draggable={can} onDragStart={e=>{e.dataTransfer.setData(ticketMime,chosen.id);e.dataTransfer.effectAllowed='copy'}}>⠿ Drag ticket to agent</span>
             </div>}
             {reviewer&&<div className="co-refs"><input aria-label="Base commit" placeholder="Base commit" value={base} onChange={e=>setBase(e.target.value)}/>
               <input aria-label="Head commit" placeholder="Head commit" value={head} onChange={e=>setHead(e.target.value)}/></div>}

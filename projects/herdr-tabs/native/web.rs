@@ -41,7 +41,7 @@ fn page_node(tab: &Tab) -> Option<&Node> {
 }
 
 impl AppWindow {
-    fn native_page(&self) -> Option<&Node> {
+    pub(super) fn native_page(&self) -> Option<&Node> {
         if !self.overlays.is_empty() || self.drag.is_some() || self.pane_drag.is_some()
             || self.float_drag.is_some() || self.model.active_space()?.machine.is_some() {
             return None;

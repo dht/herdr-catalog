@@ -1,6 +1,2 @@
 body{margin:0;background:#f4f3f8}
 body:has(.epic-timeline[data-theme=dark]){background:#15111e}
-
-.epic-timeline header nav{display:flex;gap:16px;position:absolute;right:0;top:6px}
-.epic-timeline header nav a{position:static}
-@media(max-width:560px){.epic-timeline header nav{position:static;margin-bottom:8px}}
