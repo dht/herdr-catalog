@@ -83,16 +83,20 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
     assert.deepEqual(calls.pop(),['tab.select',{id:name}])
   }
   nativePreview=true
-  for(width of [44,88,144,280,340,440,536,720]) {
-    for(const name of ['Company','Orchestrator','Scenes','Gantt']) {
-      const action=find(launcher,'open-'+name.toLowerCase())
+  for(width of [44,95,96,144,259,260,280,340,440,536,720]) {
+    const actions=walk(launcher.render()).filter(n=>n.props?.id?.[0]?.startsWith('open-'))
+    assert.deepEqual(actions.map(n=>n.props.id[0]),['open-orchestrator','open-scenes','open-gantt'])
+    for(const [i,name] of ['Orchestrator','Scenes','Gantt'].entries()) {
+      const action=actions[i]
       assert.equal(action.props.accessibility_label[0],name)
-      assert.equal(walk(action).includes(name),width>=340)
-      assert.equal(action.props.h[0],width<96?12.75:60)
+      assert.equal(walk(action).includes(name),width>=260)
+      assert.equal(action.props.h[0],width<96?18:60)
     }
-    assert.equal(find(launcher,'open-inbox'),undefined)
+    if(width>=96)assert.deepEqual(actions[0].props.flex_grow,[2])
   }
-  for(const name of ['Company','Scenes','Gantt']){
+  click(launcher,'open-orchestrator')
+  assert.match(calls.pop().title,/Select a local Codex session/)
+  for(const name of ['Scenes','Gantt']){
     const id='open-'+name.toLowerCase()
     const mod='local-'+name.toLowerCase()
     const split='split-'+name
@@ -109,7 +113,7 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
     assert.deepEqual(calls.pop(),['tab.select',{id:mod}])
   }
   machine='remote'
-  click(launcher,'open-company')
+  click(launcher,'open-scenes')
   assert.match(calls.pop().title,/local space/)
   machine=''
   const webkit=new Board()
@@ -328,7 +332,10 @@ test('WebKit opens Company once per launch after local restoration, including wi
   const calls=[], storage=new Map(), data=new Map([['layout','clay']])
   const space={id:'this',active:true,machine:null,name:'Home',folder:'/tmp/projects',
     tabs:[{name:'Shell',id:'shell',active:true,panes:1}]}
-  const panes=[]
+  // A restored split cannot host the native city. Startup must create an
+  // unsplit tab even though Company is no longer a sidebar action.
+  space.tabs.push({name:'Company',id:'split',panes:2})
+  const panes=[{tab:'split',mod:'local-company'}]
   let tag='101.22.33', state='loading', nativePreview=true, checking=false
   const host={...spaces, View:class {}, div:element, h_flex:element, v_flex:element, svg:element,
     checking:()=>checking,props:()=>({nativePreview}),theme:()=>({}),layout:()=>({}),home:()=>'/tmp',
@@ -353,7 +360,11 @@ test('WebKit opens Company once per launch after local restoration, including wi
   }
   const view=await mount()
   assert.deepEqual(calls,[])
+  space.active=false
   state='ready'
+  view.render()
+  assert.deepEqual(calls,[])
+  space.active=true
   view.render()
   view.render()
   await mount()
@@ -380,6 +391,8 @@ test('WebKit opens Company once per launch after local restoration, including wi
   data.set('layout','other')
   await mount()
   data.set('layout','clay')
+  tag='invalid'
+  await mount()
   tag=''
   await mount()
   assert.deepEqual(calls,[])

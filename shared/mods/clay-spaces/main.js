@@ -186,11 +186,11 @@ export default class ClaySpaces extends View {
         .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
         .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
     const native = props()?.nativePreview;
-    const views = native ? [["Company", "local-company"], ["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
+    const views = native ? [["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
       : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
     const lead = native ? this.lead().target : null;
     const stack = width < 96;
-    const compact = width < (native ? 340 : 220);
+    const compact = width < (native ? 260 : 220);
     const gap = narrow ? 3 : 7;
     const rowHeight = 60;
     const actionHeight = stack ? (rowHeight + gap) / views.length - gap : rowHeight;
@@ -198,19 +198,26 @@ export default class ClaySpaces extends View {
     for (const [name, mod] of views) {
       const key = name.toLowerCase();
       const icon = name === "Epics" ? "company" : key;
-      const selected = mod === "lead" ? lead?.agent.focused : all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
+      const primary = mod === "lead";
+      const selected = primary ? lead?.agent.focused : all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
         && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
-      const tip = mod === "lead" ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
+      const tip = primary ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
         " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + name;
-      const vertical = width < (native ? 580 : 440);
+      const vertical = width < (primary ? 320 : 440);
+      const labelSize = !vertical ? 14 : native && !primary && width < 340 ? 10.5 : 12;
       const action = (vertical ? v_flex() : h_flex()).id("open-" + key).role("button")
         .accessibility_label(name).aria_selected(!!selected).tooltip(tip)
         .cursor_pointer().h(actionHeight).min_w(0).rounded(stack ? 5 : 9).items_center().justify_center()
         .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
-        .gap(vertical ? 2 : 8).bg(selected ? t.selected : t.surface).text_color(t.foreground)
-        .hover(s => s.bg(t.hover)).on_click((event, cx) => mod === "lead" ? this.orchestrate(event, cx) : this.openView(name, mod))
-        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : 19).text_color(t.accent))
-        .when(!compact, el => el.child(div().text_size(vertical ? (native && width < 405 ? 10.5 : 12) : 14).font_semibold().child(name)));
+        .when(primary && !stack, el => el.flex_grow(2))
+        .gap(vertical ? 2 : 8).bg(primary ? t.accent : selected ? t.selected : t.surface)
+        .text_color(primary ? t.accent_foreground : t.foreground)
+        .when(primary && !!selected, el => el.border(1).border_color(t.foreground))
+        .hover(s => primary ? s.opacity(.9) : s.bg(t.hover))
+        .on_click((event, cx) => primary ? this.orchestrate(event, cx) : this.openView(name, mod))
+        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : primary ? 23 : 19)
+          .text_color(primary ? t.accent_foreground : t.accent))
+        .when(!compact, el => el.child(div().text_size(labelSize).font_semibold().child(name)));
       navigation.child(action);
     }
     return v_flex().size_full().bg(t.chrome).justify_center().px(narrow ? 2 : 12).gap(8)

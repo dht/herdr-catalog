@@ -99,6 +99,29 @@ function openWeb() {
 export default class Tabs extends View {
   async close() { this.markdown?.close(); }
 
+  /** @type {{space:string,until:number} | null} */
+  openingCompany = null;
+
+  openCompany() {
+    const space = spaces().find(s => s.active);
+    if (!space || space.machine) {
+      notify({title: "Select a local space to open Company"});
+      return;
+    }
+    const all = panes();
+    const existing = space.tabs.find(tab => tab.panes === 1 &&
+      all.some(p => p.tab === tab.id && p.mod === "local-company"));
+    if (existing) {
+      this.openingCompany = null;
+      run("tab.select", {id: existing.id});
+      return;
+    }
+    // Allow Core to publish the new tab before processing a double click.
+    if (this.openingCompany?.space === space.id && this.openingCompany.until > Date.now()) return;
+    this.openingCompany = {space: space.id, until: Date.now() + 1000};
+    run("tab.new", {name: "Company", mod: "local-company"});
+  }
+
   init(_props, cx) {
     if (props()?.reader === "markdown") {
       this.markdown = new Markdown();
@@ -330,8 +353,10 @@ export default class Tabs extends View {
     const iconWidths = enabled.filter(panel => panel === "files" || panel === "changes").length * 32;
     const panelLabels = tabRoom >= 110 + panelWidths;
     const panelIcons = panelLabels || tabRoom >= 110 + iconWidths;
-    const showWeb = tabRoom >= 212 + panelWidths;
-    const tabWidth = tabRoom - (showWeb ? 28 : 0) - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
+    const showCompany = props()?.nativePreview && tabRoom >= 118 + panelWidths;
+    const companyWidth = showCompany ? 28 : 0;
+    const showWeb = tabRoom >= 212 + panelWidths + companyWidth;
+    const tabWidth = tabRoom - companyWidth - (showWeb ? 28 : 0) - (panelLabels ? panelWidths : panelIcons ? iconWidths : 0);
     const narrowTab = tabWidth < 145;
 
     const stop = (_e, cx) => cx.stop_propagation();
@@ -447,6 +472,9 @@ export default class Tabs extends View {
         .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+        .when(showCompany, el => el.child(button("tab-company",
+          svg("mods/clay-spaces/company.svg").size(16).text_color(onSheet.some(p => p.mod === "local-company") ? t.accent : t.muted),
+          "Open or focus Company", () => this.openCompany())))
         .when(showWeb, el => el
           .child(button("tab-web", svg("mods/workspace-chrome/monitor.svg").size(16), "New Web tab", openWeb)))
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
