@@ -5,26 +5,46 @@
 <title>{{{ PRODUCT_NAME }}}</title>
 <style>
 html,body,canvas { margin:0; width:100%; height:100%; overflow:hidden; display:block; background:#131525; color:#e3e7ff; font:13px system-ui }
-#progress { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none }
+#progress { position:fixed; inset:0; display:grid; place-items:center; padding:2rem; text-align:center; overflow-wrap:anywhere; pointer-events:none }
 #stats { position:fixed; left:1rem; bottom:1rem; font-variant-numeric:tabular-nums }
 </style>
-<canvas id="unity-canvas" tabindex="-1"></canvas>
+<canvas id="unity-canvas" width="960" height="540" tabindex="-1"></canvas>
 <div id="progress" role="status">Loading Unity…</div><output id="stats"></output>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
 const progress = document.querySelector('#progress');
 const stats = document.querySelector('#stats');
 const productName = "{{{ PRODUCT_NAME }}}";
-createUnityInstance(document.querySelector('canvas'), {
+const canvas = document.querySelector('canvas');
+let failed = false;
+function showFailure(message) {
+  failed = true;
+  progress.style.display = 'grid';
+  progress.textContent = 'Unity player error · ' + String(message).split('\n')[0].slice(0, 260);
+  console.error(message);
+  return true;
+}
+canvas.addEventListener('webglcontextlost', () => showFailure('Graphics context lost. Reload the player.'));
+const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+if (typeof createUnityInstance !== 'function') showFailure('Loader unavailable. Check the Web export.');
+else createUnityInstance(canvas, {
+  arguments: [],
+  showBanner: (message, type) => type === 'error' ? showFailure(message) : console.warn(message),
+  errorHandler: showFailure,
+  // Retain the last frame when WebKit composites the embedded canvas.
+  webglContextAttributes: { preserveDrawingBuffer: webkit, powerPreference: 2 },
   dataUrl: "Build/{{{ DATA_FILENAME }}}",
   frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
   codeUrl: "Build/{{{ CODE_FILENAME }}}",
   streamingAssetsUrl: "StreamingAssets",
   companyName: "Herdr", productName, productVersion: "1.0",
-  devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
-}, fraction => progress.textContent = 'Loading Unity · ' + Math.floor(100*fraction) + '%')
+  devicePixelRatio: webkit ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+}, fraction => {
+  if (!failed) progress.textContent = 'Loading Unity · ' + Math.floor(100*fraction) + '%';
+})
 .then(instance => {
-  progress.remove();
+  if (failed) return;
+  progress.style.display = 'none';
   let previous = '';
   const sync = () => {
     let state;
@@ -47,6 +67,6 @@ createUnityInstance(document.querySelector('canvas'), {
     if (parent !== window) parent.postMessage({clayEngine: 'unity', fps}, location.origin);
     else if (productName === 'Clay Company') stats.textContent = 'Unity · ' + fps.toFixed(1) + ' FPS';
   }, 1000);
-}).catch(error => { progress.textContent = 'Unity failed to load. ' + error; });
+}).catch(showFailure);
 </script>
 </html>

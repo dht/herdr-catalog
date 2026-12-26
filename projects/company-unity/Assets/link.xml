@@ -1,0 +1,4 @@
+<linker>
+  <!-- Preserve scene-loading entry points used internally by the Unity 6000.7 Web player. -->
+  <assembly fullname="UnityEngine.ContentLoadModule" preserve="all" />
+</linker>
