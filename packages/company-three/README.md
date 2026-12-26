@@ -30,7 +30,7 @@ export function Preview({workers}: {workers: CompanyWorker[]}) {
 
 A worker needs a unique string `id`, `name`, `role`, `status` and a zero-based `project`. By default the three project names correspond to the mint, amber and lavender decks. A fourth project switches the city to a grid with adjacent bridges, automatic camera framing and panning. Passing custom `sites` opts out of the grid and uses the original camera framing.
 
-Pass `progress` as one array per project, in project order. Each entry is a milestone with a `title` and `status`. Signs show completed milestones over the total. Hover a sign to see its milestones. The original three landmarks keep their architecture. Each added building renders up to twelve milestones from the bottom up. A finished floor has windows and green trim. An unfinished floor shows framing with amber trim for active work, red for blocked work and slate for open work. Omit `progress` during historical playback when only a roster snapshot is available.
+Pass `progress` as one array per project, in project order. Each entry is a milestone with a `title` and `status`. Signs show completed milestones over the total. Hover a sign to see its milestones. Every live site, including the original three landmarks, renders one floor per effort from the bottom up, up to twelve. The round control tower and mirrored office towers share a status palette. Each sign shows the same colors in milestone order. A one-effort site shows the milestone name and status directly. A finished floor has lit windows and green trim. An unfinished floor shows framing with amber trim for active work, red for blocked work and slate for open work. A crane stays on site until all efforts are done. The model doesn't advance on a timer. Omit `progress` during historical playback when only a roster snapshot is available.
 
 - The city reports `onFps` roughly once a second. `paused` freezes movement while allowing inspection and orbit controls.
 - To move a worker, write its ID to `text/plain` during drag start. A valid district drop calls `onDropWorker(workerId, projectIndex)`.
@@ -44,7 +44,7 @@ Pass `progress` as one array per project, in project order. Each entry is a mile
 | Package root | `CompanyCity` includes the canvas. `CompanyWorld` adds lighting, a grid, camera controls and districts inside an existing orthographic canvas. |
 | `/atoms` | `SceneLabel` anchors a DOM element in 3D. `Model`, `WorkerRing`, `ProjectSign` and `DistrictGlow` render individual parts. |
 | `/molecules` | `WorkerBot` renders one animated worker. `ProjectDistrict` filters a roster by project and shares role meshes. `TransitBridge` joins two sites. |
-| `/geometry` | `createGeometryBatch`, `buildDistrictModel` and `buildWorkerModel` produce Three.js geometry. Dispose externally created meshes when the final consumer unmounts. |
+| `/geometry` | `createGeometryBatch`, `buildProjectModel`, `buildDistrictModel` and `buildWorkerModel` produce Three.js geometry. Dispose externally created meshes when the final consumer unmounts. |
 | `/layout` | `companySites`, `workerRoles`, `workerSlot` and `workerColor` describe placement and appearance. |
 | `/interactions` | `createCompanyPicker` resolves a ray through nested worker and district meshes. `bindCompanyDrops` attaches drag handlers and returns a cleanup function. |
 | `/types` | Type-only imports for snapshots, sites, model parts and callbacks. |

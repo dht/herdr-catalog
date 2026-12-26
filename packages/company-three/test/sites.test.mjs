@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { OrthographicCamera, Vector3 } from 'three'
+import { Color, OrthographicCamera, Vector3 } from 'three'
 import { cityLayout, companySites, projectLabel } from '@scratchpad/company-three/layout'
-import { buildDistrictModel, milestoneRoof } from '@scratchpad/company-three/geometry'
+import { buildDistrictModel, buildProjectModel, milestoneColor, milestoneRoof } from '@scratchpad/company-three/geometry'
 
 test('the original triangle and caller-supplied site positions retain their routing', () => {
   assert.equal(cityLayout(3).sites, companySites)
@@ -73,4 +73,57 @@ test('floors grow to twelve, use distinct status lighting and gain windows on co
   assert.ok(done.rgb.length > open.rgb.length)
   assert.ok(build(2,'done').height > open.height)
   assert.deepEqual(build(12,'blocked'), build(13,'blocked'))
+})
+
+// Read the actual baked geometry, including the circular tower's discs.
+function lightLevels(mesh, hex) {
+  const {color, position} = mesh.attributes
+  const expected = new Color(hex)
+  const levels = new Set()
+  for (let i=0; i<color.count; i++) {
+    if (Math.abs(color.getX(i)-expected.r) < 1e-5 &&
+        Math.abs(color.getY(i)-expected.g) < 1e-5 &&
+        Math.abs(color.getZ(i)-expected.b) < 1e-5)
+      levels.add(position.getY(i))
+  }
+  return [...levels].sort((a,b) => a-b)
+}
+
+test('every landmark and new site shows distinct effort levels in source order and a crane until done', () => {
+  const statuses = ['blocked','active','done','open']
+  const milestones = statuses.map(status => ({title:'Step',status}))
+  assert.equal(new Set(statuses.map(milestoneColor)).size,4)
+  for (const index of [0,1,2,3,4,5]) {
+    // Keep the amber district's accent out of the active stripe measurement.
+    const site = {...companySites[index%3], color:'#a1d7f0'}
+    const parts = buildProjectModel(site,index,milestones)
+    const levels = statuses.map(s => lightLevels(parts[1],milestoneColor(s)))
+    let previous = 0
+    for (const level of levels) {
+      assert.ok(level[0] > previous)
+      previous = level.at(-1)
+    }
+    assert.ok(lightLevels(parts[1],'#ffe08a').length > 0)
+    const done = buildProjectModel(site,index,milestones.map(m => ({...m,status:'done'})))
+    assert.equal(lightLevels(done[1],'#ffe08a').length,0)
+    assert.equal(lightLevels(done[1],milestoneColor('blocked')).length,0)
+    assert.ok(lightLevels(done[1],site.color).length > lightLevels(parts[1],site.color).length)
+    for (const mesh of [...parts,...done]) mesh.dispose()
+  }
+})
+
+test('one-effort sites stand tall, and playback with no effort data keeps the static landmarks', () => {
+  for (const [index,site] of companySites.entries()) {
+    const tasks = [{title:'Launch',status:'active'}]
+    const construction = buildProjectModel(site,index,tasks)
+    const historic = buildProjectModel(site,index)
+    const empty = buildProjectModel(site,index,[])
+    construction[0].computeBoundingBox()
+    assert.ok(construction[0].boundingBox.max.y > 1.5)
+    assert.ok(construction[0].boundingBox.max.y < milestoneRoof(tasks))
+    assert.notDeepEqual(construction[0].attributes.position.array, historic[0].attributes.position.array)
+    assert.deepEqual(empty[0].attributes.position.array, historic[0].attributes.position.array)
+    assert.equal(lightLevels(historic[1],'#ffe08a').length,0)
+    for (const mesh of [...construction,...historic,...empty]) mesh.dispose()
+  }
 })

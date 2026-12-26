@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { DistrictGlow, Model, ProjectSign } from '../atoms'
-import { buildDistrictModel, buildWorkerModel, milestoneRoof } from '../geometry'
+import { buildProjectModel, buildWorkerModel, milestoneRoof } from '../geometry'
 import type { CityTarget } from '../interactions'
 import { workerRoles } from '../layout'
 import type { CompanySelection, CompanySite, CompanyWorker, ProjectProgress } from '../types'
@@ -22,8 +22,7 @@ export function ProjectDistrict({
 }: ProjectDistrictProps) {
   const team = workers.filter(w => w.project === index)
   const active = target ? target.project === index : team.some(w => w.id === selected)
-  const floors = index >= 3 && progress?.length ? progress : undefined
-  const parts = useMemo(() => buildDistrictModel(site, floors ?? index % 3), [site, index, floors])
+  const parts = useMemo(() => buildProjectModel(site, index, progress), [site, index, progress])
   // A change in roster size only changes placement. All bots of a role share one mesh pair.
   const occupied = team.length > 0
   const models = useMemo(() => occupied ? workerRoles.map(role => buildWorkerModel(role, site.color)) : [], [site.color, occupied])
@@ -38,7 +37,7 @@ export function ProjectDistrict({
     onClick={e => { e.stopPropagation(); if (e.delta < 6) onProject(index) }}>
     <Model parts={parts}/>
     <DistrictGlow color={site.color} active={active}/>
-    <ProjectSign site={site} progress={progress} grid={grid} roof={floors && milestoneRoof(floors)}
+    <ProjectSign site={site} progress={progress} grid={grid} roof={progress?.length ? milestoneRoof(progress) : undefined}
       index={index} title={title} active={active} onSelect={() => onProject(index)}/>
     {team.map((worker, slot) => {
       const variant = workerRoles.findIndex(role => role === worker.role)

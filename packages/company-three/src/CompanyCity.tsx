@@ -3,7 +3,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import type { Group } from 'three'
 import { bindCompanyDrops, createCompanyPicker, type CityTarget } from './interactions'
-import { cityLayout } from './layout'
+import { cityLayout, companySites } from './layout'
+import { milestoneRoof } from './geometry'
 import { ProjectDistrict, TransitBridge } from './molecules'
 import type { CompanyCityProps } from './types'
 
@@ -18,7 +19,9 @@ export function CompanyWorld({
   const {sites, bridges, width, height, radius} = useMemo(() => cityLayout(projects.length, custom), [projects.length, custom])
   // Keep the outer roof signs clear of the overlay controls in the top corners.
   const availableHeight = radius ? Math.max(size.height * .75, size.height - 110) : size.height
-  const zoom = Math.min(size.width / width, availableHeight / height)
+  const rearLift = sites === companySites && progress?.[1]?.length
+    ? Math.max(0, milestoneRoof(progress[1]) - sites[1].roof) : 0
+  const zoom = Math.min(size.width / width, availableHeight / (height + 2 * rearLift))
   useFrame((_, dt) => {
     const s = stats.current
     s.frames++

@@ -1,5 +1,6 @@
 import { Color } from 'three'
 import { projectLabel } from '../layout'
+import { milestoneColor } from '../geometry'
 import type { CompanySite, ModelParts, ProjectProgress } from '../types'
 import { SceneLabel } from './SceneLabel'
 
@@ -48,14 +49,24 @@ export function ProjectSign({site, title, index, active, onSelect, progress, roo
 }) {
   const {count, tooltip} = projectLabel(title, progress)
   const compact = grid && !!count
+  const single = progress?.length === 1 ? progress[0] : undefined
   return <SceneLabel layer={3} maxSpan={grid ? 6 : undefined} position={[0,roof ?? site.roof,-.9]}>
-      <button data-clay-project={index} title={tooltip} aria-label={'Select project '+tooltip} onClick={onSelect}
-        style={{display:'flex',alignItems:'center',maxWidth:'100%',gap:compact ? 3 : 7,padding:compact ? '4px' : '6px 9px',borderRadius:8,cursor:'pointer',
-          font:'600 12px system-ui',lineHeight:'16px',background:'#0c192df5',color:'#f2f7ff',
-          boxShadow:'0 4px 14px #050d1b80',border:'1px solid '+site.color+(active?'':'77')}}>
+    <button data-clay-project={index} title={tooltip} aria-label={'Select project '+tooltip} onClick={onSelect}
+      style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',maxWidth:'100%',gap:4,padding:compact ? '4px 6px' : '6px 9px',
+        borderRadius:8,cursor:'pointer',font:'600 12px system-ui',lineHeight:'16px',background:'#0c192df5',color:'#f2f7ff',
+        boxShadow:'0 4px 14px #050d1b80',border:'1px solid '+site.color+(active?'':'77')}}>
+      <span style={{display:'flex',alignItems:'center',gap:compact ? 4 : 7}}>
         {!compact && <span style={{color:site.color,font:'bold 11px monospace'}}>{String(index + 1).padStart(2, '0')}</span>}
         <span style={{maxWidth:'min(14vw,132px)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{title}</span>
-        {count && <span style={{color:site.color,font:'bold 11px monospace',whiteSpace:'nowrap'}}>{count}</span>}
-      </button>
-    </SceneLabel>
+        {count && <span style={{marginLeft:'auto',color:site.color,font:'bold 11px monospace',whiteSpace:'nowrap'}}>{count}</span>}
+      </span>
+      {single ? <span aria-hidden style={{textAlign:'left',font:'500 11px system-ui',lineHeight:'14px',maxWidth:'min(28vw,196px)',
+        overflow:'hidden',whiteSpace:'nowrap',textOverflow:'ellipsis',color:'#c6d6ed'}}>
+        <strong style={{color:milestoneColor(single.status),textTransform:'capitalize'}}>{single.status}</strong>
+        {' · ' + single.title}
+      </span> : !!progress?.length && <span aria-hidden style={{display:'flex',gap:2}}>
+        {progress.map(({status}, i) => <span key={i} style={{flex:1,height:4,borderRadius:2,background:milestoneColor(status)}}/>)}
+      </span>}
+    </button>
+  </SceneLabel>
 }

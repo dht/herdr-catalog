@@ -36,15 +36,32 @@ export function createGeometryBatch() {
   }
 }
 
-const floorHeight = .28
 const maxFloors = 12
 
-export function milestoneRoof(progress: ProjectProgress) {
-  return Math.min(maxFloors, progress.length) * floorHeight + .72
+export function milestoneColor(status: string) {
+  switch (status) {
+    case 'done': return '#77ffb1'
+    case 'active': return '#ffbe61'
+    case 'blocked': return '#ff657d'
+    default: return '#92b1d4'
+  }
 }
 
-export function buildDistrictModel({color, glass}: CompanySite, design: number | ProjectProgress): ModelParts {
-  const index = typeof design === 'number' ? design : 0
+// A single milestone gets a full storey. Larger sets fit below the camera's top edge.
+function constructionHeight(count: number) {
+  return .9 + Math.min(maxFloors, count) * .165
+}
+
+export function milestoneRoof(progress: ProjectProgress) {
+  return constructionHeight(progress.length) + 1.58
+}
+
+export function buildDistrictModel(site: CompanySite, design: number | ProjectProgress): ModelParts {
+  return typeof design === 'number' ? buildProjectModel(site, design) : buildProjectModel(site, 3, design)
+}
+
+export function buildProjectModel({color, glass}: CompanySite, project: number, progress?: ProjectProgress): ModelParts {
+  const index = project % 3
   const base = createGeometryBatch(), light = createGeometryBatch()
   base.disc('#121e33',0,-.47,0,2.4,.28,12)
   light.disc(color,0,-.36,0,2.57,.055,12)
@@ -83,28 +100,78 @@ export function buildDistrictModel({color, glass}: CompanySite, design: number |
     for (const s of [-1,0,1]) base.box(trim,x+s*.12,h+.31,z,.052,.017,d*.36,angle)
     return h+.31
   }
-  if (typeof design !== 'number') {
-    // A continuous core supports open floors even when milestones finish out of order.
-    const floors = design.slice(0, maxFloors)
-    const height = floors.length * floorHeight
-    base.box(ink,0,.08,-.85,2.05,.16,1.28,0,.03)
-    base.box(trim,0,.15+height/2,-.85,.43,height+.08,.43)
+  if (progress?.length) {
+    const floors = progress.slice(0, maxFloors)
+    const height = constructionHeight(floors.length)
+    const pitch = height / floors.length
+    const round = index === 1
+    const direction = index === 2 ? -1 : 1
+    const x = round ? 0 : -.17 * direction, z = -.89
+    const unfinished = progress.some(m => m.status !== 'done')
+    // Keep the circular control tower and mirrored office silhouettes. Only the
+    // central stack carries status bands. Its service core supports open floors.
+    base.box(trim,x,.15+height/2,z,.38,height+.07,.38)
+    if (round) base.disc(ink,x,.08,z,1.02,.16)
+    else base.box(ink,x,.08,z,1.96,.16,1.3,0,.04)
     floors.forEach(({status}, i) => {
-      const y = .16+i*floorHeight
+      const y = .16+i*pitch, mid = y+pitch/2
       const done = status === 'done'
-      const stripe = done ? '#77ffb1' : status === 'active' ? '#ffbe61' : status === 'blocked' ? '#ff657d' : trim
-      base.box('#314462',0,y,-.85,1.96,.055,1.21)
-      if (done) {
-        base.box(glass,0,y+.14,-.85,1.84,.24,1.1)
-        for (let j=-3; j<=3; j++) light.box(color,j*.245,y+.14,-.295,.15,.095,.02)
+      const stripe = milestoneColor(status)
+      if (round) {
+        const radius = .92 - .2 * i/floors.length
+        base.disc('#314462',x,y,z,radius+.05,.06)
+        light.disc(stripe,x,y+.04,z,radius+.07,.06)
+        if (done) base.disc(glass,x,mid,z,radius,pitch-.05)
+        const segments = done ? 24 : 8
+        for (let j=0; j<segments; j++) {
+          const a = tau*j/segments, sx = x + radius*Math.sin(a), sz = z + radius*Math.cos(a)
+          if (done) light.box(j%4 ? color : '#d0e9ff',sx,mid+.02,sz,.14,pitch*.44,.02,a)
+          else base.box(trim,sx,mid,sz,.075,pitch,.075,a)
+        }
       } else {
-        for (const x of [-.86,.86]) for (const z of [-1.36,-.34])
-          base.box(trim,x,y+.14,z,.07,.26,.07)
+        base.box('#314462',x,y,z,1.88,.06,1.21)
+        light.box(stripe,x,y+.04,z,1.92,.06,1.25)
+        if (done) {
+          base.box(glass,x,mid,z,1.79,pitch-.05,1.1)
+          for (const side of [-1,1]) {
+            for (let j=-3; j<=3; j++) light.box(j%3 ? color : '#d0e9ff',x+j*.24,mid+.02,z+side*.56,.15,pitch*.44,.02)
+            for (let j=-1; j<=1; j++) light.box(color,x+side*.9,mid+.02,z+j*.28,.02,pitch*.44,.2)
+          }
+        } else {
+          for (const dx of [-.84,0,.84]) for (const dz of [-.51,.51])
+            base.box(trim,x+dx,mid,z+dz,.075,pitch,.075)
+        }
       }
-      light.box(stripe,0,y+.032,-.85,1.98,.041,1.23)
+      if (!done && pitch > .38) {
+        // Waist-high scaffolding is visible even when there is only a single floor.
+        if (round) base.disc(trim,x,mid,z,.95,.045)
+        else for (const dz of [-.51,.51]) base.box(trim,x,mid,z+dz,1.74,.045,.045)
+      }
     })
-    base.box(ink,0,height+.17,-.85,2,.08,1.25)
-    light.box(color,0,height+.224,-.85,1.8,.03,1.08)
+    const roof = height+.17
+    if (round) base.disc(ink,x,roof,z,.85,.09)
+    else base.box(ink,x,roof,z,1.94,.09,1.26)
+    // Vented utility wings repeat the landmark accents without implying extra floors.
+    for (const side of [-1,1]) {
+      const sx = side*1.44, h = side === direction && !round ? .81 : .46
+      base.box(ink,sx,h/2,-.54,.55,h,.75,.22*side,.035)
+      for (const dx of [-.14,0,.14]) light.box(color,sx+dx,h,-.54,.065,.025,.45)
+    }
+    if (unfinished) {
+      const steel = '#efad4c', mast = -1.43*direction, beam = roof+.49
+      for (const dx of [-.09,.09]) base.box(steel,mast+dx,beam/2,z,.05,beam,.08)
+      for (let y=.28; y<beam; y+=.25) base.box(steel,mast,y,z,.21,.04,.08)
+      base.box(steel,-.54*direction,beam,z,2.59,.105,.12)
+      base.box(ink,-1.69*direction,beam-.11,z,.28,.19,.24)
+      light.box('#ffe08a',mast,beam+.08,z,.2,.11,.18)
+      base.box(trim,.55*direction,beam-.16,z,.026,.33,.026)
+      light.box('#ffe08a',.55*direction,beam-.32,z,.12,.1,.1)
+    } else {
+      base.disc(trim,x,roof+.1,z,.34,.14)
+      light.disc(color,x,roof+.18,z,.29,.033)
+      base.disc(ink,x,roof+.34,z,.044,.33,8)
+      light.ball(color,x,roof+.54,z,.084)
+    }
   } else if (index === 1) {
     for (let i=0; i<4; i++) {
       const y = .25 + i*.4, r = .88-i*.055
