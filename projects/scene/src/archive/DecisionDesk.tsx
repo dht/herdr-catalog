@@ -1,4 +1,4 @@
-import './noInspector'
+import '../noInspector'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { DecisionEvidence, DecisionInput, type Evidence, type Prompt } from '@scratchpad/decision-ui'
 import '@scratchpad/decision-ui/style.css'

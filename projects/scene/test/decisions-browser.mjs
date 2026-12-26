@@ -137,12 +137,14 @@ async function run(view,savedTheme,empty=false){
     throw Error('Missing '+selector+' in '+view+' '+document.body.textContent.slice(0,100))
   }
   try {
-    await load('/src/entry.tsx')
+    await load(view==='inbox'?'/src/archive/Inbox.tsx':view==='openui'?'/src/archive/OpenUIDemo.tsx':'/src/entry.tsx')
     if(view==='scenes'){
       const link=await expect('a[href="?view=flow"]')
       assert.ok(link.querySelector('svg'))
       assert.equal(document.querySelectorAll('section>a').length,7)
       assert.match(link.textContent,/Decision Flow/)
+      assert.equal(document.querySelector('a[href*="view=inbox"],a[href*="view=openui"]'),null)
+      assert.ok(document.querySelector('a[href="?view=company"]'))
       assert.deepEqual(seen,[])
       console.log('gallery client OK')
       return
@@ -193,7 +195,7 @@ async function run(view,savedTheme,empty=false){
       assert.ok(local?.textContent.trim() && local.sheet.cssRules.length>0,'Missing Decision Flow stylesheet')
       assert.match(local.textContent,/\.df[-\s{]/)
       assert.equal(document.querySelectorAll('.react-flow__node').length,7)
-      assert.equal(document.querySelector('.df-related')?.getAttribute('href'),'?view=openui&id=atlas-checkout')
+      assert.equal(document.querySelector('.df-related'),null)
       const theme=await expect('button[aria-label="Dark mode"]')
       theme.click()
       await expect('.df[data-theme=light]')

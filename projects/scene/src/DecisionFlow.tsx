@@ -4,7 +4,7 @@ import {
   type Edge, type Node, type NodeHandle, type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/base.css'
-import { atlasId, flowReducer, initialFlow, metrics, options, type Choice, type FlowState } from './flowModel'
+import { flowReducer, initialFlow, metrics, options, type Choice, type FlowState } from './flowModel'
 import { mount } from './mount'
 import './decisionFlow.css'
 
@@ -271,7 +271,6 @@ function DecisionFlow() {
             <button className="df-secondary" data-testid="flow-edit" onClick={()=>dispatch({type:'edit'})}>Change choice</button>
           </>}
         </>}
-        <a className="df-related" href={'?view=openui&id=' + atlasId}>Open a fresh copy in OpenUI <Icon name="launch"/></a>
       </aside>
     </div>
   </main>

@@ -44,7 +44,8 @@ test('the dev server serves every scene, source module and shared data import', 
     assert.match(await request(server, path), /src\/entry\.tsx/)
   }
   const entry = await request(server, '/src/entry.tsx')
-  for (const module of ['versions/balance-v1/main', 'Company', 'Manhattan', 'Inbox', 'OpenUIDemo', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
+  assert.doesNotMatch(entry,/archive\/|Inbox\.tsx|OpenUIDemo\.tsx/)
+  for (const module of ['versions/balance-v1/main', 'Company', 'Manhattan', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
     assert.ok(entry.includes('/src/' + module + '.tsx'), 'Missing scene import for ' + module)
   }
   for (const file of await readdir(join(root, 'src'))) {

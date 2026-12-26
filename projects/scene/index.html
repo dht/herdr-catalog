@@ -3,7 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Manhattan · Scratchpad</title>
+    <title>Clay</title>
+    <script>
+      const clayView = new URLSearchParams(location.search).get('view')
+      const clayTitle = new Map([['company','Company'],['gantt','Gantt'],['scenes','Scenes']]).get(clayView)
+      if (clayTitle) document.title = clayTitle + ' · Clay'
+    </script>
   </head>
   <body>
     <div id="root"></div>

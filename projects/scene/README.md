@@ -51,19 +51,13 @@ Drag a bot from the crew onto a site or its schedule section. For keyboard or to
 
 Run `pnpm build` for a TypeScript check and production bundle.
 
-## Inbox and OpenUI
+## Archived decision views
 
-The gallery links to two additional tools. [OpenUI demo](http://localhost:5173/?view=openui) runs entirely on fictional examples. Switch between bars and a line, inspect exact values, select a response and choose **Try response**. **Reset demo** restores all examples. The demo never reads or writes local requests. It also works from a static build.
-
-The [Inbox](http://localhost:5173/?view=inbox) needs `pnpm dev` on localhost. Agent requests appear automatically. Search by requester, title, ticket or context. Open a request, select one option, choose approve or reject, or draft a text reply. Only **Confirm decision** or **Send reply** saves it locally for the requesting agent. The UI executes no follow-up actions. The agent can read and acknowledge the reply. **Resolved** includes acknowledged replies. The URL `?view=inbox&id=<request-uuid>` opens a specific request. Unsaved drafts live in this tab until reload.
-
-The [OpenUI package](../../packages/decision-ui/README.md) supplies the evidence views and response controls. The dev-only endpoint delegates to [the Inbox CLI](../../scripts/inbox.mjs) and checks loopback, browser origin, a session token, request ID and revision. The page polls every three seconds. Vite blocks direct access to the record folder and local JSON files. As with Orbit, use a trusted single-user machine without port forwarding. Local processes can imitate browser requests. The production bundle contains no local request records.
-
-Run `node --test projects/scene/test/inbox-api.test.mjs projects/scene/test/routes.test.mjs` from the repository root to test the renderer, browser routes, access checks and temporary records.
+The [Inbox and OpenUI demo](src/archive/README.md) remain available as source and isolated browser fixtures. Old URLs lead to Scenes. The local decision CLI, records and API remain separate from the archived interface.
 
 ## Gantt
 
-Open the native **Gantt** tab beside Inbox. Choose **Full timeline ↗** for the [browser chart](http://localhost:5173/?view=gantt). Pan horizontally or use the week arrows to continue past scheduled work into future and previous years. Use **Today** or the date field to jump directly. **Fit** returns to the schedule.
+Choose **Gantt** in the Herdr WebKit sidebar for the [full timeline](http://127.0.0.1:5186/?view=gantt). Pan horizontally or use the week arrows to continue past scheduled work into future and previous years. Use **Today** or the date field to jump directly. **Fit** returns to the schedule.
 
 Fold epics and efforts, filter for unfinished or blocked work, and select a ticket for its details. The first entry for a ticket in `state.history` anchors its estimated schedule. Each phase takes one calendar day in this estimate. Tickets without a recorded date stay unscheduled. Statuses reflect the current records.
 
@@ -118,7 +112,7 @@ Run `pnpm test` from Scratchpad to exercise Vite requests and check deterministi
 
 Open [Decision Flow](http://localhost:5173/?view=flow) in the gallery or from Herdr’s **Scenes** menu. Explore the evidence for a fictional Atlas checkout release, then try **Hold**, **Pilot** or **Launch**. Review the selected rollout, edit it or confirm to see its effect. Reset to try a different branch.
 
-[The local decision adapter](src/flowModel.ts) presents the same choice and evidence as the [OpenUI example](http://localhost:5173/?view=openui&id=atlas-checkout). Each view has its own in-memory copy. The adapter checks the sample’s identifier, revision and permitted answers. It follows the Inbox record shape and never fetches private requests or sends a decision to a server. Refreshing the page clears the simulation.
+[The local decision adapter](src/flowModel.ts) presents the same choice and evidence as the [archived OpenUI example](src/archive/OpenUIDemo.tsx). Each view has its own in-memory copy. The adapter checks the sample’s identifier, revision and permitted answers. It follows the Inbox record shape and never fetches private requests or sends a decision to a server. Refreshing the page clears the simulation.
 
 Run `node --experimental-strip-types --test projects/scene/test/flow-model.test.mjs projects/scene/test/routes.test.mjs` from the repository root for the model, schema and client checks.
 

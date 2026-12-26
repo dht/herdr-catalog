@@ -1,8 +1,6 @@
 const routes = new Map([
   ['balance', { title: 'Balance v1', load: () => import('./versions/balance-v1/main') }],
-  ['company', { title: 'Clay Company', load: () => import('./Company') }],
-  ['inbox', { title: 'Inbox', load: () => import('./Inbox') }],
-  ['openui', { title: 'OpenUI demo', load: () => import('./OpenUIDemo') }],
+  ['company', { title: 'Company', load: () => import('./Company') }],
   ['scenes', { title: 'Scene studies', load: () => import('./Gallery') }],
   ['gantt', { title: 'Gantt', load: () => import('./Gantt') }],
   ['studio', { title: 'Agent studio', load: () => import('./AgentStudio') }],
@@ -13,8 +11,8 @@ const routes = new Map([
   ['spatial', { title: 'Spatial graph', load: () => import('./SpatialGraph') }],
 ])
 const view = new URLSearchParams(location.search).get('view') ?? ''
-const page = routes.get(view) ?? { title: 'Manhattan', load: () => import('./Manhattan') }
-document.title = page.title + ' · Scratchpad'
+const page = routes.get(['inbox','openui'].includes(view)?'scenes':view) ?? { title: 'Manhattan', load: () => import('./Manhattan') }
+document.title = page.title + ' · Clay'
 void page.load().catch(error => {
   console.error(error)
   const message = document.createElement('p')

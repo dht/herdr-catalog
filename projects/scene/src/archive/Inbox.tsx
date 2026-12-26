@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DecisionDesk, type Letter } from './DecisionDesk'
-import { mount } from './mount'
+import { mount } from '../mount'
 
 type Snapshot={token:string;records:Letter[]}
 async function request(submit?:{token:string;row:Letter;answer:string}):Promise<Snapshot>{
