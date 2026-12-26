@@ -1,21 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import type { Group } from 'three'
 import { bindCompanyDrops, createCompanyPicker, type CityTarget } from './interactions'
-import { companySites } from './layout'
+import { cityLayout } from './layout'
 import { ProjectDistrict, TransitBridge } from './molecules'
 import type { CompanyCityProps } from './types'
 
 /** Use inside an existing orthographic R3F canvas. This includes camera controls. */
 export function CompanyWorld({
-  workers, projects, sites = companySites, selected, paused, onWorker, onProject, onDropWorker, onDropTicket, onDropTemplate, onFps,
+  workers, projects, sites: custom, progress, selected, paused, onWorker, onProject, onDropWorker, onDropTicket, onDropTemplate, onFps,
 }: CompanyCityProps) {
   const {camera, size, gl} = useThree()
   const districts = useRef<Group>(null)
   const [target, setTarget] = useState<CityTarget | null>(null)
   const stats = useRef({frames: 0, time: 0})
-  const zoom = Math.min(size.width / 14.2, size.height / 8.85)
+  const {sites, bridges, width, height, radius} = useMemo(() => cityLayout(projects.length, custom), [projects.length, custom])
+  // Keep the outer roof signs clear of the overlay controls in the top corners.
+  const availableHeight = radius ? Math.max(size.height * .75, size.height - 110) : size.height
+  const zoom = Math.min(size.width / width, availableHeight / height)
   useFrame((_, dt) => {
     const s = stats.current
     s.frames++
@@ -26,9 +29,19 @@ export function CompanyWorld({
     }
   })
   useLayoutEffect(() => {
+    if (radius > 0) {
+      // Orthographic distance is independent of zoom. Keep the grid inside both clipping planes.
+      const offset = camera.position.clone()
+      offset.y -= .64
+      if (offset.length() <= radius) {
+        camera.position.copy(offset.setLength(radius + 1))
+        camera.position.y += .64
+      }
+      camera.far = Math.max(camera.far, camera.position.length() + radius + 2)
+    }
     camera.zoom = zoom
     camera.updateProjectionMatrix()
-  }, [camera, zoom])
+  }, [camera, zoom, radius])
   useEffect(() => {
     const container = gl.domElement.parentElement
     if (!container || !districts.current || (!onDropWorker && !onDropTicket && !onDropTemplate)) {
@@ -49,18 +62,19 @@ export function CompanyWorld({
     <hemisphereLight intensity={1.72} color="#e6f1ff" groundColor="#7481ba"/>
     <directionalLight position={[-5,9,4]} intensity={2.15} color="#fffaff"/>
     <directionalLight position={[5,5,-6]} intensity={1.75} color="#99c7ff"/>
-    <Grid args={[52,52]} position-y={-.85} cellSize={.66} sectionSize={3.3}
+    <Grid args={[Math.max(52,radius*2),Math.max(52,radius*2)]} position-y={-.85} cellSize={.66} sectionSize={3.3}
       cellColor="#243d5c" sectionColor="#315273" cellThickness={.51} sectionThickness={.84}
-      fadeFrom={0} fadeDistance={12} fadeStrength={1.6}/>
-    {sites.length > 1 && sites.slice(0, sites.length === 2 ? 1 : sites.length).map((site, i) =>
-      <TransitBridge key={i} from={site} to={sites[(i + 1) % sites.length]} phase={i * .32} paused={paused}/>)}
+      fadeFrom={0} fadeDistance={Math.max(12, radius*1.35)} fadeStrength={1.6}/>
+    {bridges.map(([from, to], i) =>
+      <TransitBridge key={from + '-' + to} from={sites[from]} to={sites[to]} phase={i * .32} paused={paused}/>)}
     <group ref={districts}>
       {sites.map((site, i) => <ProjectDistrict key={i} site={site} index={i}
+        progress={progress?.[i]} grid={radius > 0}
         title={projects[i] || 'Project ' + (i + 1)} workers={workers} selected={selected}
         onWorker={onWorker} onProject={onProject} paused={paused} target={target}/>)}
     </group>
-    <OrbitControls makeDefault target={[0,.64,0]} enablePan={false} minZoom={zoom*.68}
-      maxZoom={zoom*3.1} minPolarAngle={.28} maxPolarAngle={1.28} dampingFactor={.13}/>
+    <OrbitControls makeDefault target={[0,.64,0]} enablePan={radius > 0} minZoom={zoom*.68}
+      maxZoom={zoom*Math.max(3.1,width/7)} minPolarAngle={.28} maxPolarAngle={1.28} dampingFactor={.13}/>
   </>
 }
 

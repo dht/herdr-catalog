@@ -1,5 +1,6 @@
 import { Color } from 'three'
-import type { CompanySite, ModelParts } from '../types'
+import { projectLabel } from '../layout'
+import type { CompanySite, ModelParts, ProjectProgress } from '../types'
 import { SceneLabel } from './SceneLabel'
 
 export function Model({parts}: {parts: ModelParts}) {
@@ -35,20 +36,26 @@ export function DistrictGlow({active, color}: {active: boolean; color: string}) 
   </>
 }
 
-export function ProjectSign({site, title, index, active, onSelect}: {
+export function ProjectSign({site, title, index, active, onSelect, progress, roof, grid}: {
   site: CompanySite
   title: string
+  progress?: ProjectProgress
+  roof?: number
+  grid?: boolean
   index: number
   active: boolean
   onSelect: () => void
 }) {
-  return <SceneLabel layer={3} position={[0,site.roof,-.9]}>
-      <button data-clay-project={index} title={title} aria-label={'Select project '+title} onClick={onSelect}
-        style={{display:'flex',alignItems:'center',gap:7,padding:'6px 9px',borderRadius:8,cursor:'pointer',
+  const {count, tooltip} = projectLabel(title, progress)
+  const compact = grid && !!count
+  return <SceneLabel layer={3} maxSpan={grid ? 6 : undefined} position={[0,roof ?? site.roof,-.9]}>
+      <button data-clay-project={index} title={tooltip} aria-label={'Select project '+tooltip} onClick={onSelect}
+        style={{display:'flex',alignItems:'center',maxWidth:'100%',gap:compact ? 3 : 7,padding:compact ? '4px' : '6px 9px',borderRadius:8,cursor:'pointer',
           font:'600 12px system-ui',lineHeight:'16px',background:'#0c192df5',color:'#f2f7ff',
           boxShadow:'0 4px 14px #050d1b80',border:'1px solid '+site.color+(active?'':'77')}}>
-        <span style={{color:site.color,font:'bold 11px monospace'}}>{String(index + 1).padStart(2, '0')}</span>
+        {!compact && <span style={{color:site.color,font:'bold 11px monospace'}}>{String(index + 1).padStart(2, '0')}</span>}
         <span style={{maxWidth:'min(14vw,132px)',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{title}</span>
+        {count && <span style={{color:site.color,font:'bold 11px monospace',whiteSpace:'nowrap'}}>{count}</span>}
       </button>
     </SceneLabel>
 }

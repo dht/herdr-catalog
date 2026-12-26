@@ -28,7 +28,9 @@ export function Preview({workers}: {workers: CompanyWorker[]}) {
 }
 ```
 
-A worker needs a unique string `id`, `name`, `role`, `status` and a zero-based `project`. By default the three project names correspond to the mint, amber and lavender decks. Set `sites` to replace their positions, colors and sign heights. The camera frames the original layout. Keep replacements within that area or compose a custom scene.
+A worker needs a unique string `id`, `name`, `role`, `status` and a zero-based `project`. By default the three project names correspond to the mint, amber and lavender decks. A fourth project switches the city to a grid with adjacent bridges, automatic camera framing and panning. Passing custom `sites` opts out of the grid and uses the original camera framing.
+
+Pass `progress` as one array per project, in project order. Each entry is a milestone with a `title` and `status`. Signs show completed milestones over the total. Hover a sign to see its milestones. The original three landmarks keep their architecture. Each added building renders up to twelve milestones from the bottom up. A finished floor has windows and green trim. An unfinished floor shows framing with amber trim for active work, red for blocked work and slate for open work. Omit `progress` during historical playback when only a roster snapshot is available.
 
 - The city reports `onFps` roughly once a second. `paused` freezes movement while allowing inspection and orbit controls.
 - To move a worker, write its ID to `text/plain` during drag start. A valid district drop calls `onDropWorker(workerId, projectIndex)`.

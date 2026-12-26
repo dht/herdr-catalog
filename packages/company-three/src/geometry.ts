@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { CompanySite, ModelParts } from './types'
+import type { CompanySite, ModelParts, ProjectProgress } from './types'
 
 const ink = '#101d36'
 const trim = '#527195'
@@ -36,7 +36,15 @@ export function createGeometryBatch() {
   }
 }
 
-export function buildDistrictModel({color, glass}: CompanySite, index: number): ModelParts {
+const floorHeight = .28
+const maxFloors = 12
+
+export function milestoneRoof(progress: ProjectProgress) {
+  return Math.min(maxFloors, progress.length) * floorHeight + .72
+}
+
+export function buildDistrictModel({color, glass}: CompanySite, design: number | ProjectProgress): ModelParts {
+  const index = typeof design === 'number' ? design : 0
   const base = createGeometryBatch(), light = createGeometryBatch()
   base.disc('#121e33',0,-.47,0,2.4,.28,12)
   light.disc(color,0,-.36,0,2.57,.055,12)
@@ -75,7 +83,29 @@ export function buildDistrictModel({color, glass}: CompanySite, index: number): 
     for (const s of [-1,0,1]) base.box(trim,x+s*.12,h+.31,z,.052,.017,d*.36,angle)
     return h+.31
   }
-  if (index === 1) {
+  if (typeof design !== 'number') {
+    // A continuous core supports open floors even when milestones finish out of order.
+    const floors = design.slice(0, maxFloors)
+    const height = floors.length * floorHeight
+    base.box(ink,0,.08,-.85,2.05,.16,1.28,0,.03)
+    base.box(trim,0,.15+height/2,-.85,.43,height+.08,.43)
+    floors.forEach(({status}, i) => {
+      const y = .16+i*floorHeight
+      const done = status === 'done'
+      const stripe = done ? '#77ffb1' : status === 'active' ? '#ffbe61' : status === 'blocked' ? '#ff657d' : trim
+      base.box('#314462',0,y,-.85,1.96,.055,1.21)
+      if (done) {
+        base.box(glass,0,y+.14,-.85,1.84,.24,1.1)
+        for (let j=-3; j<=3; j++) light.box(color,j*.245,y+.14,-.295,.15,.095,.02)
+      } else {
+        for (const x of [-.86,.86]) for (const z of [-1.36,-.34])
+          base.box(trim,x,y+.14,z,.07,.26,.07)
+      }
+      light.box(stripe,0,y+.032,-.85,1.98,.041,1.23)
+    })
+    base.box(ink,0,height+.17,-.85,2,.08,1.25)
+    light.box(color,0,height+.224,-.85,1.8,.03,1.08)
+  } else if (index === 1) {
     for (let i=0; i<4; i++) {
       const y = .25 + i*.4, r = .88-i*.055
       base.disc(glass,0,y,-.76,r,.4)

@@ -32,10 +32,13 @@ export type CompanyDrops = {
   onDropTicket?: (ticketId: string, workerId: string) => void
 }
 
+export type ProjectProgress = readonly {title: string; status: string}[]
+
 export type CompanyCityProps = CompanySelection & CompanyDrops & {
   workers: readonly CompanyWorker[]
   projects: readonly string[]
   sites?: readonly CompanySite[]
+  progress?: readonly ProjectProgress[]
   onFps?: (fps: number) => void
   paused?: boolean
 }
