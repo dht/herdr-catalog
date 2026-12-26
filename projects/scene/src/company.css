@@ -16,13 +16,18 @@ body,h2,p{margin:0}
 .co-brand{gap:22px}
 .co-brand b{font-size:20px;letter-spacing:-.6px}
 .co-brand span{color:#496277;font-weight:400;margin:0 3px}
-.co-head nav{display:flex;background:#101b29;padding:4px;border:1px solid var(--line);border-radius:12px}
-.co-head nav button{border:0;background:none;color:var(--muted);padding:7px 15px;font-weight:550}
-.co-head nav button[aria-pressed=true],.co-time button[aria-pressed=true]{background:#243950;color:white}
+.co-summary,.co-ticket{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--muted)}
+.co-summary strong{color:var(--mint)}
+.co-summary button{padding:4px 8px;color:#ffbc9b}
+.co-ticket{justify-content:space-between;margin-top:8px}
+.co-ticket span[draggable=true]{cursor:grab;color:var(--mint)}
+.co-ticket a{font-size:12px}
+.co-meta select{padding:6px 8px}
+.co-time button[aria-pressed=true]{background:#243950;color:white}
 .co-meta,.co-time,.co-overlay,.co-title label,.co-sample{font-size:12px;color:var(--muted)}
 .co-meta .ok,.co-list .working,.co-list .done{color:var(--mint)}
 .co-error{background:#382629;padding:9px 16px;color:#ffccb9;margin-bottom:10px;border-radius:8px}
-.co-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,390px);gap:16px;height:max(666px,calc(100dvh - 96px))}
+.co-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,390px);gap:16px;height:max(530px,calc(100dvh - 96px))}
 .co-stage,.company aside{background:#101b29;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .co-viewport{position:relative;flex:1;isolation:isolate;min-height:0;background:#0c1524}
 .co-viewport iframe{border:0;width:100%;height:100%;display:block}
@@ -55,7 +60,7 @@ body,h2,p{margin:0}
 .co-list small{display:block}
 .co-list em{font:11px ui-monospace,monospace;color:var(--muted)}
 .co-list .failed,.co-list .interrupted{color:#ffa392}
-.co-job{border-top:1px solid var(--line);max-height:53%;overflow:auto}
+.co-job{border-top:1px solid var(--line);max-height:60%;overflow:auto}
 .co-job label,.co-job p{display:block;font-size:12px;color:var(--muted);margin:10px 0}
 .co-job select,.co-job .primary{display:block;width:100%;font-size:13px;color:white;margin-top:5px}
 .co-refs{display:flex;gap:8px}
@@ -71,6 +76,6 @@ body,h2,p{margin:0}
 .company dialog::backdrop{background:#020916bf}
 .notice{padding:60px 20px}
 @media(max-width:960px){
-.company{padding:0 12px 12px}.co-head nav{order:3}.co-head{gap:8px}.co-layout{grid-template-columns:1fr;height:auto}.co-stage{height:clamp(520px,78vh,810px)}
+.company{padding:0 12px 12px}.co-summary{display:none}.co-head{gap:8px}.co-layout{grid-template-columns:1fr;height:auto}.co-stage{height:clamp(520px,78vh,810px)}
 .company aside{height:560px}.co-overlay{top:6px;right:6px;font-size:10px}.co-projects button,.co-time{padding:10px}.co-projects button{font-size:12px}.co-projects span{font-size:10px}.co-time small{display:none}.co-meta span{display:none}.co-brand{gap:10px}
 }

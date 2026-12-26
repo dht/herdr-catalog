@@ -16,13 +16,22 @@ The [Company view](http://localhost:5173/?view=company) switches among three ren
 | [Godot](http://localhost:5173/?view=company&engine=godot) | Isometric office with selectable workers | [Export the Godot project](../company-godot/README.md) |
 | [Unity Web](http://localhost:5173/?view=company&engine=unity) | Unity scene using the roster bridge | [Export the Unity project](../company-unity/README.md). If only the FPS sample is available, it runs independently of the roster. |
 
-The local server reads exported players from each engine’s ignored `web/` directory. Roster history stays in the private folder. Starting a real worker requires confirmation and uses the local Codex account.
+The local server reads exported players from each engine’s ignored `web/` directory. The [Company SQLite guide](COMPANY-SQLITE.md) covers local storage, schema updates, recovery and the API boundary. Roster history, jobs and current answers stay in the private folder. Starting a real worker requires confirmation and uses the local Codex account.
+
+### Live control and replay
+
+Open **Company** in Herdr WebKit for the [catalog view](http://127.0.0.1:5186/?view=company). [Three.js components](../../packages/company-three/README.md) render the default scene. Use the renderer selector for Godot or Unity. All three display the same assignments. Use Three.js for direct manipulation.
+
+- Drag a roster member onto a district, or select the worker and choose the destination. **Move team** previews a group reassignment. Stop active jobs before moving them.
+- Select a ticket and drag its handle onto a worker in that project to prepare the job. Check the selected worker and ticket. The reviewer also needs two local commit IDs. Only confirmation launches a job.
+- **Live sync** means the authenticated event stream is connected. An event prompts the page to fetch the new SQLite revisions. Polling covers disconnects and board changes.
+- **Last night** uses the previous local 22:00 through 07:00. Playback shows recorded assignments and job transitions, compresses long idle gaps and locks commands. **Live** returns to the latest state. Herdr’s Codex subagent tree is a separate live source. These children are not replayed by Company.
 
 ## Manhattan
 
 [Manhattan](http://localhost:5173/) turns each effort into a construction site. Every ticket adds one circular floor. Its wedges show the ordered phases. Green means done, blue means active, orange means blocked and gray means open. The schedule shows that same sequence from left to right. Cell positions represent steps. No dates or durations are inferred.
 
-From the catalog root with Node.js 22.12+ and pnpm 10, run the following.
+From the catalog root with Node.js 22.13+ and pnpm 10, run the following.
 
 ```sh
 pnpm install --frozen-lockfile
