@@ -25,7 +25,7 @@ export function launch(root, spawnCLI = spawn) {
   })
 }
 
-function signalGroup(child, signal) {
+export function signalGroup(child, signal) {
   if (!Number.isSafeInteger(child.pid) || child.pid <= 1 || child.exitCode != null || child.signalCode != null) return
   try { process.kill(-child.pid, signal) } catch (error) {
     if (error.code !== 'ESRCH') child.kill(signal)
@@ -39,7 +39,7 @@ function finalAnswer(text) {
   return text.length > 6000 ? text.slice(0, 5999) + '…' : text
 }
 
-function track(child, job, signal) {
+export function track(child, job, signal) {
   let buffer = '', skip = false, answer = '', complete = false, force
   function line(raw) {
     let event

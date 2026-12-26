@@ -1,9 +1,9 @@
 const loopback = new Set(['::1', '127.0.0.1', '::ffff:127.0.0.1'])
-const hosts = new Set(['localhost:5173', '127.0.0.1:5173', '[::1]:5173'])
+const hosts = ['localhost', '127.0.0.1', '[::1]']
 
-export function localRequest(req) {
+export function localRequest(req, port = 5173) {
   const { headers, socket, method } = req
-  if (!loopback.has(socket.remoteAddress) || !hosts.has(headers.host)) return false
+  if (!loopback.has(socket.remoteAddress) || !hosts.some(host => headers.host === host + ':' + port)) return false
   if (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin') return false
   const origin = 'http://' + headers.host
   if (headers.origin !== undefined) return headers.origin === origin

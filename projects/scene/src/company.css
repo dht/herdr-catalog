@@ -1,0 +1,76 @@
+:root{color-scheme:dark;--line:#28374a;--muted:#98acc4;--mint:#62e6c4;background:#090f19;color:#edf4fd;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body,h2,p{margin:0}
+.company{max-width:1900px;margin:auto;padding:0 24px 18px}
+.company button,.company input,.company select{font:inherit;color:inherit;min-width:0;accent-color:var(--mint)}
+.company button,.company select,.company input:not([type=range]){background:#152234;border:1px solid #314259;border-radius:8px;padding:8px 12px}
+.company button,.company select,.company input[type=range]{cursor:pointer}
+.company button:disabled,.company select:disabled{opacity:.55;cursor:default}
+.company button:enabled:hover{background:#21334b;border-color:#55708c}
+.company :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.company a{color:var(--muted);font-size:14px;text-decoration:none}
+.company a:hover{color:white}
+.co-head,.co-brand,.co-meta,.co-title,.co-time>div,.co-error,.co-overlay{display:flex;align-items:center;gap:12px}
+.co-head,.co-title,.co-time>div,.co-error{justify-content:space-between}
+.co-head{min-height:76px;flex-wrap:wrap;padding:12px 0}
+.co-brand{gap:22px}
+.co-brand b{font-size:20px;letter-spacing:-.6px}
+.co-brand span{color:#496277;font-weight:400;margin:0 3px}
+.co-head nav{display:flex;background:#101b29;padding:4px;border:1px solid var(--line);border-radius:12px}
+.co-head nav button{border:0;background:none;color:var(--muted);padding:7px 15px;font-weight:550}
+.co-head nav button[aria-pressed=true],.co-time button[aria-pressed=true]{background:#243950;color:white}
+.co-meta,.co-time,.co-overlay,.co-title label,.co-sample{font-size:12px;color:var(--muted)}
+.co-meta .ok,.co-list .working,.co-list .done{color:var(--mint)}
+.co-error{background:#382629;padding:9px 16px;color:#ffccb9;margin-bottom:10px;border-radius:8px}
+.co-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,390px);gap:16px;height:max(666px,calc(100dvh - 96px))}
+.co-stage,.company aside{background:#101b29;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.co-viewport{position:relative;flex:1;isolation:isolate;min-height:0;background:#0c1524}
+.co-viewport iframe{border:0;width:100%;height:100%;display:block}
+.co-overlay,.co-sample{position:absolute;z-index:8;pointer-events:none;gap:6px}
+.co-overlay{top:14px;right:14px}
+.co-overlay span,.co-overlay button,.co-sample{color:#cdd9e8;padding:6px 10px;border:1px solid #384c6377;background:#0b172ae8;border-radius:7px;font-variant-numeric:tabular-nums}
+.co-overlay button{pointer-events:auto}
+.co-overlay span:nth-child(2){color:var(--mint);font-weight:650}
+.co-sample{bottom:12px;left:12px}
+.co-projects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.co-projects button{text-align:left;padding:14px 17px;background:none;border-radius:0;border:0;border-top:2px solid;border-right:1px solid var(--line)}
+.co-projects button:last-child{border-right:0}
+.co-projects strong,.co-projects span{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.co-projects i{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:7px}
+.co-projects span,.company small{font-size:12px;color:var(--muted);font-weight:400}
+.co-time{padding:14px 18px}
+.co-time>div+div{margin-top:10px}
+.co-time b{color:#dfe9f5;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.co-time select,.co-time button{padding:6px 9px}
+.co-time input{flex:1}
+.co-title,.co-job{padding:16px 18px}
+.company h2{font-size:17px;font-weight:600;letter-spacing:-.4px}
+.co-title label{display:flex;align-items:center;gap:4px}
+.co-title{border-bottom:1px solid var(--line)}
+.co-list{overflow:auto;flex:1;min-height:140px;padding:6px;scrollbar-width:thin}
+.co-list button{display:grid;align-items:center;gap:10px;grid-template-columns:34px 1fr auto;width:100%;text-align:left;background:none;border:1px solid transparent;padding:9px;font-size:13px}
+.co-list button[draggable=true]{cursor:grab}
+.co-list button[aria-pressed=true]{background:#203449;border-color:#385875}
+.co-avatar{display:grid;place-items:center;height:34px;border-radius:11px;font-weight:650;background:color-mix(in srgb,currentColor 12%,transparent)}
+.co-list small{display:block}
+.co-list em{font:11px ui-monospace,monospace;color:var(--muted)}
+.co-list .failed,.co-list .interrupted{color:#ffa392}
+.co-job{border-top:1px solid var(--line);max-height:53%;overflow:auto}
+.co-job label,.co-job p{display:block;font-size:12px;color:var(--muted);margin:10px 0}
+.co-job select,.co-job .primary{display:block;width:100%;font-size:13px;color:white;margin-top:5px}
+.co-refs{display:flex;gap:8px}
+.co-refs input{flex:1;font-size:12px}
+.company button.primary{background:var(--mint);font-weight:650;color:#08251f;border-color:transparent;padding:10px;margin-top:12px}
+.company button.primary:enabled:hover{background:#90f4d9}
+.co-job details{margin-top:12px}
+.co-job summary{cursor:pointer}
+.co-job pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#cedff2;font:13px/1.5 system-ui}
+.company dialog{max-width:min(410px,91vw);padding:26px;background:#142235;border:1px solid #41536b;border-radius:16px}
+.company dialog p,.notice{color:#c4d3e7;margin:14px 0}
+.company dialog button+button{margin-left:10px}
+.company dialog::backdrop{background:#020916bf}
+.notice{padding:60px 20px}
+@media(max-width:960px){
+.company{padding:0 12px 12px}.co-head nav{order:3}.co-head{gap:8px}.co-layout{grid-template-columns:1fr;height:auto}.co-stage{height:clamp(520px,78vh,810px)}
+.company aside{height:560px}.co-overlay{top:6px;right:6px;font-size:10px}.co-projects button,.co-time{padding:10px}.co-projects button{font-size:12px}.co-projects span{font-size:10px}.co-time small{display:none}.co-meta span{display:none}.co-brand{gap:10px}
+}

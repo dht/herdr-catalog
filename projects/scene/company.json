@@ -1,0 +1,10 @@
+{
+  "projects": ["clay", "memory", "ai-at-work"],
+  "teams": ["Aurora", "Beacon", "Comet", "Delta", "Echo", "Flux"],
+  "rosters": {
+    "10": { "teams": 2, "roles": ["Lead", "Explorer", "Builder", "Tester"] },
+    "20": { "teams": 3, "roles": ["Lead", "Explorer", "Builder", "Builder", "Tester", "Tester"] },
+    "50": { "teams": 6, "roles": ["Lead", "Explorer", "Explorer", "Builder", "Builder", "Builder", "Tester", "Tester"] }
+  },
+  "maxActive": 3
+}

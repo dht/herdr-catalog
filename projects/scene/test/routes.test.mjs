@@ -40,11 +40,11 @@ test('the dev server serves every scene, source module and shared data import', 
     optimizeDeps:{ noDiscovery:true, include:[] }
   })
   t.after(() => server.close())
-  for (const path of ['/', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=studio', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
+  for (const path of ['/', '/?view=company', '/?view=inbox', '/?view=openui', '/?view=graph', '/?view=scenes', '/?view=flow', '/?view=studio', '/?view=effects', '/?view=spatial', '/?view=gantt', '/?view=orbit']) {
     assert.match(await request(server, path), /src\/entry\.tsx/)
   }
   const entry = await request(server, '/src/entry.tsx')
-  for (const module of ['Manhattan', 'Inbox', 'OpenUIDemo', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
+  for (const module of ['Company', 'Manhattan', 'Inbox', 'OpenUIDemo', 'Graph', 'SpatialGraph', 'Effects', 'Gallery', 'AgentStudio', 'DecisionFlow', 'Gantt', 'Orbit']) {
     assert.ok(entry.includes('/src/' + module + '.tsx'), 'Missing scene import for ' + module)
   }
   for (const file of await readdir(join(root, 'src'))) {
