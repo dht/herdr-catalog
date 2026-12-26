@@ -84,11 +84,11 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
   }
   nativePreview=true
   for(width of [44,88,144,280,340,440,536,720]) {
-    for(const name of ['Company','Scenes','Gantt']) {
+    for(const name of ['Company','Orchestrator','Scenes','Gantt']) {
       const action=find(launcher,'open-'+name.toLowerCase())
       assert.equal(action.props.accessibility_label[0],name)
       assert.equal(walk(action).includes(name),width>=340)
-      assert.equal(action.props.h[0],width<96?18:60)
+      assert.equal(action.props.h[0],width<96?12.75:60)
     }
     assert.equal(find(launcher,'open-inbox'),undefined)
   }
@@ -322,4 +322,88 @@ test('native fit covers decades in bounded Monday-aligned intervals', () => {
   assert.equal(view.bands.reduce((n,b)=>n+b.end-b.start,0),view.total)
   assert.ok(view.bands.every(b=>(b.end-b.start)%7===0))
   assert.equal(schedule.weekWindow(plan,{focus:day('2077-01-01')}).total,35)
+})
+
+test('WebKit opens Company once per launch after local restoration, including with a reloaded sidebar', async () => {
+  const calls=[], storage=new Map(), data=new Map([['layout','clay']])
+  const space={id:'this',active:true,machine:null,name:'Home',folder:'/tmp/projects',
+    tabs:[{name:'Shell',id:'shell',active:true,panes:1}]}
+  const panes=[]
+  let tag='101.22.33', state='loading', nativePreview=true, checking=false
+  const host={...spaces, View:class {}, div:element, h_flex:element, v_flex:element, svg:element,
+    checking:()=>checking,props:()=>({nativePreview}),theme:()=>({}),layout:()=>({}),home:()=>'/tmp',
+    shared:k=>data.get(k),setShared:(k,v)=>data.set(k,v),
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
+    appHome:()=>'/tmp',readTextFile:async()=>null,agents:()=>[],terminals:()=>[],spaces:()=>[space],
+    machines:()=>[{name:null,layout:state}],panes:()=>panes,run:(...args)=>calls.push(args),
+    exec:async (cmd,args)=>{
+      assert.equal(cmd,'/usr/bin/printenv')
+      assert.deepEqual(args,['HERDR_WEBKIT_LAUNCH'])
+      return {code:tag?0:1,stdout:tag+'\n'}
+    }}
+  const mount=async()=>{
+    const tasks=[]
+    const Launcher=Function(...Object.keys(host),read('mods/clay-spaces/main.js')
+      .replace(/^import .*$/gm,'').replace('export default class ','return class '))(...Object.values(host))
+    const instance=new Launcher()
+    instance.init({},{spawn(fn){tasks.push(fn(this))},timer:{every(){}},notify(){}})
+    await Promise.all(tasks)
+    instance.render()
+    return instance
+  }
+  const view=await mount()
+  assert.deepEqual(calls,[])
+  state='ready'
+  view.render()
+  view.render()
+  await mount()
+  assert.deepEqual(calls.splice(0),[['tab.new',{name:'Company',mod:'local-company'}]])
+  space.tabs.push({name:'Renamed',id:'city',panes:1})
+  panes.push({tab:'city',mod:'local-company'})
+  tag='102.22.33'
+  await mount()
+  assert.deepEqual(calls.splice(0),[['tab.select',{id:'city'}]])
+  assert.equal(space.tabs[0].id,'shell')
+  tag='103.22.33'
+  space.machine='remote'
+  const remote=await mount()
+  space.machine=null
+  remote.render()
+  await mount()
+  tag='104.22.33'
+  checking=true
+  await mount()
+  checking=false
+  nativePreview=false
+  await mount()
+  nativePreview=true
+  data.set('layout','other')
+  await mount()
+  data.set('layout','clay')
+  tag=''
+  await mount()
+  assert.deepEqual(calls,[])
+})
+
+test('Orchestrator focuses the pinned local session and can rebind or clear without changing history', () => {
+  const calls=[], storage=new Map()
+  const people=[{address:'t1',space:'s',pane:'p',app:'codex'}, {address:'t2',space:'s',pane:'q',app:'codex',focused:true}]
+  const terms=people.map((a,i)=>({address:a.address,created_ms:i+10,state:'live'}))
+  const host={View:class {}, agents:()=>people, terminals:()=>terms, spaces:()=>[{id:'s'}],
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},setShared:()=>{},
+    run:(...args)=>calls.push(args),notify:()=>{}}
+  const Launcher=Function(...Object.keys(host),read('mods/clay-spaces/main.js')
+    .replace(/^import .*$/gm,'').replace('export default class ','return class '))(...Object.values(host))
+  const view=new Launcher()
+  view.config={orchestrator:{address:'t1',created_ms:10}}
+  const click=modifiers=>view.orchestrate({modifiers},{notify(){}})
+  click({})
+  click({shift:true})
+  click({})
+  assert.equal(new Launcher().lead().target.agent.address,'t2')
+  terms[1].created_ms++
+  assert.equal(view.lead().target,undefined)
+  click({alt:true})
+  assert.equal(view.lead().target,undefined)
+  assert.deepEqual(calls,[['pane.focus',{terminal:'t1'}],['pane.focus',{terminal:'t2'}]])
 })

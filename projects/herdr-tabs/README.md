@@ -2,9 +2,9 @@
 
 ## Native WebKit on macOS
 
-[WebKit Pane Preview](native/dist/WebKit%20Pane%20Preview.app) runs the same Objective-C view that the desktop patch attaches to GPUI. It is an independent test window with no connection to Herdr or its terminals. Rebuild the preview and run the URL checks with `./native/preview.sh`. Enter the address of a trusted local development server and choose **Load**. For example, try `http://localhost:5173/?view=effects` while the Scratchpad scene server is running.
+[WebKit Pane Preview](native/dist/WebKit%20Pane%20Preview.app) runs the same Objective-C view that the desktop patch attaches to GPUI. It is an independent test window with no connection to Herdr or its terminals. Rebuild the preview and run the URL checks with `./native/preview.sh`. In a generic WebKit pane, use **⌘L** to enter a trusted local development address and press Return. For example, try `http://localhost:5173/?view=effects` while the Scratchpad scene server is running.
 
-The address bar accepts HTTP and HTTPS on localhost, 127.0.0.1 or IPv6 loopback. Each explicit load selects the allowed origin for subsequent navigation. The page has an ephemeral WebKit store and no script bridge to Herdr. Normal subresource and API requests still work. Use trusted apps only. The title beneath the address bar is captured at load time and may differ after client-side navigation.
+The address field accepts HTTP and HTTPS on localhost, 127.0.0.1 or IPv6 loopback. Each explicit load selects the allowed origin for subsequent navigation. The page has an ephemeral WebKit store and no script bridge to Herdr. Normal subresource and API requests still work. Use trusted apps only. Company, Scenes and Gantt fill the tab without browser controls. Use **⌘R** to reload.
 
 ### Separate desktop build
 
@@ -12,13 +12,13 @@ Run `./native/build.sh` on a network-connected Mac with the Apple command line t
 
 Open [Herdr WebKit.app](native/dist/Herdr%20WebKit.app) or launch with `~/projects/herdr-catalog/herdr-app-webkit/run-webkit`. The launcher sets a separate app home, config, state and core session and disables updates. Use the same launcher with `status` or `ls` to inspect this instance. Keep the normal Herdr application open. Avoid launching the raw executable without isolation.
 
-In a local space, use **Company**, **Scenes** or **Gantt** in the Clay sidebar. Each button opens or focuses a native WebKit tab. The plus menu and command palette can also open new tabs. All three use the catalog server at `127.0.0.1:5186`. The native host checks its control socket and starts the server in the background on demand. A generic WebKit tab still supports entering a trusted local address.
+The WebKit launcher opens Company once the local Clay workspace is ready. Use **Orchestrator** to return to the pinned session. In a local space, use **Company**, **Scenes** or **Gantt** in the Clay sidebar. Each button opens or focuses a native WebKit tab. These three shortcuts appear only in the left sidebar. The command palette still opens generic WebKit, Markdown, Godot and Unity tabs. The three Clay views use the catalog server at `127.0.0.1:5186`. The native host checks its control socket and starts the server in the background on demand. A generic WebKit tab still supports entering a trusted local address.
 
 The palette also offers **New Godot tab**, **New Unity tab** and **New Markdown tab**. The native web view needs a single local pane. Switch tabs, open and close the palette, resize the window, move focus between the URL field and a terminal, then close the WebKit tab. Verify the terminal keeps its session and the hidden page receives no keys.
 
 ### Clay in the private profile
 
-On a fresh WebKit profile with the regular Clay installation already configured, launch WebKit once, then run `python3 -B native/clay.py` from this directory. Choose **View → Layout → clay** in WebKit. The installer copies the regular layout, saved panel sizes, Clay shortcuts and six mods. It refuses to replace an existing Clay layout. The two clients share the themes and native board. The catalog views use the catalog board and private SQLite file. Tabs, terminals, agent activity and saved panel sizes remain independent.
+On a fresh WebKit profile with the regular Clay installation already configured, launch WebKit once, then run `python3 -B native/clay.py` from this directory. Choose **View → Layout → clay** in WebKit. The installer copies the regular layout, saved panel sizes, Clay shortcuts and seven mods. It refuses to replace an existing Clay layout. The two clients share the themes and native board. The catalog views use the catalog board and private SQLite file. Tabs, terminals, agent activity and saved panel sizes remain independent.
 
 ### Play a Unity Web build
 

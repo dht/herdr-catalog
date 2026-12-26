@@ -22,9 +22,9 @@
      if (checking()) return;
 +    if (part === "Inbox" || part === "Attention") return this.inbox.init(cx);
      if (part === "activity") {
+       this.activity = new Details();
        cx.timer.every(400, tick => {
-         const key = shared("clay.agent.preview");
-@@ -302,9 +305,36 @@
+@@ -306,9 +309,36 @@
      });
    }
 
@@ -63,18 +63,24 @@
        const key = shared("clay.agent.preview");
 --- a/shared/mods/clay-spaces/main.js
 +++ b/shared/mods/clay-spaces/main.js
-@@ -1,6 +1,6 @@
+@@ -1,11 +1,9 @@
  import { View, div, svg } from "gpui-kit";
  import { h_flex, v_flex } from "gpui-base";
--import { agents, appHome, checking, home, layout, notify, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
+-import { agents, appHome, checking, exec, home, layout, machines, notify, panes, props, readTextFile, run, setShared, shared, spaces, terminals, theme } from "herdr";
 +import { agents, appHome, checking, exec, home, layout, panes, readTextFile, run, setShared, shared, spaces, terminals, theme, window } from "herdr";
  import { choices, destination, localWork } from "./spaces.js";
 
  const completedKey = "clay.showCompleted";
-@@ -14,11 +14,31 @@
+-const leadKey = "clay.orchestrator";
+-const launchKey = "clay.companyLaunch";
+ function showCompleted() {
+   const value = shared(completedKey);
+   if (typeof value === "boolean") return value;
+@@ -16,24 +14,31 @@
  export default class ClaySpaces extends View {
    config = {};
    reading = false;
+-  launch = "";
 +  count = "…";
 +  counting = false;
 +
@@ -97,16 +103,89 @@
    /** @param {unknown} _props @param {import("gpui-kit").AsyncContext} cx */
    init(_props, cx) {
      if (checking()) return;
+-    if (props()?.nativePreview && shared("layout") === "clay") {
+-      cx.spawn(async ctx => {
+-        try {
+-          const result = await exec("/usr/bin/printenv", ["HERDR_WEBKIT_LAUNCH"]);
+-          const tag = result.stdout.trim();
+-          if (result.code === 0 && /^\d+\.\d+\.\d+$/.test(tag) && localStorage.getItem(launchKey) !== tag) {
+-            this.launch = tag;
+-            ctx.notify();
+-          }
+-        } catch { /* A missing launch tag leaves the restored tabs alone. */ }
+-      });
+-    }
      /** @param {import("gpui-kit").AsyncContext} tick */
      const load = tick => {
 +      this.refreshCount(tick);
        if (this.reading) return;
        this.reading = true;
        tick.spawn(async ctx => {
-@@ -54,26 +74,13 @@
+@@ -55,21 +60,6 @@
+   pending = "";
+   until = 0;
+
+-  /** @param {import("herdr").SpaceInfo | undefined} current */
+-  openOnLaunch(current) {
+-    if (!this.launch || !current || shared("layout") !== "clay") return;
+-    if (!current.machine && !machines().some(m => !m.name && m.layout === "ready")) return;
+-    const tag = this.launch;
+-    this.launch = "";
+-    // A mod reload creates a new sessionStorage. Remember only the last
+-    // handled launch, including remote starts, before dispatching any command.
+-    try {
+-      if (localStorage.getItem(launchKey) === tag) return;
+-      localStorage.setItem(launchKey, tag);
+-    } catch { return; }
+-    if (!current.machine) this.openView("Company", "local-company");
+-  }
+-
+   /** @param {string} name @param {string} folder */
+   open(name, folder) {
+     const action = destination(spaces(), name, folder);
+@@ -84,71 +74,18 @@
      run(command, args);
    }
 
+-  // A shortcut to a live root terminal. A recycled address must never acquire it.
+-  lead() {
+-    const local = new Set(spaces().filter(s => !s.machine).map(s => s.id));
+-    const live = terminals();
+-    const candidates = agents().filter(a => local.has(a.space) && a.pane &&
+-      (a.app === "codex" || a.program?.key === "codex")).flatMap(a => {
+-        const term = live.find(t => t.address === a.address && t.state === "live" && !t.parent);
+-        return Number.isSafeInteger(term?.created_ms) ? [{agent:a, created:term.created_ms}] : [];
+-      });
+-    let pin = /** @type {any} */ (this.config)?.orchestrator;
+-    try {
+-      const saved = localStorage.getItem(leadKey);
+-      if (saved != null) pin = JSON.parse(saved);
+-    } catch { /* Use the profile default if local storage is unavailable. */ }
+-    return {current:candidates.find(c => c.agent.focused), target:candidates.find(c =>
+-      c.agent.address === pin?.address && c.created === pin?.created_ms)};
+-  }
+-
+-  /** @param {import("gpui-kit").ClickEvent} event @param {import("gpui-kit").Context} cx */
+-  orchestrate(event, cx) {
+-    const {current, target} = this.lead();
+-    const clear = event.modifiers?.alt;
+-    if (!clear && !event.modifiers?.shift && target) {
+-      setShared("clay.agent.preview", "");
+-      run("pane.focus", {terminal:target.agent.address});
+-      return;
+-    }
+-    if (!clear && !current) {
+-      notify({title:"Select a local Codex session, then click Orchestrator to pin it."});
+-      return;
+-    }
+-    try {
+-      localStorage.setItem(leadKey, JSON.stringify(clear ? null :
+-        {address:current.agent.address, created_ms:current.created}));
+-      cx.notify();
+-      notify({title:clear ? "Orchestrator shortcut cleared" : "Current Codex session pinned as Orchestrator"});
+-    } catch { notify({title:"Could not save the Orchestrator shortcut"}); }
+-  }
+-
 -  /** @param {string} name @param {string} mod */
 -  openView(name, mod) {
 +  /** @param {"Inbox" | "Gantt"} part */
@@ -136,13 +215,20 @@
    }
 
    render() {
-@@ -114,33 +121,42 @@
+     const t = /** @type {Record<string, `#${string}`>} */ (theme());
+     const all = spaces();
+-    if (this.launch) this.openOnLaunch(all.find(s => s.active));
+     const root = /** @type {{children?: {id: string, children?: {id: string, size?: {px?: number}}[], size?: {px?: number}}[]}} */ (layout());
+     const workspace = root?.children?.find(c => c.id === "clay-workspace") ?? root;
+     const width = workspace?.children?.find(c => c.id === "sidebar")?.size?.px ?? 536;
+@@ -185,37 +122,42 @@
        .child(h_flex().size(15).items_center().justify_center().rounded(4).border(1)
          .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
          .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
 -    const native = props()?.nativePreview;
--    const views = native ? [["Company", "local-company"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
+-    const views = native ? [["Company", "local-company"], ["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
 -      : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
+-    const lead = native ? this.lead().target : null;
 -    const stack = width < 96;
 -    const compact = width < (native ? 340 : 220);
 -    const gap = narrow ? 3 : 7;
@@ -156,16 +242,19 @@
 -    for (const [name, mod] of views) {
 -      const key = name.toLowerCase();
 -      const icon = name === "Epics" ? "company" : key;
--      const selected = all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
+-      const selected = mod === "lead" ? lead?.agent.focused : all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
 -        && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
--      const action = (width < 440 ? v_flex() : h_flex()).id("open-" + key).role("button")
--        .accessibility_label(name).aria_selected(!!selected).tooltip("Open or focus " + name)
+-      const tip = mod === "lead" ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
+-        " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + name;
+-      const vertical = width < (native ? 580 : 440);
+-      const action = (vertical ? v_flex() : h_flex()).id("open-" + key).role("button")
+-        .accessibility_label(name).aria_selected(!!selected).tooltip(tip)
 -        .cursor_pointer().h(actionHeight).min_w(0).rounded(stack ? 5 : 9).items_center().justify_center()
 -        .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
--        .gap(width < 440 ? 2 : 8).bg(selected ? t.selected : t.surface).text_color(t.foreground)
--        .hover(s => s.bg(t.hover)).on_click(() => this.openView(name, mod))
--        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 14 : 19).text_color(t.accent))
--        .when(!compact, el => el.child(div().text_size(width < 440 ? 12 : 14).font_semibold().child(name)));
+-        .gap(vertical ? 2 : 8).bg(selected ? t.selected : t.surface).text_color(t.foreground)
+-        .hover(s => s.bg(t.hover)).on_click((event, cx) => mod === "lead" ? this.orchestrate(event, cx) : this.openView(name, mod))
+-        .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : 19).text_color(t.accent))
+-        .when(!compact, el => el.child(div().text_size(vertical ? (native && width < 405 ? 10.5 : 12) : 14).font_semibold().child(name)));
 -      navigation.child(action);
 -    }
 +    const actionHeight = stack ? (rowHeight - gap) / 2 : rowHeight;
