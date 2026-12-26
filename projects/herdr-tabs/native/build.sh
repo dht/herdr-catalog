@@ -34,7 +34,7 @@ git apply --check "$base/host.patch"
 git apply "$base/host.patch"
 cp "$base/web.rs" src/window/web.rs
 cp "$base/WebPane.m" src/WebPane.m
-for mod in local-godot local-unity local-scenes local-webkit local-markdown; do
+for mod in local-godot local-unity local-company local-gantt local-scenes local-webkit local-markdown; do
   mkdir "defaults/mods/$mod"
   cp "$catalog/shared/mods/$mod/"{main.js,mod.json} "defaults/mods/$mod/"
 done

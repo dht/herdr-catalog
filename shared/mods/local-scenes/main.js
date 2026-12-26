@@ -1,6 +1,13 @@
 import { View, div } from "gpui-kit";
+import { spaces } from "herdr";
+
 export default class ScenesPlaceholder extends View {
   render() {
-    return div().p(16).child("Scenes preview needs a single pane in a local macOS tab. Close overlays to resume.");
+    const space = spaces().find(s => s.active);
+    const tab = space?.tabs.find(t => t.active);
+    const panel = div().p(16);
+    if (space?.machine) return panel.child("Switch to a local space on this Mac, then open Scenes.");
+    if (tab && tab.panes > 1) return panel.child("Open Scenes in its own tab using the sidebar.");
+    return panel.child("Scenes is waiting for WebKit. Close any overlay. If this persists after an update, quit Herdr WebKit (⌘Q) and reopen it from Applications.");
   }
 }

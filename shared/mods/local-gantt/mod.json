@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "New Gantt tab", "command": "tab.new", "args": { "name": "Gantt", "mod": "local-gantt" }, "words": "clay timeline weeks projects webkit" }
+  ]
+}

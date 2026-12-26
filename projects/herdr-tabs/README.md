@@ -12,13 +12,13 @@ Run `./native/build.sh` on a network-connected Mac with the Apple command line t
 
 Open [Herdr WebKit.app](native/dist/Herdr%20WebKit.app) or launch with `~/projects/herdr-catalog/herdr-app-webkit/run-webkit`. The launcher sets a separate app home, config, state and core session and disables updates. Use the same launcher with `status` or `ls` to inspect this instance. Keep the normal Herdr application open. Avoid launching the raw executable without isolation.
 
-In a local space, click **Tab** beside **Scenes ↗**, choose **+ → Scenes** or **Cmd+Shift+P → New Scenes tab**. This starts the Clay server if needed and loads the gallery inside Herdr. Choose Manhattan to see the 3D towers and **← Scenes** to return. The sidebar’s **Scenes ↗** opens the external browser. A generic **New WebKit tab** opens the gallery automatically if Clay is already running. You can enter another local address at any time.
+In a local space, use **Company**, **Scenes** or **Gantt** in the Clay sidebar. Each button opens or focuses a native WebKit tab. The plus menu and command palette can also open new tabs. All three use the catalog server at `127.0.0.1:5186`. The native host checks its control socket and starts the server in the background on demand. A generic WebKit tab still supports entering a trusted local address.
 
 The palette also offers **New Godot tab**, **New Unity tab** and **New Markdown tab**. The native web view needs a single local pane. Switch tabs, open and close the palette, resize the window, move focus between the URL field and a terminal, then close the WebKit tab. Verify the terminal keeps its session and the hidden page receives no keys.
 
 ### Clay in the private profile
 
-On a fresh WebKit profile with the regular Clay installation already configured, launch WebKit once, then run `python3 -B native/clay.py` from this directory. Choose **View → Layout → clay** in WebKit. The installer copies the regular layout, saved panel sizes, Clay shortcuts and six mods. It refuses to replace an existing Clay layout. The two clients share the themes, board, Inbox and Scenes server. Tabs, terminals, agent activity and saved panel sizes remain independent.
+On a fresh WebKit profile with the regular Clay installation already configured, launch WebKit once, then run `python3 -B native/clay.py` from this directory. Choose **View → Layout → clay** in WebKit. The installer copies the regular layout, saved panel sizes, Clay shortcuts and six mods. It refuses to replace an existing Clay layout. The two clients share the themes and native board. The catalog views use the catalog board and private SQLite file. Tabs, terminals, agent activity and saved panel sizes remain independent.
 
 ### Play a Unity Web build
 
@@ -28,11 +28,11 @@ Choose **New Unity tab** in the command palette, click **Open Build…**, and se
 
 **Render FPS** counts rendered Three.js scene frames or reads engine measurements from Godot and Unity. The Godot monitor runs only in a temporary export. The Unity helper adds its meter to standard Unity templates in memory. A custom template can expose a numeric `window.__herdrGameFPS` value. **Web FPS** shows browser animation callbacks when no engine measurement is available, including on the gallery page. A game can render more slowly than the browser calls back.
 
-The standalone preview’s **Preview** menu switches between WebKit, Godot, Unity and Scenes. Switching previews closes the previous test and its game server.
+The standalone preview’s **Preview** menu switches among WebKit, Godot, Unity, Company, Gantt and Scenes. Switching previews closes the previous test and its game server.
 
 ### Background startup on macOS
 
-The private Clay profile supplies the Scenes controller. In **System Settings → General → Login Items & Extensions → Open at Login**, add [Herdr Scenes Login.app](native/dist/Herdr%20Scenes%20Login.app) once per account. Keep it beside [Herdr WebKit.app](native/dist/Herdr%20WebKit.app). The helper starts the localhost server, launches the sibling build hidden if WebKit is not already open, then exits. Click the WebKit Dock icon to show the window. The server runs independently until you choose **Stop** in Clay or log out. Removing the login item disables future automatic starts.
+The private Clay profile links to [the catalog controller](../../herdr/data/company.py). Tabs start it on demand. Login startup is optional. In **System Settings → General → Login Items & Extensions → Open at Login**, add [Herdr Scenes Login.app](native/dist/Herdr%20Scenes%20Login.app) once per account. Keep it beside [Herdr WebKit.app](native/dist/Herdr%20WebKit.app). The helper starts the localhost server, launches the sibling build hidden if WebKit is not already open, then exits. Click the WebKit Dock icon to show the window. To check the service manually from Herdr Catalog, use `python3 -B herdr/data/company.py status`. Use `stop` after all jobs finish to stop it. Removing the login item disables future automatic starts.
 
 ### Play a Godot project
 
@@ -46,7 +46,7 @@ Run `/usr/bin/python3 -B native/test_godot.py` for the isolated request and copy
 
 ## Regular Clay desktop layout
 
-Use the document and monitor buttons at the right of the tab bar or search for **New Markdown tab** and **New Web tab** in the command palette. The Markdown viewer uses the local file picker or a file drop. It shows one read-only snapshot with manual reload. It accepts UTF-8 files up to 1 MiB and 400,000 UTF-16 code units. Preview disables raw HTML, substitutes image markers and asks before opening web links. Selection and file choice are local to the current viewer.
+Use the monitor button at the right of the tab bar for Web, or search for **New Markdown tab** and **New Web tab** in the command palette. The Markdown viewer uses the local file picker or a file drop. It shows one read-only snapshot with manual reload. It accepts UTF-8 files up to 1 MiB and 400,000 UTF-16 code units. Preview disables raw HTML, substitutes image markers and asks before opening web links. Selection and file choice are local to the current viewer.
 
 The Web command runs a separate, temporary Chrome profile through the terminal. Open a fresh tab after changes. Click **New palette** to try JavaScript, or edit [demo.html](demo.html) and press Ctrl+R. Press Ctrl+L to enter a URL or return to `demo`. Ctrl+T toggles text, Ctrl+O opens the default browser and Ctrl+C exits. Sharp requests higher resolution. The counter measures frames sent to the terminal. Complex animations can stutter or go blank. Prefer the WebKit preview for local interactive work. Closing the tab stops its session. The launcher relies on the existing Clay mod symlink into Scratchpad.
 

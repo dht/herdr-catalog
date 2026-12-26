@@ -39,6 +39,7 @@ def install(root=ROOT):
         (target / "themes" / file).symlink_to((SOURCE / "themes" / file).resolve())
     for file in ("scenes.py", "state.json", "inbox"):
         (target / "clay-data" / file).symlink_to((SOURCE / "clay-data" / file).resolve())
+    (target / "clay-data/company.py").symlink_to(CATALOG / "herdr/data/company.py")
     write(target / "clay-data/workspace.local.json", {})
     for name in names:
         src = CATALOG / "shared/mods" / name
@@ -51,6 +52,10 @@ def install(root=ROOT):
             if name == "clay-tabs" and file.name == "mod.json":
                 # The native client supplies both palette commands.
                 write(output, {"place": "none", "title": "Clay tabs"})
+            elif name == "clay-board" and file.name == "mod.json":
+                board = read(file)
+                board["palette"] = [item for item in board["palette"] if item["title"] != "Gantt"]
+                write(output, board)
             elif name == "clay-agents" and file.suffix == ".py":
                 # Python resolves symlinks before imports. Keep all helpers together.
                 text = file.read_text()
@@ -61,7 +66,7 @@ def install(root=ROOT):
                 output.write_text(text)
             else:
                 shutil.copyfile(file, output)
-    for name in ("local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
+    for name in ("local-gantt", "local-company", "local-scenes", "local-unity", "local-godot", "local-markdown", "local-webkit"):
         dest = target / "mods" / name
         if dest.exists():
             continue

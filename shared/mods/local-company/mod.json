@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "New Company tab", "command": "tab.new", "args": { "name": "Company", "mod": "local-company" }, "words": "clay teams agents 3d webkit" }
+  ]
+}

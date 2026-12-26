@@ -12,11 +12,11 @@ sys.path.insert(0, str(DATA))
 from node_path import find_node
 
 
-def request(stop=False):
+def request(stop=False, company=False):
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(1)
         try:
-            client.connect('node_modules/.clay-scenes/control.sock')
+            client.connect('node_modules/.clay-company/control.sock' if company else 'node_modules/.clay-scenes/control.sock')
         except (FileNotFoundError, ConnectionRefusedError):
             return None
         client.sendall(b'!' if stop else b'?')
@@ -27,22 +27,25 @@ def request(stop=False):
         return reply.decode('ascii')
 
 
-def port_state():
+def port_state(company=False):
     try:
-        with socket.create_connection(('localhost', 5173), timeout=0.5):
+        with socket.create_connection(('127.0.0.1', 5186) if company else ('localhost', 5173), timeout=0.5):
             return 'occupied'
     except ConnectionRefusedError:
         return 'stopped'
 
 
-def control(action):
-    state = request(action == 'stop')
+def control(action, company=False):
+    state = request(action == 'stop', company)
     if state is None:
-        state = port_state()
+        state = port_state(company)
     child = None
     if action == 'start' and state == 'stopped':
         # Detached Vite has no terminal. CI prevents shutdown on stdin EOF.
-        child = subprocess.Popen([find_node(), 'node_modules/vite/bin/vite.js'],
+        args = [find_node(), 'node_modules/vite/bin/vite.js']
+        if company:
+            args.extend(['--host', '127.0.0.1', '--port', '5186', '--strictPort'])
+        child = subprocess.Popen(args,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, start_new_session=True,
                                  env={**os.environ, 'CI': 'true'})
@@ -52,12 +55,12 @@ def control(action):
     deadline = time.monotonic() + 7
     while time.monotonic() < deadline:
         if child is not None:
-            ready = request()
+            ready = request(company=company)
             if ready:
                 return ready
             if child.poll() is not None:
                 break
-        elif port_state() == 'stopped':
+        elif port_state(company) == 'stopped':
             return 'stopped'
         time.sleep(0.1)
     raise OSError('Scenes transition failed')

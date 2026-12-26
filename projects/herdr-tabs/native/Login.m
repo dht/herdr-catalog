@@ -10,7 +10,7 @@ int main(void) {
         if (![[NSBundle bundleWithURL:url].bundleIdentifier isEqual:identifier]) return 1;
 
         NSString *helper = [NSHomeDirectory() stringByAppendingPathComponent:
-            @".local/share/herdr-webkit-lab/app/clay-data/scenes.py"];
+            @".local/share/herdr-webkit-lab/app/clay-data/company.py"];
         NSTask *start = [NSTask new];
         start.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
         start.arguments = @[@"-I", @"-B", helper, @"start"];

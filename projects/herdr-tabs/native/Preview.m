@@ -22,7 +22,7 @@ void herdr_web_sync(void *, const char *, const char *const *, size_t);
     [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     [[menu addItemWithTitle:@"Edit" action:nil keyEquivalent:@""] setSubmenu:edit];
     NSMenu *panes = [[NSMenu alloc] initWithTitle:@"Preview"];
-    NSArray *titles = @[@"WebKit", @"Godot", @"Unity", @"Scenes"];
+    NSArray *titles = @[@"WebKit", @"Godot", @"Unity", @"Scenes", @"Company", @"Gantt"];
     for (NSUInteger i = 0; i < titles.count; ++i) {
         NSMenuItem *item = [panes addItemWithTitle:titles[i] action:@selector(showPane:)
                                      keyEquivalent:[NSString stringWithFormat:@"%lu", i+1]];

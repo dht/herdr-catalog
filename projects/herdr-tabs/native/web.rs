@@ -25,6 +25,8 @@ fn pane_kind(n: &Node) -> Option<u8> {
         "local-godot" => Some(1),
         "local-unity" => Some(2),
         "local-scenes" => Some(3),
+        "local-company" => Some(4),
+        "local-gantt" => Some(5),
         _ => None,
     }
 }
@@ -88,7 +90,7 @@ mod tests {
 
     #[test]
     fn resolves_single_pane_inside_tab_row() {
-        for name in ["local-webkit", "local-godot", "local-unity", "local-scenes", "local-markdown"] {
+        for name in ["local-webkit", "local-godot", "local-unity", "local-scenes", "local-company", "local-gantt", "local-markdown"] {
             let pane = Node::block("p", Content::Mod { name: name.into(), props: serde_json::Value::Null });
             let mut tab = Tab::with_pane("t", "test", pane);
             let expected = (name != "local-markdown").then_some("p");

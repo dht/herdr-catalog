@@ -11,7 +11,16 @@ static BOOL localPage(NSURL *url) {
            !url.user && !url.password && (!url.port || (url.port.integerValue > 0 && url.port.integerValue <= 65535));
 }
 
-enum { WebPane, GodotPane, UnityPane, ScenesPane };
+enum { WebPane, GodotPane, UnityPane, ScenesPane, CompanyPane, GanttPane };
+
+static NSString *clayPage(unsigned char kind) {
+    switch (kind) {
+        case CompanyPane: return @"http://127.0.0.1:5186/?view=company";
+        case GanttPane: return @"http://127.0.0.1:5186/?view=gantt";
+        case ScenesPane: return @"http://127.0.0.1:5186/?view=scenes";
+        default: return @"http://localhost:5173/?view=scenes";
+    }
+}
 
 static NSString *fpsLabel(NSNumber *sample) {
     if (![sample isKindOfClass:NSNumber.class] || !isfinite(sample.doubleValue)) return @"— FPS";
@@ -101,20 +110,23 @@ static NSString *pageOrigin(NSURL *url) {
         [_page.topAnchor constraintEqualToAnchor:_notice.bottomAnchor constant:4],
         [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]
     ]];
-    if (!_gamePane) [self prepareGallery:kind == ScenesPane];
+    if (!_gamePane) [self prepareClay:kind];
     return self;
 }
 
 // A restored tab has no browser history. Only auto-load a gallery identified
 // by Clay's own control socket. A generic WebKit tab never starts a server.
-- (void)prepareGallery:(BOOL)start {
+- (void)prepareClay:(unsigned char)kind {
+    BOOL catalog = kind == CompanyPane || kind == GanttPane || kind == ScenesPane;
+    BOOL start = catalog;
+    if (catalog) self.address.stringValue = clayPage(kind);
     NSString *home = NSProcessInfo.processInfo.environment[@"HERDR_APP_HOME"];
-    NSString *helper = [home stringByAppendingPathComponent:@"clay-data/scenes.py"];
+    NSString *helper = [home stringByAppendingPathComponent:(catalog ? @"clay-data/company.py" : @"clay-data/scenes.py")];
     if (!home.length || ![NSFileManager.defaultManager isReadableFileAtPath:helper]) {
-        if (start) self.notice.stringValue = @"Install Clay in the WebKit profile to use Scenes.";
+        if (start) self.notice.stringValue = @"Install the Clay helpers in this WebKit profile.";
         return;
     }
-    if (start) self.notice.stringValue = @"Starting Scenes…";
+    if (start) self.notice.stringValue = @"Opening Clay…";
     NSString *initial = self.address.stringValue;
     __weak HerdrWebPane *weakPane = self;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
@@ -136,11 +148,11 @@ static NSString *pageOrigin(NSURL *url) {
             if (!pane || pane.origin || pane.address.currentEditor ||
                 ![pane.address.stringValue isEqual:initial]) return;
             if ([state isEqual:@"running\n"] || [state isEqual:@"busy\n"]) {
-                pane.address.stringValue = @"http://localhost:5173/?view=scenes";
+                pane.address.stringValue = clayPage(kind);
                 [pane loadAddress:nil];
-            } else if (start) {
+            } else if (catalog) {
                 pane.notice.stringValue = [state isEqual:@"occupied\n"] ?
-                    @"Port 5173 is occupied. Scenes did not open." : @"Scenes failed to start. Check the Clay sidebar.";
+                    @"Another server owns port 5186. Clay did not open." : @"Could not start Clay. Check Herdr Catalog.";
             }
         });
     });
