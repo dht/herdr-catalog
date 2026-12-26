@@ -7,10 +7,10 @@ const completedKey = "clay.showCompleted";
 const leadKey = "clay.orchestrator";
 const launchKey = "clay.companyLaunch";
 
-/** @type {Record<"dark" | "light", Record<"ink" | "start" | "end" | "hover" | "pressed", `#${string}`>>} */
+/** @type {Record<"dark" | "light", Record<"ink" | "outline" | "start" | "end" | "hover" | "pressed", `#${string}`>>} */
 const leadColors = {
-  dark:  { ink:"#281239", start:"#b3adff", end:"#ffaace", hover:"#ffcee2", pressed:"#ed96c2" },
-  light: { ink:"#ffffff", start:"#5834b9", end:"#a02272", hover:"#80165f", pressed:"#64164e" },
+  dark:  { ink:"#eed7ff", outline:"#b98dcc", start:"#4b275b", end:"#411e4a", hover:"#562c62", pressed:"#5d3469" },
+  light: { ink:"#522764", outline:"#87569b", start:"#f1eafa", end:"#fcf7fc", hover:"#eee0f5", pressed:"#e6d4f0" },
 };
 
 // GPUI's bg() accepts a solid color. Fade the path into that fill before
@@ -206,41 +206,41 @@ export default class ClaySpaces extends View {
         .border_color(shown ? t.accent : t.muted).bg(shown ? t.accent : t.surface)
         .text_color(t.accent_foreground).text_size(12).font_semibold().child(shown ? "✓" : ""));
     const native = props()?.nativePreview;
-    const views = native ? [["Orchestrator", "lead"], ["Scenes", "local-scenes"], ["Gantt", "local-gantt"]]
+    const views = native ? [["Orchestrator", "lead"], ["Company", "local-company"]]
       : [["Epics", "clay-board"], ["Gantt", "clay-board"]];
     const lead = native ? this.lead().target : null;
     const colors = native ? leadColors[cx.theme().appearance] : null;
     const stack = width < 96;
-    const compact = width < (native ? 260 : 220);
+    const compact = width < (native ? 230 : 220);
     const gap = narrow ? 3 : 7;
     const rowHeight = 60;
     const actionHeight = stack ? (rowHeight + gap) / views.length - gap : rowHeight;
     const navigation = (stack ? v_flex() : h_flex()).h(rowHeight).flex_none().gap(gap);
     for (const [name, mod] of views) {
-      const key = name.toLowerCase();
-      const icon = name === "Epics" ? "company" : key;
+      const label = mod === "local-company" ? "Command Center" : name;
+      const key = label.toLowerCase().replace(" ", "-");
+      const icon = name === "Epics" ? "company" : name.toLowerCase();
       const primary = mod === "lead";
       const selected = !primary && all.find(s => s.active)?.tabs.some(tab => tab.active && tab.panes === 1
         && (native || tab.name === name) && panes().some(p => p.tab === tab.id && p.mod === mod));
       const tip = primary ? (lead ? "Focus Orchestrator" : "Pin the current Codex session") +
-        " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + name;
-      const vertical = width < (primary ? 320 : 440);
-      const labelSize = !vertical ? 14 : native && !primary && width < 340 ? 10.5 : 12;
+        " · Shift-click to reassign · Option-click to clear the shortcut" : "Open or focus " + label;
+      const vertical = width < (native ? 340 : 440);
+      const labelSize = !vertical ? 14 : native && width < 260 ? 11 : 12;
       const radius = stack ? 5 : 9;
       const action = (vertical ? v_flex() : h_flex()).id("open-" + key).role("button")
-        .accessibility_label(name).when(!primary, el => el.aria_selected(!!selected)).tooltip(tip)
+        .accessibility_label(label).when(!primary, el => el.aria_selected(!!selected)).tooltip(tip)
         .cursor_pointer().h(actionHeight).min_w(0).rounded(radius).items_center().justify_center()
         .when(stack, el => el.w_full()).when(!stack, el => el.flex_1())
-        .when(primary && !stack, el => el.flex_grow(2))
         .gap(vertical ? 2 : 8).bg(primary ? colors.end : selected ? t.selected : t.surface)
         .text_color(primary ? colors.ink : t.foreground)
         .hover(s => s.bg(primary ? colors.hover : t.hover))
-        .when(primary, el => el.relative().active(s => s.bg(colors.pressed))
-          .child(leadGradient(colors.start, actionHeight, radius)))
+        .when(primary, el => el.relative().border(1).border_color(colors.outline)
+          .active(s => s.bg(colors.pressed)).child(leadGradient(colors.start, actionHeight - 2, radius - 1)))
         .on_click((event, cx) => primary ? this.orchestrate(event, cx) : this.openView(name, mod))
         .child(svg("mods/clay-spaces/" + icon + ".svg").size(stack ? 12 : primary ? 23 : 19)
           .text_color(primary ? colors.ink : t.accent))
-        .when(!compact, el => el.child(div().text_size(labelSize).font_semibold().child(name)));
+        .when(!compact, el => el.child(div().text_size(labelSize).font_semibold().child(label)));
       navigation.child(action);
     }
     return v_flex().size_full().bg(t.chrome).justify_center().px(narrow ? 2 : 12).gap(8)

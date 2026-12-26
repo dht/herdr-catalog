@@ -89,39 +89,41 @@ test('native launchers, WebKit tab reuse, project actions, palette and week navi
     assert.deepEqual(calls.pop(),['tab.select',{id:name}])
   }
   nativePreview=true
-  for(width of [44,95,96,144,259,260,280,340,440,536,720]) {
+  for(width of [44,95,96,144,229,230,259,260,280,340,440,536,720]) {
     const actions=walk(launcher.render(dark)).filter(n=>n.props?.id?.[0]?.startsWith('open-'))
-    assert.deepEqual(actions.map(n=>n.props.id[0]),['open-orchestrator','open-scenes','open-gantt'])
-    for(const [i,name] of ['Orchestrator','Scenes','Gantt'].entries()) {
+    assert.deepEqual(actions.map(n=>n.props.id[0]),['open-orchestrator','open-command-center'])
+    for(const [i,name] of ['Orchestrator','Command Center'].entries()) {
       const action=actions[i]
       assert.equal(action.props.accessibility_label[0],name)
-      assert.equal(walk(action).includes(name),width>=260)
-      assert.equal(action.props.h[0],width<96?18:60)
+      assert.equal(walk(action).includes(name),width>=230)
+      assert.equal(action.props.h[0],width<96?28.5:60)
+      if(width>=96)assert.ok(action.props.flex_1)
+      assert.equal(action.props.flex_grow,undefined)
     }
-    if(width>=96)assert.deepEqual(actions[0].props.flex_grow,[2])
+    assert.equal(actions[1].nodes[0].props.path[0],'mods/clay-spaces/company.svg')
+    assert.match(actions[1].props.tooltip[0],/Command Center/)
     assert.ok(actions[0].nodes[0].props.gradient)
+    assert.deepEqual(actions[0].props.border,[1])
+    assert.equal(actions[1].props.border,undefined)
     assert.ok(actions.slice(1).every(action=>!action.nodes[0].props.gradient))
   }
   click(launcher,'open-orchestrator')
   assert.match(calls.pop().title,/Select a local Codex session/)
-  for(const name of ['Scenes','Gantt']){
-    const id='open-'+name.toLowerCase()
-    const mod='local-'+name.toLowerCase()
-    const split='split-'+name
-    tabs.push({name,id:split,panes:2})
-    panes.push({tab:split,mod})
-    const count=calls.length
-    click(launcher,id)
-    click(launcher,id)
-    assert.deepEqual(calls.splice(count),[['tab.new',{name,mod}]])
-    tabs.push({name:'Renamed',id:mod,panes:1,active:true})
-    panes.push({tab:mod,mod})
-    assert.deepEqual(find(launcher,id).props.aria_selected,[true])
-    click(launcher,id)
-    assert.deepEqual(calls.pop(),['tab.select',{id:mod}])
-  }
+  const id='open-command-center'
+  const mod='local-company'
+  tabs.push({name:'Company',id:'split',panes:2})
+  panes.push({tab:'split',mod})
+  const count=calls.length
+  click(launcher,id)
+  click(launcher,id)
+  assert.deepEqual(calls.splice(count),[['tab.new',{name:'Company',mod}]])
+  tabs.push({name:'Renamed',id:mod,panes:1,active:true})
+  panes.push({tab:mod,mod})
+  assert.deepEqual(find(launcher,id).props.aria_selected,[true])
+  click(launcher,id)
+  assert.deepEqual(calls.pop(),['tab.select',{id:mod}])
   machine='remote'
-  click(launcher,'open-scenes')
+  click(launcher,id)
   assert.match(calls.pop().title,/local space/)
   machine=''
   const webkit=new Board()
@@ -340,8 +342,8 @@ test('WebKit opens Company once per launch after local restoration, including wi
   const calls=[], storage=new Map(), data=new Map([['layout','clay']])
   const space={id:'this',active:true,machine:null,name:'Home',folder:'/tmp/projects',
     tabs:[{name:'Shell',id:'shell',active:true,panes:1}]}
-  // A restored split cannot host the native city. Startup must create an
-  // unsplit tab even though Company is no longer a sidebar action.
+  // A restored split cannot host the native city. Startup and Command Center
+  // both need one unsplit Company tab.
   space.tabs.push({name:'Company',id:'split',panes:2})
   const panes=[{tab:'split',mod:'local-company'}]
   let tag='101.22.33', state='loading', nativePreview=true, checking=false
@@ -406,7 +408,7 @@ test('WebKit opens Company once per launch after local restoration, including wi
   assert.deepEqual(calls,[])
 })
 
-test('Orchestrator remains a high contrast action in both themes even when the pinned session is focused', () => {
+test('Orchestrator keeps a soft outlined gradient and readable text while focused in both themes', () => {
   const host={...spaces,...paints,View:class {},div:element,h_flex:element,v_flex:element,svg:element,
     props:()=>({nativePreview:true}),theme:()=>({}),layout:()=>({}),home:()=>'/tmp',
     shared:()=>null,checking:()=>true,localStorage:{getItem:()=>null},
@@ -426,16 +428,22 @@ test('Orchestrator remains a high contrast action in both themes even when the p
     const action=walk(view.render({theme:()=>({appearance})})).find(n=>n.props?.id?.[0]==='open-orchestrator')
     assert.match(action.props.tooltip[0],/^Focus Orchestrator/)
     assert.equal(action.props.aria_selected,undefined)
-    assert.equal(action.props.border,undefined)
+    const [edge]=action.props.border_color
     const [wash,icon]=action.nodes
     const [gradient]=wash.props.gradient
     const [ink]=action.props.text_color
     assert.equal(icon.props.text_color[0],ink)
     const fills=[action.props.bg[0],...['hover','active'].map(key=>action.props[key][0](element()).props.bg[0])]
     assert.equal(new Set(fills).size,3)
+    function contrast(first,second){
+      const [a,b]=[luminance(first),luminance(second)]
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+    }
+    assert.notEqual(gradient.from,fills[0])
+    assert.ok(contrast(gradient.from,fills[0])<1.25)
     for(const color of [gradient.from,...fills]){
-      const [a,b]=[luminance(color),luminance(ink)]
-      assert.ok((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,appearance+' '+color)
+      assert.ok(contrast(color,ink)>=4.5,appearance+' ink on '+color)
+      assert.ok(contrast(color,edge)>=3,appearance+' outline on '+color)
     }
   }
 })
