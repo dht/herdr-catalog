@@ -96,9 +96,7 @@
  function showCompleted() {
    const value = shared(completedKey);
    if (typeof value === "boolean") return value;
-@@ -35,24 +14,31 @@
- export default class ClaySpaces extends View {
-   config = {};
+@@ -37,22 +16,29 @@
    reading = false;
 -  launch = "";
 +  count = "…";
