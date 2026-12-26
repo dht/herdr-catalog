@@ -17,7 +17,7 @@ function element(){
   return node
 }
 const walk=node=>[node,...(node.children??[]).flatMap(walk)]
-const theme={muted:'#aaa',done:'#0f0',blocked:'#ff0',border:'#888'}
+const theme={working:'#09f',muted:'#aaa',done:'#0f0',blocked:'#ff0',border:'#888'}
 const fixture=(verified=false)=>({providers:['codex','claude','omp'].map(id=>({
   id,available:true,services:[
     {id:'gmail',name:'Gmail',status:verified?'connected':'configured'},
@@ -70,11 +70,16 @@ test('aligned client rows replace the switcher and share a single footer',async(
   assert.ok(!render().includes('MCP connections'))
   assert.equal(get('provider-codex'),undefined)
   assert.equal(get('row-claude'),undefined)
+  const header=get('columns').children.slice(1)
+  assert.deepEqual(header.map(c=>c.children[0]),['📱','📅','✉️','💬','🔷'])
+  assert.deepEqual(header.map(c=>c.props.accessibility_label[0]),['WhatsApp','Google Calendar','Gmail','Slack','Atlassian'])
+  assert.ok(header.every(c=>c.props.accessibility_label[0]===c.props.tooltip[0]))
   for(const id of ['codex','omp']){
     const cells=get('row-'+id).children
-    assert.deepEqual(cells.map(c=>c.children[0].props.path[0]),[
-      'icons/'+id+'.svg',...['whatsapp','google-calendar','gmail','slack','atlassian'].map(s=>'mods/clay-library/'+s+'.svg'),
-    ])
+    assert.equal(cells[0].children[0].props.path[0],id==='codex'?'mods/clay-library/codex.svg':'icons/omp.svg')
+    assert.equal(cells.length,6)
+    assert.ok(cells.slice(1).every(c=>c.children.length===1 && c.children[0].props.size[0]===9))
+    assert.ok(cells.slice(1).every(c=>!c.children[0].props.path))
     assert.equal(cells[0].props.on_click,undefined)
     assert.ok(cells.slice(1).every(c=>c.props.flex_1 && c.props.min_w[0]===0))
   }
@@ -131,7 +136,7 @@ test('the local panel hides all service and provider actions in remote or inacti
 test('only a click can open a sign-in tab, copy client commands or open official setup pages',async()=>{
   const {get,click,cx,actions,commands,render}=await mount()
   const slack=get('service-codex-slack')
-  assert.deepEqual(slack.children[0].props.path,['mods/clay-library/slack.svg'])
+  assert.deepEqual(slack.children[0].props.bg,[theme.blocked])
   slack.props.on_hover[0](true,cx)
   assert.ok(render().includes('Codex · Slack · Sign in'))
   slack.props.on_hover[0](false,cx)
@@ -170,7 +175,7 @@ test('verification is opt-in, checks only enabled providers and expires to local
   await flush()
   assert.deepEqual(commands,[local,[...local,'--verify','--providers','codex']])
   assert.ok(render().includes('1 of 5 verified'))
-  assert.deepEqual(get('service-codex-gmail').children[1].props.bg,[theme.done])
+  assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.done])
   click('service-codex-gmail')
   assert.deepEqual(actions,[])
   assert.ok(render().includes('Codex · Gmail · Connected'))
@@ -179,7 +184,7 @@ test('verification is opt-in, checks only enabled providers and expires to local
   await flush()
   assert.deepEqual(commands.at(-1),local)
   assert.equal(commands.length,3)
-  assert.deepEqual(get('service-codex-gmail').children[1].props.bg,[theme.border])
+  assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.working])
   assert.ok(render().includes('Refresh to verify access'))
 })
 
@@ -202,7 +207,7 @@ test('a failed probe clears connected badges and missing clients route to instal
   assert.deepEqual(actions,[['url','https://code.claude.com/docs/en/setup']])
   click('verify')
   await flush()
-  assert.deepEqual(get('service-codex-gmail').children[1].props.bg,[theme.done])
+  assert.deepEqual(get('service-codex-gmail').children[0].props.bg,[theme.done])
   fail=true
   click('verify')
   await flush()
@@ -214,7 +219,7 @@ test('checking a subset retains local setup options and drops old badges for exc
   const {click,get,flush,space,actions}=await mount()
   click('verify')
   await flush()
-  assert.deepEqual(get('service-omp-gmail').children[1].props.bg,[theme.done])
+  assert.deepEqual(get('service-omp-gmail').children[0].props.bg,[theme.done])
   click('settings')
   click('provider-omp')
   click('settings')

@@ -14,11 +14,9 @@ const providers = [
 ];
 // Keep columns fixed even if a client has no entry for a particular server.
 const services = [
-  {id:"whatsapp",name:"WhatsApp"}, {id:"google-calendar",name:"Google Calendar"},
-  {id:"gmail",name:"Gmail"}, {id:"slack",name:"Slack"}, {id:"atlassian",name:"Atlassian"}
+  {id:"whatsapp",name:"WhatsApp",icon:"📱"}, {id:"google-calendar",name:"Google Calendar",icon:"📅"},
+  {id:"gmail",name:"Gmail",icon:"✉️"}, {id:"slack",name:"Slack",icon:"💬"}, {id:"atlassian",name:"Atlassian",icon:"🔷"}
 ];
-/** @type {Palette} */
-const colors = {whatsapp:"#28c76f", gmail:"#ef6461", "google-calendar":"#5095ff", slack:"#d18eff", atlassian:"#468dff"};
 /** @type {Record<string,string>} */
 const states = {connected:"Connected", needs_auth:"Sign in", missing:"Not set up", configured:"Configured · unverified", unknown:"Unverified"};
 const prefix = "clay.connections.v1.";
@@ -85,7 +83,7 @@ export class Connections {
           && typeof p.available==="boolean" && Array.isArray(p.services));
         if (!rows.length) throw Error();
         for (const p of rows) {
-          p.services = p.services.filter(s=>s && Object.hasOwn(colors,s.id) && Object.hasOwn(states,s.status)
+          p.services = p.services.filter(s=>s && services.some(item=>item.id===s.id) && Object.hasOwn(states,s.status)
             && typeof s.name==="string" && s.name.length<=40).slice(0,5);
         }
         // A manual check returns only the chosen providers. Keep local inventory
@@ -123,7 +121,7 @@ export class Connections {
   /** @param {Palette} t */
   render(t) {
     const space=spaces().find(s=>s.active);
-    const panel=v_flex().id("mcp-connections").flex_none().gap(6).pt(7).border_t(1).border_color(t.border);
+    const panel=v_flex().id("mcp-connections").flex_none().gap(2).pt(7).border_t(1).border_color(t.border);
     if (!space || space.machine) return panel.child(div().text_color(t.muted).child("Connections require a local space"));
     if (this.workspace!==space.id) {
       this.workspace=space.id;
@@ -146,8 +144,16 @@ export class Connections {
       }
       panel.child(choices).child(div().text_size(11).whitespace_normal().text_color(t.muted)
         .child("Choose providers for this space. Credentials stay with each client."));
-    } else for (const provider of visible) {
-      panel.child(this.providerRow(t,provider));
+    } else {
+      const header=h_flex().id("mcp-columns").role("row").h(23).gap(4).items_center().flex_none()
+        .child(div().w(28).flex_none());
+      for (const service of services) {
+        header.child(h_flex().id("mcp-column-"+service.id).role("column_header")
+          .accessibility_label(service.name).tooltip(service.name)
+          .flex_1().min_w(0).h(23).items_center().justify_center().text_size(15).child(service.icon));
+      }
+      panel.child(header);
+      for (const provider of visible) panel.child(this.providerRow(t,provider));
     }
     const info=this.settings?space.name:this.loading?"Checking connections…":
       !this.rows.length?"Status unavailable · refresh to retry":
@@ -171,10 +177,11 @@ export class Connections {
     const name=provider.name;
     const subtitle=!client?"Status unavailable":client.available?"":"CLI unavailable";
     const label=subtitle?name+" · "+subtitle:name;
-    const row=h_flex().id("mcp-row-"+provider.id).h(32).gap(4).flex_none().items_center()
-      .child(h_flex().id("mcp-client-"+provider.id).size(28).flex_none().items_center().justify_center()
+    const icon=provider.id==="codex"?base+"codex.svg":"icons/"+provider.id+".svg";
+    const row=h_flex().id("mcp-row-"+provider.id).role("row").h(24).gap(4).flex_none().items_center()
+      .child(h_flex().id("mcp-client-"+provider.id).role("row_header").w(28).h(24).flex_none().items_center().justify_center()
         .accessibility_label(label).tooltip(label)
-        .child(svg("icons/"+provider.id+".svg").size(19).text_color(client?.available?t.foreground:t.muted)));
+        .child(svg(icon).size(19).text_color(client?.available?t.foreground:t.muted)));
     for (const service of services) {
       const id="service-"+provider.id+"-"+service.id;
       const entry=client?.services.find(s=>s.id===service.id);
@@ -183,7 +190,7 @@ export class Connections {
       const status=name+" · "+s.name+" · "+(subtitle || states[s.status]);
       const action=client?setupAction(provider.id,s,client.available):null;
       const tip=connected || !action?status:[status,action.label,action.hint].filter(Boolean).join("\n");
-      const cell=action?button(t,id,tip):h_flex().id("mcp-"+id).items_center().justify_center().tooltip(tip);
+      const cell=action?button(t,id,tip):h_flex().id("mcp-"+id).role("cell").accessibility_label(tip).items_center().justify_center().tooltip(tip);
       if(action)cell.on_hover((hover,cx)=>{this.hint=hover?status:"";cx.notify();})
         .on_click((_event,cx)=>{
           if(connected){this.note=status;cx.notify();return;}
@@ -193,9 +200,9 @@ export class Connections {
           this.note=name+" · "+(action.copy?"Copied "+action.copy:action.hint || action.label);
           cx.notify();
         });
-      row.child(cell.h(32).flex_1().min_w(0).bg(t.surface).gap(4)
-        .child(svg(base+s.id+".svg").size(19).text_color(connected?colors[s.id]:t.muted))
-        .child(div().size(5).rounded(3).bg(connected?t.done:client?.available && s.status==="needs_auth"?t.blocked:t.border)));
+      const color=!client?.available ? t.border : connected ? t.done : s.status==="needs_auth" ? t.blocked
+        : s.status==="configured" ? t.working : s.status==="unknown" ? t.muted : t.border;
+      row.child(cell.h(24).flex_1().min_w(0).child(div().size(9).rounded(2).bg(color)));
     }
     return row;
   }
