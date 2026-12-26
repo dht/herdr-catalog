@@ -9,6 +9,7 @@
     "prepare:clay": "node scripts/prepare.mjs",
     "clay": "node scripts/prepare.mjs && node scripts/install.mjs clay",
     "clay:data": "node scripts/clay-data.mjs",
+    "settings": "node scripts/settings.mjs",
     "inbox": "node scripts/inbox.mjs",
     "company:schema": "node scripts/company-schema.mjs",
     "company:schema:check": "node scripts/company-schema.mjs --check",
